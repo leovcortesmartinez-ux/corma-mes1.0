@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { FileDown, OctagonX, PackageCheck, TriangleAlert, Wrench } from 'lucide-react';
 import { db } from '../../../infrastructure/database/firebase';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { FirestoreWorkOrderRepository } from '../../../adapters/repositories/FirestoreWorkOrderRepository';
@@ -975,7 +976,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
             y={cy + 26}
             textAnchor="middle"
             fill="#ffffff"
-            className="text-xs font-black select-none"
+            className="text-xs font-extrabold select-none"
           >
             {only.count}
           </text>
@@ -1027,7 +1028,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
             y={labelY + 4}
             textAnchor="middle"
             fill="#ffffff"
-            className="text-xs font-black select-none pointer-events-none"
+            className="text-xs font-extrabold select-none pointer-events-none"
           >
             {slice.count}
           </text>
@@ -1041,20 +1042,20 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
       {/* ENCABEZADO SUPERIOR Y CONTROLES DE PERÍODO */}
       <div className="flex flex-wrap justify-between items-center gap-4">
         <div>
-          <h2 className="text-base font-black text-slate-900 tracking-tight uppercase">
-            Resumen Operativo
+          <h2 className="text-xl font-extrabold tracking-tight text-ink">
+            Resumen operativo
           </h2>
-          <p className="text-xs text-slate-500 font-medium mt-0.5">
+          <p className="mt-0.5 text-sm font-medium text-muted">
             Mostrando métricas de {MONTHS[selectedMonth]} {selectedYear}
             {isLoading && <span className="ml-2 text-slate-700 font-bold">· Actualizando...</span>}
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap print:hidden">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto print:hidden">
           <select
             value={selectedMonth}
             onChange={e => setSelectedMonth(Number(e.target.value))}
-            className="border border-gray-300 rounded-md px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white outline-none focus:ring-2 focus:ring-slate-800 cursor-pointer"
+            className="min-h-11 rounded-lg border border-line bg-white px-3.5 py-2 text-[15px] font-semibold text-ink outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 cursor-pointer"
           >
             {MONTHS.map((m, idx) => (
               <option key={m} value={idx}>
@@ -1066,7 +1067,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           <select
             value={selectedYear}
             onChange={e => setSelectedYear(Number(e.target.value))}
-            className="border border-gray-300 rounded-md px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white outline-none focus:ring-2 focus:ring-slate-800 cursor-pointer"
+            className="min-h-11 rounded-lg border border-line bg-white px-3.5 py-2 text-[15px] font-semibold text-ink outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 cursor-pointer"
           >
             {availableYears.map(yr => (
               <option key={yr} value={yr}>
@@ -1078,7 +1079,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           <button
             type="button"
             onClick={handleResetCurrentMonth}
-            className="border border-gray-300 rounded-md px-3 py-1.5 text-xs font-bold text-slate-700 bg-white hover:bg-slate-100 transition cursor-pointer"
+            className="min-h-11 rounded-lg border border-line bg-white px-4 py-2 text-[15px] font-bold text-ink hover:bg-soft transition cursor-pointer"
           >
             Mes Actual
           </button>
@@ -1086,60 +1087,70 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           <button
             type="button"
             onClick={handleOpenPdfModal}
-            className="bg-slate-900 hover:bg-slate-800 text-white rounded-md px-3.5 py-1.5 text-xs font-bold transition cursor-pointer shadow-xs"
+            className="min-h-11 inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-[15px] font-bold text-white hover:bg-orange-700 transition cursor-pointer shadow-xs"
           >
+            <FileDown className="size-[18px]" strokeWidth={2} aria-hidden="true" />
             Exportar PDF
           </button>
         </div>
       </div>
 
       {/* FILA 1: 4 TARJETAS KPI */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-gray-200 rounded-lg p-4 shadow-2xs">
-          <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">
-            PIEZAS ENTREGADAS EN PERÍODO
-          </span>
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-emerald-700">{kpis.piecesDelivered}</span>
-            <span className="text-xs text-slate-400 font-medium">unid.</span>
+      <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-2xl border border-line bg-white p-5 shadow-sm">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <span className="text-sm font-bold text-muted">Piezas entregadas en el período</span>
+            <span className="grid size-10 place-items-center rounded-full bg-emerald-600/10 text-emerald-700" aria-hidden="true">
+              <PackageCheck className="size-5" strokeWidth={2} />
+            </span>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-4xl font-extrabold tracking-tight text-emerald-700">{kpis.piecesDelivered}</span>
+            <span className="text-sm font-medium text-muted">unid.</span>
           </div>
         </div>
-
-        <div className="bg-white border border-gray-200 rounded-lg p-4 shadow-2xs">
-          <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">
-            HERRAMIENTAS PRESTADAS
-          </span>
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-slate-900">{kpis.loanedTools}</span>
-            <span className="text-xs text-slate-400 font-medium">en mano</span>
+        <div className="rounded-2xl border border-line bg-white p-5 shadow-sm">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <span className="text-sm font-bold text-muted">Herramientas prestadas</span>
+            <span className="grid size-10 place-items-center rounded-full bg-orange-500/12 text-orange-700" aria-hidden="true">
+              <Wrench className="size-5" strokeWidth={2} />
+            </span>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-4xl font-extrabold tracking-tight text-ink">{kpis.loanedTools}</span>
+            <span className="text-sm font-medium text-muted">en mano</span>
           </div>
         </div>
-
-        <div className="bg-white border border-gray-200 rounded-lg p-4 shadow-2xs">
-          <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">
-            MÁQUINAS PARADAS
-          </span>
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-red-600">{kpis.stoppedMachines}</span>
-            <span className="text-xs text-slate-400 font-medium">inactivas</span>
+        <div className="rounded-2xl border border-line bg-white p-5 shadow-sm">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <span className="text-sm font-bold text-muted">Máquinas paradas</span>
+            <span className="grid size-10 place-items-center rounded-full bg-red-600/10 text-red-700" aria-hidden="true">
+              <OctagonX className="size-5" strokeWidth={2} />
+            </span>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-4xl font-extrabold tracking-tight text-red-600">{kpis.stoppedMachines}</span>
+            <span className="text-sm font-medium text-muted">inactivas</span>
           </div>
         </div>
-
-        <div className="bg-white border border-gray-200 rounded-lg p-4 shadow-2xs">
-          <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">
-            ALERTAS DE INVENTARIO
-          </span>
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-amber-600">{kpis.lowStockAlerts}</span>
-            <span className="text-xs text-slate-400 font-medium">bajo mínimo</span>
+        <div className="rounded-2xl border border-line bg-white p-5 shadow-sm">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <span className="text-sm font-bold text-muted">Alertas de inventario</span>
+            <span className="grid size-10 place-items-center rounded-full bg-amber-500/15 text-amber-700" aria-hidden="true">
+              <TriangleAlert className="size-5" strokeWidth={2} />
+            </span>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-4xl font-extrabold tracking-tight text-amber-600">{kpis.lowStockAlerts}</span>
+            <span className="text-sm font-medium text-muted">bajo mínimo</span>
           </div>
         </div>
       </div>
 
       {/* FILA 2: DISTRIBUCIÓN DEL KANBAN + TOP 5 OPERADORES */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-5 bg-white border border-gray-200 rounded-lg p-5 shadow-2xs flex flex-col justify-between relative">
-          <h2 className="text-sm font-black text-slate-800 mb-2">Distribución del Kanban</h2>
+        <div className="lg:col-span-5 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col justify-between relative">
+          <h2 className="text-base font-extrabold text-ink mb-2">Distribución del Kanban</h2>
 
           <div className="flex-1 flex flex-col items-center justify-center relative my-1">
             <svg viewBox="0 0 220 220" className="w-52 h-52 overflow-visible">
@@ -1160,7 +1171,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                 <span className="font-semibold text-slate-600">
                   {(hoveredSlice || kanbanDistribution.slices[0]).count}
                 </span>
-                <span className="font-black text-slate-900">
+                <span className="font-extrabold text-slate-900">
                   {hoveredSlice
                     ? hoveredSlice.percentage
                     : `${kanbanDistribution.slices[0].percentage.toFixed(2)}%`}
@@ -1171,10 +1182,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
 
           <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
             {kanbanDistribution.slices.length === 0 ? (
-              <span className="text-[11px] text-slate-400 font-medium">Sin tareas activas en tablero</span>
+              <span className="text-xs text-slate-400 font-medium">Sin tareas activas en tablero</span>
             ) : (
               kanbanDistribution.slices.map(slice => (
-                <div key={slice.statusKey} className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
+                <div key={slice.statusKey} className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
                   <span
                     className="w-2.5 h-2.5 rounded-full inline-block"
                     style={{ backgroundColor: slice.color }}
@@ -1186,8 +1197,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           </div>
         </div>
 
-        <div className="lg:col-span-7 bg-white border border-gray-200 rounded-lg p-5 shadow-2xs flex flex-col">
-          <h2 className="text-sm font-black text-slate-800 mb-4">Top 5 Operadores (Eficiencia %)</h2>
+        <div className="lg:col-span-7 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col">
+          <h2 className="text-base font-extrabold text-ink mb-4">Top 5 Operadores (Eficiencia %)</h2>
 
           <div className="flex-1 flex flex-col justify-end pt-4">
             <div className="relative h-[180px] ml-8 mr-4 mb-6 border-b border-gray-200 flex items-end">
@@ -1197,7 +1208,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                   className="absolute -left-8 right-0 flex items-center pointer-events-none"
                   style={{ bottom: `${tick}%`, transform: 'translateY(50%)' }}
                 >
-                  <span className="w-7 text-right pr-2 text-[10px] font-medium text-slate-400">
+                  <span className="w-7 text-right pr-2 text-xs font-medium text-slate-400">
                     {tick}
                   </span>
                   <div className="flex-1 border-t border-gray-100" />
@@ -1214,7 +1225,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                     <div key={op.id} className="h-full flex flex-col justify-end items-center relative group">
                       <div className="absolute inset-y-0 w-px bg-gray-100 -z-10" />
 
-                      <span className="text-[11px] font-black text-slate-800 mb-1">
+                      <span className="text-xs font-extrabold text-slate-800 mb-1">
                         {op.efficiency}%
                       </span>
 
@@ -1226,7 +1237,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                         title={`${op.name}: ${op.efficiency}% eficiencia`}
                       />
 
-                      <span className="absolute -bottom-6 text-[11px] font-medium text-slate-500 truncate max-w-[90px] text-center">
+                      <span className="absolute -bottom-6 text-xs font-medium text-slate-500 truncate max-w-[90px] text-center">
                         {op.name}
                       </span>
                     </div>
@@ -1240,8 +1251,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
 
       {/* FILA 3: TABLA DE POSICIONES + MOVIMIENTOS DEL PERÍODO */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-8 bg-white border border-gray-200 rounded-lg p-5 shadow-2xs flex flex-col">
-          <h2 className="text-sm font-black text-slate-800 mb-4">Tabla de posiciones del Período</h2>
+        <div className="lg:col-span-8 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col">
+          <h2 className="text-base font-extrabold text-ink mb-4">Tabla de posiciones del Período</h2>
 
           <div className="space-y-2.5 flex-1">
             {operatorMetrics.length === 0 ? (
@@ -1255,13 +1266,13 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                   className="border border-gray-200 rounded-lg px-5 py-3.5 bg-white hover:bg-slate-50 transition flex justify-between items-center gap-4"
                 >
                   <div className="min-w-0">
-                    <h3 className="text-sm font-black text-slate-900 truncate">{op.name}</h3>
-                    <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                    <h3 className="text-sm font-extrabold text-slate-900 truncate">{op.name}</h3>
+                    <p className="text-xs text-slate-500 font-medium mt-0.5">
                       Avanzados: {op.avanzados} | Terminados: {op.terminados} | Herr. OK: {op.herramientasOk} | Mat. Reg: {op.matReg} | Rotas: {op.rotas}
                     </p>
                   </div>
 
-                  <span className="text-lg font-black text-slate-900 shrink-0">
+                  <span className="text-lg font-extrabold text-slate-900 shrink-0">
                     {op.efficiency}%
                   </span>
                 </div>
@@ -1270,9 +1281,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           </div>
         </div>
 
-        <div className="lg:col-span-4 bg-white border border-gray-200 rounded-lg p-5 shadow-2xs flex flex-col justify-between">
+        <div className="lg:col-span-4 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col justify-between">
           <div>
-            <h2 className="text-sm font-black text-slate-800 mb-3">Movimientos del Período</h2>
+            <h2 className="text-base font-extrabold text-ink mb-3">Movimientos del Período</h2>
 
             <div className="space-y-2.5 max-h-[330px] overflow-y-auto pr-1">
               {periodLogs.length === 0 ? (
@@ -1285,7 +1296,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                     key={log.id}
                     className="border border-gray-200 rounded-md p-2.5 bg-slate-50/60 hover:bg-slate-50 transition"
                   >
-                    <span className="block text-[10px] font-black text-slate-700 uppercase tracking-wide">
+                    <span className="block text-xs font-extrabold text-slate-700 uppercase tracking-wide">
                       {log.action}
                     </span>
                     <p
@@ -1294,7 +1305,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                     >
                       {log.detail}
                     </p>
-                    <span className="block text-[10px] text-slate-500 font-medium">
+                    <span className="block text-xs text-slate-500 font-medium">
                       Op: {log.operator}
                     </span>
                   </div>
@@ -1316,34 +1327,34 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
       {/* MODAL: CONFIGURACIÓN DE REPORTE PDF */}
       {isPdfModalOpen && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn"
+          className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn"
           onClick={() => !isGeneratingPdf && setIsPdfModalOpen(false)}
         >
           <div
-            className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp p-6"
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp p-6 max-h-[92vh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
             <div className="mb-5 border-b border-gray-100 pb-3">
-              <h3 className="text-base font-black text-slate-900 tracking-tight uppercase">
+              <h3 className="text-base font-extrabold text-slate-900 tracking-tight uppercase">
                 Configuración de Reporte PDF
               </h3>
             </div>
 
             {/* 1. RANGO DEL REPORTE */}
             <div className="mb-5">
-              <h4 className="text-xs font-black text-slate-700 uppercase tracking-wide mb-2">
+              <h4 className="text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-2">
                 1. Rango del Reporte
               </h4>
               <div className="flex flex-wrap items-center gap-3">
                 <div>
-                  <span className="block text-[11px] text-slate-500 font-semibold mb-1">Desde:</span>
+                  <span className="block text-xs text-slate-500 font-semibold mb-1">Desde:</span>
                   <div className="flex items-center gap-1.5">
                     <select
                       value={pdfConfig.fromMonth}
                       onChange={e =>
                         setPdfConfig(prev => ({ ...prev, fromMonth: Number(e.target.value) }))
                       }
-                      className="border border-gray-300 rounded px-2.5 py-1.5 text-xs font-medium text-slate-800 bg-white outline-none focus:ring-2 focus:ring-slate-800 cursor-pointer"
+                      className="border border-gray-300 rounded min-h-11 px-3 py-2 text-sm font-medium text-slate-800 bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 cursor-pointer"
                     >
                       {MONTHS.map((m, idx) => (
                         <option key={m} value={idx}>
@@ -1356,7 +1367,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                       onChange={e =>
                         setPdfConfig(prev => ({ ...prev, fromYear: Number(e.target.value) }))
                       }
-                      className="border border-gray-300 rounded px-2.5 py-1.5 text-xs font-medium text-slate-800 bg-white outline-none focus:ring-2 focus:ring-slate-800 cursor-pointer"
+                      className="border border-gray-300 rounded min-h-11 px-3 py-2 text-sm font-medium text-slate-800 bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 cursor-pointer"
                     >
                       {availableYears.map(yr => (
                         <option key={yr} value={yr}>
@@ -1370,14 +1381,14 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                 <span className="text-slate-400 font-bold mt-4">-</span>
 
                 <div>
-                  <span className="block text-[11px] text-slate-500 font-semibold mb-1">Hasta:</span>
+                  <span className="block text-xs text-slate-500 font-semibold mb-1">Hasta:</span>
                   <div className="flex items-center gap-1.5">
                     <select
                       value={pdfConfig.toMonth}
                       onChange={e =>
                         setPdfConfig(prev => ({ ...prev, toMonth: Number(e.target.value) }))
                       }
-                      className="border border-gray-300 rounded px-2.5 py-1.5 text-xs font-medium text-slate-800 bg-white outline-none focus:ring-2 focus:ring-slate-800 cursor-pointer"
+                      className="border border-gray-300 rounded min-h-11 px-3 py-2 text-sm font-medium text-slate-800 bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 cursor-pointer"
                     >
                       {MONTHS.map((m, idx) => (
                         <option key={m} value={idx}>
@@ -1390,7 +1401,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                       onChange={e =>
                         setPdfConfig(prev => ({ ...prev, toYear: Number(e.target.value) }))
                       }
-                      className="border border-gray-300 rounded px-2.5 py-1.5 text-xs font-medium text-slate-800 bg-white outline-none focus:ring-2 focus:ring-slate-800 cursor-pointer"
+                      className="border border-gray-300 rounded min-h-11 px-3 py-2 text-sm font-medium text-slate-800 bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 cursor-pointer"
                     >
                       {availableYears.map(yr => (
                         <option key={yr} value={yr}>
@@ -1405,7 +1416,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
 
             {/* 2. CONTENIDO A INCLUIR */}
             <div className="mb-5">
-              <h4 className="text-xs font-black text-slate-700 uppercase tracking-wide mb-2">
+              <h4 className="text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-2">
                 2. Contenido a Incluir
               </h4>
 
@@ -1417,7 +1428,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                     onChange={e =>
                       setPdfConfig(prev => ({ ...prev, includeSummary: e.target.checked }))
                     }
-                    className="w-4 h-4 rounded accent-slate-900 cursor-pointer"
+                    className="w-4 h-4 rounded accent-orange-600 cursor-pointer"
                   />
                   <span>Resumen General (Piezas, Inventario, Máquinas)</span>
                 </label>
@@ -1429,7 +1440,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                     onChange={e =>
                       setPdfConfig(prev => ({ ...prev, includeCharts: e.target.checked }))
                     }
-                    className="w-4 h-4 rounded accent-slate-900 cursor-pointer"
+                    className="w-4 h-4 rounded accent-orange-600 cursor-pointer"
                   />
                   <span>Gráficas Visuales (Pastel y Barras de Rendimiento)</span>
                 </label>
@@ -1441,7 +1452,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                     onChange={e =>
                       setPdfConfig(prev => ({ ...prev, includeEfficiencyTable: e.target.checked }))
                     }
-                    className="w-4 h-4 rounded accent-slate-900 cursor-pointer"
+                    className="w-4 h-4 rounded accent-orange-600 cursor-pointer"
                   />
                   <span>Tabla de Eficiencia de Operadores</span>
                 </label>
@@ -1461,7 +1472,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                           logOther: checked
                         }));
                       }}
-                      className="w-4 h-4 rounded accent-slate-900 cursor-pointer"
+                      className="w-4 h-4 rounded accent-orange-600 cursor-pointer"
                     />
                     <span>Bitácora de Movimientos (Selecciona los módulos):</span>
                   </label>
@@ -1536,7 +1547,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                 type="button"
                 disabled={isGeneratingPdf}
                 onClick={() => setIsPdfModalOpen(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded border border-gray-300 transition cursor-pointer disabled:opacity-50"
+                className="min-h-11 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-lg border border-gray-300 transition cursor-pointer disabled:opacity-50"
               >
                 Cancelar
               </button>
@@ -1544,7 +1555,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                 type="button"
                 disabled={isGeneratingPdf}
                 onClick={handleGenerateAndDownloadPdf}
-                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded shadow-xs transition cursor-pointer disabled:opacity-60"
+                className="min-h-11 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold rounded-lg shadow-xs transition cursor-pointer disabled:opacity-60"
               >
                 {isGeneratingPdf ? 'Generando...' : 'Generar y Descargar'}
               </button>

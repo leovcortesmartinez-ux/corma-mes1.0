@@ -160,7 +160,7 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
   const selectedUser = users.find(u => u.id === selectedUserId);
 
   return (
-    <div className="h-[calc(100vh-100px)] flex flex-col relative select-none pb-1" onClick={handleGlobalClick}>
+    <div className="flex flex-col lg:h-[calc(100vh-150px)] relative select-none pb-1" onClick={handleGlobalClick}>
       
       {/* NOTIFICACIÓN TOAST */}
       {toast && (
@@ -172,22 +172,22 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
       )}
 
       {/* BARRA SUPERIOR DE ACCIONES */}
-      <div className="bg-white p-3.5 rounded-lg shadow-2xs border border-gray-200 mb-4 flex justify-between items-center shrink-0" onClick={e => e.stopPropagation()}>
+      <div className="rounded-2xl border border-line bg-white p-4 shadow-sm flex-wrap gap-3 mb-4 flex justify-between items-center shrink-0" onClick={e => e.stopPropagation()}>
         <div className="flex items-center gap-2">
-          <span className="text-xs font-black text-slate-500 uppercase tracking-wider">Acciones de Control:</span>
+          <span className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">Acciones de Control:</span>
         </div>
         <div className="flex items-center gap-2">
           <button 
             onClick={() => { if (selectedUser) handleOpenEdit(selectedUser); }} 
             disabled={!selectedUser} 
-            className={`px-3.5 py-1.5 rounded text-xs font-bold transition ${selectedUser ? 'bg-slate-700 hover:bg-slate-800 text-white cursor-pointer' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}
+            className={`min-h-11 px-3.5 py-1.5 rounded-lg text-sm font-bold transition ${selectedUser ? 'bg-white border border-line text-ink hover:bg-soft cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}
           >
             Editar Usuario
           </button>
           <button 
             onClick={() => setIsDeleteModalOpen(true)} 
             disabled={!selectedUser} 
-            className={`px-3.5 py-1.5 rounded text-xs font-bold transition ${selectedUser ? 'bg-red-600 hover:bg-red-700 text-white cursor-pointer' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}
+            className={`min-h-11 px-3.5 py-1.5 rounded-lg text-sm font-bold transition ${selectedUser ? 'bg-red-600 hover:bg-red-700 text-white cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}
           >
             Dar de Baja
           </button>
@@ -195,20 +195,20 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
       </div>
 
       {/* TABLA PRINCIPAL DE USUARIOS */}
-      <div className="bg-white rounded-lg shadow-2xs border border-gray-200 flex-1 flex flex-col overflow-hidden" onContextMenu={(e) => handleContextMenu(e)}>
+      <div className="rounded-2xl border border-line bg-white shadow-sm flex-1 flex flex-col overflow-hidden" onContextMenu={(e) => handleContextMenu(e)}>
         <div className="p-3 border-b border-gray-200 bg-slate-50 flex justify-between items-center shrink-0">
-          <h2 className="text-xs font-black text-slate-800 uppercase tracking-wider">Cuentas Registradas en el Sistema</h2>
+          <h2 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Cuentas Registradas en el Sistema</h2>
           {isLoading && <span className="text-xs text-slate-600 font-bold">Cargando usuarios...</span>}
         </div>
         
         <div className="flex-1 overflow-auto min-h-0">
-          <table className="w-full text-left border-collapse table-fixed">
+          <table className="w-full min-w-[560px] text-left border-collapse table-fixed">
             <thead className="bg-slate-100 sticky top-0 z-10 border-b border-gray-200">
               <tr>
-                <th className="p-3 text-[11px] font-black text-slate-600 uppercase w-[20%]">ID Sistema</th>
-                <th className="p-3 text-[11px] font-black text-slate-600 uppercase w-[40%]">Nombre de Usuario</th>
-                <th className="p-3 text-[11px] font-black text-slate-600 uppercase w-[20%]">Rol</th>
-                <th className="p-3 text-[11px] font-black text-slate-600 uppercase w-[20%] text-center">Estado</th>
+                <th className="p-3 text-xs font-extrabold text-slate-600 uppercase w-[20%]">ID Sistema</th>
+                <th className="p-3 text-xs font-extrabold text-slate-600 uppercase w-[40%]">Nombre de Usuario</th>
+                <th className="p-3 text-xs font-extrabold text-slate-600 uppercase w-[20%]">Rol</th>
+                <th className="p-3 text-xs font-extrabold text-slate-600 uppercase w-[20%] text-center">Estado</th>
               </tr>
             </thead>
             <tbody>
@@ -235,9 +235,9 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
                       <td className="p-3 text-xs text-slate-500 font-mono truncate">{user.id}</td>
                       <td className="p-3 text-xs font-bold text-slate-900 truncate">{user.name}</td>
                       <td className="p-3 text-xs font-medium truncate">
-                        <span className={`px-2 py-0.5 rounded border text-[11px] font-bold ${
+                        <span className={`px-2 py-0.5 rounded border text-xs font-bold ${
                           user.role === 'Administrador'
-                            ? 'bg-slate-900 text-white border-slate-900'
+                            ? 'bg-orange-600 text-white border-orange-600'
                             : user.role === 'RH'
                             ? 'bg-orange-50 text-orange-800 border-orange-200'
                             : 'bg-slate-100 text-slate-700 border-slate-300'
@@ -246,7 +246,7 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
                         </span>
                       </td>
                       <td className="p-3 text-xs text-center">
-                        <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold px-2.5 py-0.5 rounded-full">
+                        <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold px-2.5 py-0.5 rounded-full">
                           Activa
                         </span>
                       </td>
@@ -268,7 +268,7 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
             <>
               <button className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 transition cursor-pointer" onClick={() => { setContextMenu(null); handleOpenEdit(selectedUser); }}>Editar Registro</button>
               <div className="h-px bg-gray-100 my-1 mx-2"></div>
-              <button className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 font-bold transition cursor-pointer" onClick={() => { setContextMenu(null); setIsDeleteModalOpen(true); }}>Dar de Baja</button>
+              <button className="min-h-11 w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 font-bold transition cursor-pointer" onClick={() => { setContextMenu(null); setIsDeleteModalOpen(true); }}>Dar de Baja</button>
             </>
           )}
         </div>
@@ -277,7 +277,7 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
       {/* BOTÓN FLOTANTE NUEVO USUARIO */}
       <button 
         onClick={(e) => { e.stopPropagation(); setContextMenu(null); handleOpenCreate(); }}
-        className="fixed bottom-8 right-8 bg-slate-900 hover:bg-slate-800 text-white w-14 h-14 rounded-full shadow-xl transition-all duration-200 hover:scale-105 active:scale-95 z-40 cursor-pointer flex items-center justify-center group"
+        className="fixed bottom-5 right-5 sm:bottom-8 sm:right-8 bg-orange-600 hover:bg-orange-700 text-white w-16 h-16 rounded-full shadow-[0_12px_28px_rgb(238_106_31/0.35)] transition-all duration-200 hover:scale-105 active:scale-95 z-40 cursor-pointer flex items-center justify-center group"
         title="Dar de Alta Nueva Cuenta"
       >
         <svg className="w-6 h-6 text-white transition-transform duration-200 group-hover:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
@@ -287,19 +287,19 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
 
       {/* MODAL: REGISTRO / EDICIÓN */}
       {isModalOpen && (
-        <div className={`fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingModal ? 'animate-fadeOut' : 'animate-fadeIn'}`} onClick={closeModal}>
-          <div className={`bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden ${isClosingModal ? 'animate-scaleDown' : 'animate-scaleUp'}`} onClick={e => e.stopPropagation()}>
-            <div className="p-5 border-b border-gray-100"><h3 className="text-base font-black text-slate-900 uppercase">{editingId ? 'Editar Cuenta' : 'Alta de Cuenta'}</h3></div>
+        <div className={`fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingModal ? 'animate-fadeOut' : 'animate-fadeIn'}`} onClick={closeModal}>
+          <div className={`bg-white rounded-2xl shadow-2xl w-full max-w-sm max-h-[92vh] overflow-y-auto ${isClosingModal ? 'animate-scaleDown' : 'animate-scaleUp'}`} onClick={e => e.stopPropagation()}>
+            <div className="p-5 border-b border-gray-100"><h3 className="text-lg font-extrabold text-ink">{editingId ? 'Editar Cuenta' : 'Alta de Cuenta'}</h3></div>
             <form onSubmit={handleSubmitForm} className="p-6 flex flex-col gap-4">
               
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Nombre del Usuario</label>
-                <input type="text" required value={formName} onChange={e => setFormName(e.target.value)} placeholder="Ej. Juan Pérez" className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800" />
+                <input type="text" required value={formName} onChange={e => setFormName(e.target.value)} placeholder="Ej. Juan Pérez" className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500" />
               </div>
               
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Rol / Permisos</label>
-                <select value={formRole} onChange={e => setFormRole(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800 font-medium">
+                <select value={formRole} onChange={e => setFormRole(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium">
                   <option value="Operador">Operador</option>
                   <option value="RH">Recursos Humanos</option>
                   <option value="Administrador">Administrador</option>
@@ -316,13 +316,13 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
                   value={formPassword} 
                   onChange={e => setFormPassword(e.target.value)} 
                   placeholder={editingId ? '••••••••' : 'Asignar contraseña...'}
-                  className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800 font-mono" 
+                  className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-mono" 
                 />
               </div>
 
               <div className="flex justify-end gap-3 mt-4 pt-4 border-t border-gray-100">
-                <button type="button" onClick={closeModal} className="px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-lg hover:bg-slate-200 transition text-xs cursor-pointer">Cancelar</button>
-                <button type="submit" className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-lg transition shadow-xs text-xs cursor-pointer">
+                <button type="button" onClick={closeModal} className="min-h-11 px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-lg hover:bg-slate-200 transition text-sm cursor-pointer">Cancelar</button>
+                <button type="submit" className="min-h-11 px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-lg transition shadow-xs text-sm cursor-pointer">
                   {editingId ? 'Guardar Cambios' : 'Registrar Cuenta'}
                 </button>
               </div>
@@ -333,9 +333,9 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
 
       {/* MODAL DE ELIMINACIÓN */}
       {isDeleteModalOpen && (
-        <div className={`fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingDelete ? 'animate-fadeOut' : 'animate-fadeIn'}`} onClick={closeDeleteModal}>
-          <div className={`bg-white rounded-xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden ${isClosingDelete ? 'animate-scaleDown' : 'animate-scaleUp'}`} onClick={e => e.stopPropagation()}>
-            <h3 className="text-lg font-black text-slate-900 mb-2">¿Dar de Baja Cuenta?</h3>
+        <div className={`fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingDelete ? 'animate-fadeOut' : 'animate-fadeIn'}`} onClick={closeDeleteModal}>
+          <div className={`bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingDelete ? 'animate-scaleDown' : 'animate-scaleUp'}`} onClick={e => e.stopPropagation()}>
+            <h3 className="text-lg font-extrabold text-slate-900 mb-2">¿Dar de Baja Cuenta?</h3>
             <p className="text-sm text-slate-600 mb-6 font-medium px-2">
               El usuario <span className="font-bold text-slate-900 break-all">"{selectedUser?.name}"</span> perderá su acceso al sistema MES inmediatamente. Esta acción es irreversible.
             </p>

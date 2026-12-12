@@ -6,6 +6,15 @@ import { FirestoreInventoryRepository } from '../../../adapters/repositories/Fir
 import { CreateWorkOrderUseCase } from '../../../application/use-cases/CreateWorkOrderUseCase';
 import { FirestoreUserRepository } from '../../../adapters/repositories/FirestoreUserRepository';
 import { logSystemEvent } from '../../services/systemLogger';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Pencil, Trash2, TriangleAlert, UserRound } from 'lucide-react';
+
+// Color de la etapa en el encabezado de cada columna (solo visual)
+const COLUMN_DOT: Record<string, string> = {
+  'Pendiente': 'bg-amber-500',
+  'Asignado': 'bg-sky-500',
+  'Trabajando': 'bg-orange-500',
+  'Inspección': 'bg-violet-500'
+};
 
 const userRepository = new FirestoreUserRepository();
 const workOrderRepository = new FirestoreWorkOrderRepository();
@@ -461,7 +470,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                 <>
                   <div className="h-px bg-gray-100 my-1 mx-2"></div>
                   <button 
-                    className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 hover:text-red-700 font-bold flex items-center gap-2 transition cursor-pointer" 
+                    className="min-h-11 w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 hover:text-red-700 font-bold flex items-center gap-2 transition cursor-pointer" 
                     onClick={() => { setContextMenu(null); handleDeleteClick(); }}
                   >
                     Eliminar Trabajo
@@ -484,82 +493,87 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
 
       {/* BARRA DE ACCIONES SUPERIOR */}
       <div 
-        className="bg-white p-4 rounded-lg shadow-2xs border border-gray-200 mb-4 flex gap-2.5 items-center flex-wrap" 
+        className="ui-card mb-5 flex flex-wrap items-center gap-2.5 p-4 sm:px-5" 
         onClick={e => e.stopPropagation()}
       >
-        <span className="text-xs font-black text-slate-500 uppercase tracking-wide mr-1">Acciones:</span>
+        <span className="mr-1 text-sm font-extrabold text-muted">Acciones</span>
         
         <button 
           onClick={handleRevertPhase}
           disabled={!selectedOrder || selectedOrder.status === 'Pendiente' || !canActOnOrder}
-          className={`px-3.5 py-1.5 rounded font-bold text-xs transition-all ${
+          className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 text-[15px] font-bold transition-all ${
             selectedOrder && selectedOrder.status !== 'Pendiente' && canActOnOrder
-              ? 'bg-slate-700 text-white hover:bg-slate-800 cursor-pointer' 
-              : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+              ? 'bg-white border-line text-ink hover:bg-soft cursor-pointer' 
+              : 'bg-soft border-line text-muted/60 cursor-not-allowed'
           }`}
           title="Retroceder fase"
         >
-          ← Anterior
+          <ChevronLeft className="size-[18px]" strokeWidth={2} aria-hidden="true" />
+          Anterior
         </button>
 
         <button 
           onClick={handleAdvancePhase}
           disabled={!selectedOrder || selectedOrder.status === 'Inspección' || selectedOrder.status === 'Terminada' || !canActOnOrder}
-          className={`px-3.5 py-1.5 rounded font-bold text-xs transition-all ${
+          className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 text-[15px] font-bold transition-all ${
             selectedOrder && selectedOrder.status !== 'Inspección' && selectedOrder.status !== 'Terminada' && canActOnOrder
-              ? 'bg-slate-900 text-white hover:bg-slate-800 cursor-pointer' 
-              : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+              ? 'bg-white border-line text-ink hover:bg-soft cursor-pointer' 
+              : 'bg-soft border-line text-muted/60 cursor-not-allowed'
           }`}
           title="Avanzar fase"
         >
-          Siguiente →
+          Siguiente
+          <ChevronRight className="size-[18px]" strokeWidth={2} aria-hidden="true" />
         </button>
 
         <button 
           onClick={handleFinishClick}
           disabled={!selectedOrder || selectedOrder.status !== 'Inspección' || !canActOnOrder}
-          className={`px-3.5 py-1.5 rounded font-bold text-xs transition-all ${
+          className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 text-[15px] font-bold transition-all ${
             selectedOrder && selectedOrder.status === 'Inspección' && canActOnOrder
-              ? 'bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer' 
-              : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+              ? 'bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700 cursor-pointer' 
+              : 'bg-soft border-line text-muted/60 cursor-not-allowed'
           }`}
         >
-          Terminar Trabajo
+          <Check className="size-[18px]" strokeWidth={2} aria-hidden="true" />
+          Terminar trabajo
         </button>
 
         {userRole === 'Administrador' && (
           <>
-            <div className="h-5 w-px bg-gray-200 mx-1"></div>
+            <div className="mx-1 h-7 w-px bg-line" aria-hidden="true"></div>
 
             <button 
               onClick={handleOpenEdit}
               disabled={!selectedId}
-              className={`px-3.5 py-1.5 rounded font-bold text-xs transition-all ${
+              className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 text-[15px] font-bold transition-all ${
                 selectedId 
-                  ? 'bg-slate-600 text-white hover:bg-slate-700 cursor-pointer' 
-                  : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                  ? 'bg-white border-line text-ink hover:bg-soft cursor-pointer' 
+                  : 'bg-soft border-line text-muted/60 cursor-not-allowed'
               }`}
             >
+              <Pencil className="size-[18px]" strokeWidth={2} aria-hidden="true" />
               Editar
             </button>
 
             <button 
               onClick={handleDeleteClick}
               disabled={!selectedId}
-              className={`px-3.5 py-1.5 rounded font-bold text-xs transition-all ${
+              className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 text-[15px] font-bold transition-all ${
                 selectedId 
-                  ? 'bg-red-600 text-white hover:bg-red-700 cursor-pointer' 
-                  : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                  ? 'bg-white border-line text-red-700 hover:bg-red-50 cursor-pointer' 
+                  : 'bg-soft border-line text-muted/60 cursor-not-allowed'
               }`}
             >
+              <Trash2 className="size-[18px]" strokeWidth={2} aria-hidden="true" />
               Eliminar
             </button>
           </>
         )}
 
-        <div className="w-full mt-1.5 pt-2 border-t border-gray-100 flex items-center gap-2 overflow-hidden">
-          <span className="text-xs text-slate-500 font-bold shrink-0">Seleccionado:</span>
-          <span className="text-xs text-slate-900 font-bold break-all">
+        <div className="mt-1.5 flex w-full items-center gap-2 overflow-hidden border-t border-line pt-3 text-sm">
+          <span className="shrink-0 font-semibold text-muted">Seleccionado:</span>
+          <span className="break-all font-extrabold text-ink">
             {selectedOrder ? selectedOrder.partName : 'Ninguno'}
           </span>
         </div>
@@ -567,33 +581,34 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
 
       {/* TABLERO KANBAN */}
       <div 
-        className="flex-1 flex gap-4 overflow-x-auto pb-4"
+        className="flex-1 flex snap-x gap-4 overflow-x-auto pb-4"
         onContextMenu={(e) => handleContextMenu(e)}
       >
         {columns.map(col => {
           const count = activeOrders.filter(wo => wo.status === col).length;
 
           return (
-            <div key={col} className="bg-slate-100/90 min-w-[300px] flex-1 rounded-lg p-4 flex flex-col border border-gray-200 overflow-hidden">
+            <div key={col} className="flex min-w-[260px] flex-1 snap-start flex-col overflow-hidden rounded-2xl bg-[#E9E1DA]/55 p-3.5">
               
-              <div className="flex justify-between items-center mb-3 px-1 pb-2 border-b border-gray-200">
-                <h3 className="font-black text-slate-700 text-xs uppercase tracking-wider">{col}</h3>
-                <span className="bg-white border border-gray-200 text-slate-700 font-bold text-xs px-2 py-0.5 rounded-full">
+              <div className="mb-3 flex items-center gap-2.5 px-1.5 py-1">
+                <span className={`size-2.5 shrink-0 rounded-full ${COLUMN_DOT[col]}`} aria-hidden="true"></span>
+                <h3 className="flex-1 text-[17px] font-extrabold text-ink">{col}</h3>
+                <span className="min-w-[30px] rounded-full bg-white px-2.5 py-0.5 text-center text-[13px] font-extrabold text-ink">
                   {count}
                 </span>
               </div>
               
-              <div className="flex-1 overflow-y-auto space-y-2.5 pr-0.5">
+              <div className="flex-1 space-y-3 overflow-y-auto pr-0.5">
                 {activeOrders.filter(wo => wo.status === col).map(wo => {
                   const isSelected = selectedId === wo.id;
                   const isDelayed = wo.dueDate && wo.dueDate < todayStr;
 
-                  let cardStyle = "bg-white border border-gray-200 hover:border-gray-300";
+                  let cardStyle = "bg-white border border-line shadow-[0_1px_2px_rgb(60_30_10/0.04),0_8px_24px_rgb(60_30_10/0.04)] hover:-translate-y-0.5 hover:shadow-md";
                   if (isDelayed) {
-                    cardStyle = "bg-white border border-red-300 border-l-4 border-l-red-600";
+                    cardStyle = "bg-white border border-red-200 shadow-[0_1px_2px_rgb(60_30_10/0.04),0_8px_24px_rgb(60_30_10/0.04)] hover:-translate-y-0.5 hover:shadow-md";
                   }
                   if (isSelected) {
-                    cardStyle = "bg-slate-50 border-2 border-slate-900 shadow-sm z-20";
+                    cardStyle = "bg-orange-50 border-2 border-orange-500 shadow-[0_0_0_4px_rgb(238_106_31/0.12)] z-20";
                   }
 
                   const priorityBadge =
@@ -603,7 +618,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                       ? 'bg-orange-100 text-orange-700 border-orange-200'
                       : wo.priority === 'Media'
                       ? 'bg-amber-100 text-amber-800 border-amber-200'
-                      : 'bg-slate-100 text-slate-600 border-slate-200';
+                      : 'bg-soft text-muted border-line';
 
                   return (
                     <div 
@@ -614,29 +629,32 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                         setContextMenu(null);
                       }}
                       onContextMenu={(e) => handleContextMenu(e, wo.id)}
-                      className={`rounded-lg p-3.5 shadow-2xs cursor-pointer transition-colors duration-150 relative overflow-hidden ${cardStyle}`}
+                      className={`relative cursor-pointer overflow-hidden rounded-xl p-4 transition duration-200 ease-out-expo ${cardStyle}`}
                     >
                       {isDelayed && (
-                        <div className="text-red-700 font-black text-[10px] tracking-wider uppercase mb-2 bg-red-50 border border-red-200 px-2 py-0.5 rounded inline-block">
-                          TRABAJO RETRASADO
+                        <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-red-600/10 px-2.5 py-1 text-xs font-extrabold text-red-700">
+                          <TriangleAlert className="size-3.5" strokeWidth={2.4} aria-hidden="true" />
+                          Trabajo retrasado
                         </div>
                       )}
 
                       <div className="flex justify-between items-start mb-1 gap-2">
-                        <h4 className="font-black text-slate-900 text-sm break-all">{wo.partName}</h4>
-                        <span className="text-[11px] font-mono text-slate-400 shrink-0">{wo.id}</span>
+                        <h4 className="break-all text-base font-extrabold leading-tight text-ink">{wo.partName}</h4>
+                        <span className="mt-0.5 shrink-0 font-mono text-xs text-muted">{wo.id}</span>
                       </div>
 
-                      <p className="text-xs text-slate-500 line-clamp-2 mb-2 break-all">{wo.description || 'Sin notas adicionales'}</p>
-                      <p className="text-xs text-slate-700 font-bold mb-3 truncate">
+                      <p className="mb-2.5 line-clamp-2 break-all text-[13px] leading-snug text-muted">{wo.description || 'Sin notas adicionales'}</p>
+                      <p className="mb-3 flex items-center gap-2 truncate text-sm font-bold text-ink">
+                        <UserRound className="size-4 shrink-0 text-muted" strokeWidth={2} aria-hidden="true" />
                         {wo.assignedOperators.join(', ') || 'Sin operador'}
                       </p>
                       
-                      <div className="flex justify-between items-center pt-2 border-t border-gray-100">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded border uppercase ${priorityBadge}`}>
+                      <div className="flex items-center justify-between border-t border-line pt-2.5">
+                        <span className={`rounded-full border px-2.5 py-0.5 text-xs font-extrabold ${priorityBadge}`}>
                           {wo.priority}
                         </span>
-                        <span className={`text-xs font-medium ${isDelayed ? 'text-red-600 font-bold' : 'text-slate-500'}`}>
+                        <span className={`inline-flex items-center gap-1.5 text-[13px] ${isDelayed ? 'text-red-700 font-bold' : 'text-muted font-medium'}`}>
+                          <CalendarDays className="size-3.5" strokeWidth={2} aria-hidden="true" />
                           {formatDateToMexican(wo.dueDate)}
                         </span>
                       </div>
@@ -658,7 +676,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
             setMaterialType(''); setQuantity(1); setCustomerPhone(''); setCustomerEmail('');
             setIsModalOpen(true);
           }}
-          className="fixed bottom-8 right-8 bg-slate-900 hover:bg-slate-800 text-white w-14 h-14 rounded-full shadow-xl transition-all duration-200 hover:scale-105 active:scale-95 z-50 cursor-pointer flex items-center justify-center group"
+          className="fixed bottom-5 right-5 sm:bottom-8 sm:right-8 bg-orange-600 hover:bg-orange-700 text-white w-16 h-16 rounded-full shadow-[0_12px_28px_rgb(238_106_31/0.35)] transition-all duration-200 hover:scale-105 active:scale-95 z-50 cursor-pointer flex items-center justify-center group"
           title="Crear Nuevo Trabajo"
         >
           <svg className="w-6 h-6 text-white transition-transform duration-200 group-hover:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
@@ -670,64 +688,64 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       {/* MODAL FORMULARIO (Crear / Editar) */}
       {isModalOpen && (
         <div 
-          className={`fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingModal ? 'animate-fadeOut' : 'animate-fadeIn'}`} 
+          className={`fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingModal ? 'animate-fadeOut' : 'animate-fadeIn'}`} 
           onClick={closeModal}
         >
           <div 
-            className={`bg-white rounded-xl shadow-2xl w-full max-w-2xl p-7 ${isClosingModal ? 'animate-scaleDown' : 'animate-scaleUp'}`}
+            className={`bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto p-5 sm:p-7 ${isClosingModal ? 'animate-scaleDown' : 'animate-scaleUp'}`}
             onClick={e => e.stopPropagation()}
           >
-            <h2 className="text-lg font-black text-slate-900 mb-5 uppercase tracking-wide border-b border-gray-100 pb-3">
+            <h2 className="text-lg font-extrabold text-slate-900 mb-5 uppercase tracking-wide border-b border-gray-100 pb-3">
               {editingId ? 'Editar Trabajo Kanban' : 'Nuevo Trabajo Kanban'}
             </h2>
             
             <form onSubmit={handleSubmitForm} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">Título / Pieza:</label>
-                  <input type="text" value={partName} onChange={e => setPartName(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-slate-800 focus:outline-none transition" required />
+                  <input type="text" value={partName} onChange={e => setPartName(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" required />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">Cliente:</label>
-                  <input type="text" value={client} onChange={e => setClient(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-slate-800 focus:outline-none transition" required />
+                  <input type="text" value={client} onChange={e => setClient(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" required />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">Tipo de Material:</label>
-                  <input type="text" placeholder="Ej. Acero 1045, Aluminio 6061" value={materialType} onChange={e => setMaterialType(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-slate-800 focus:outline-none transition" required />
+                  <input type="text" placeholder="Ej. Acero 1045, Aluminio 6061" value={materialType} onChange={e => setMaterialType(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" required />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">Cantidad de Piezas:</label>
-                  <input type="number" min="1" value={quantity} onChange={e => setQuantity(Number(e.target.value))} className="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-slate-800 focus:outline-none transition" required />
+                  <input type="number" min="1" value={quantity} onChange={e => setQuantity(Number(e.target.value))} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" required />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">Teléfono de Contacto:</label>
-                  <input type="tel" placeholder="Ej. 4421234567" value={customerPhone} onChange={e => setCustomerPhone(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-slate-800 focus:outline-none transition" />
+                  <input type="tel" placeholder="Ej. 4421234567" value={customerPhone} onChange={e => setCustomerPhone(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">Correo Electrónico:</label>
-                  <input type="email" placeholder="cliente@correo.com" value={customerEmail} onChange={e => setCustomerEmail(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-slate-800 focus:outline-none transition" />
+                  <input type="email" placeholder="cliente@correo.com" value={customerEmail} onChange={e => setCustomerEmail(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" />
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1">Descripción / Notas de Maquinado:</label>
-                <textarea value={description} onChange={e => setDescription(e.target.value)} rows={2} className="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-slate-800 focus:outline-none transition" />
+                <textarea value={description} onChange={e => setDescription(e.target.value)} rows={2} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">Fecha de Entrega:</label>
-                  <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-slate-800 focus:outline-none transition" required />
+                  <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" required />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">Prioridad:</label>
-                  <select value={priority} onChange={e => setPriority(e.target.value as Priority)} className="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-slate-800 focus:outline-none transition bg-white">
+                  <select value={priority} onChange={e => setPriority(e.target.value as Priority)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition bg-white">
                     <option value="Baja">Baja</option>
                     <option value="Media">Media</option>
                     <option value="Alta">Alta</option>
@@ -738,7 +756,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
 
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1">Operadores Asignados (Ctrl+Clic para varios):</label>
-                <select multiple value={assignedOperators} onChange={handleOperatorSelection} className="w-full border border-gray-300 rounded-lg p-2 h-20 text-sm focus:ring-2 focus:ring-slate-800 focus:outline-none transition">
+                <select multiple value={assignedOperators} onChange={handleOperatorSelection} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 h-20 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition">
                   {dbOperators.map(op => (
                     <option key={op} value={op}>{op}</option>
                   ))}
@@ -746,10 +764,10 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
               </div>
 
               <div className="flex justify-end gap-3 pt-4 mt-2 border-t border-gray-100">
-                <button type="button" onClick={closeModal} className="px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-lg transition cursor-pointer">
+                <button type="button" onClick={closeModal} className="min-h-11 px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-lg transition cursor-pointer">
                   Cancelar
                 </button>
-                <button type="submit" className="px-6 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-lg shadow transition cursor-pointer">
+                <button type="submit" className="min-h-11 px-6 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm rounded-lg shadow transition cursor-pointer">
                   {editingId ? 'Actualizar Trabajo' : 'Guardar Trabajo'}
                 </button>
               </div>
@@ -761,14 +779,14 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       {/* MODAL DE CONFIRMACIÓN DE ELIMINACIÓN */}
       {isDeleteModalOpen && (
         <div 
-          className={`fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingDelete ? 'animate-fadeOut' : 'animate-fadeIn'}`} 
+          className={`fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingDelete ? 'animate-fadeOut' : 'animate-fadeIn'}`} 
           onClick={closeDeleteModal}
         >
           <div 
-            className={`bg-white rounded-xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden ${isClosingDelete ? 'animate-scaleDown' : 'animate-scaleUp'}`}
+            className={`bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingDelete ? 'animate-scaleDown' : 'animate-scaleUp'}`}
             onClick={e => e.stopPropagation()}
           >
-            <h3 className="text-lg font-black text-slate-900 mb-2">¿Eliminar Trabajo?</h3>
+            <h3 className="text-lg font-extrabold text-slate-900 mb-2">¿Eliminar Trabajo?</h3>
             <p className="text-sm text-slate-600 mb-6 font-medium leading-relaxed px-2">
               Estás a punto de eliminar el trabajo <span className="font-bold text-slate-900 break-all">"{selectedOrder?.partName}"</span>. Esta acción no se puede deshacer.
             </p>
@@ -798,14 +816,14 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       {/* MODAL DE ÉXITO */}
       {isSuccessModalOpen && (
         <div 
-          className={`fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingSuccess ? 'animate-fadeOut' : 'animate-fadeIn'}`} 
+          className={`fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingSuccess ? 'animate-fadeOut' : 'animate-fadeIn'}`} 
           onClick={closeSuccessModal}
         >
           <div 
-            className={`bg-white rounded-xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden ${isClosingSuccess ? 'animate-scaleDown' : 'animate-scaleUp'}`}
+            className={`bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingSuccess ? 'animate-scaleDown' : 'animate-scaleUp'}`}
             onClick={e => e.stopPropagation()}
           >
-            <h3 className="text-lg font-black text-slate-900 mb-2">Operación Exitosa</h3>
+            <h3 className="text-lg font-extrabold text-slate-900 mb-2">Operación Exitosa</h3>
             <p className="text-sm text-slate-600 mb-6 font-medium leading-relaxed">
               {successMessage}
             </p>
@@ -813,7 +831,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
             <button 
               type="button" 
               onClick={closeSuccessModal} 
-              className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-lg shadow transition cursor-pointer text-xs"
+              className="w-full py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-lg shadow transition cursor-pointer text-xs"
             >
               Aceptar
             </button>
@@ -824,14 +842,14 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       {/* MODAL DE TERMINAR TRABAJO + DESGASTE DE HERRAMIENTAS */}
       {isFinishModalOpen && (
         <div 
-          className={`fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingFinish ? 'animate-fadeOut' : 'animate-fadeIn'}`} 
+          className={`fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingFinish ? 'animate-fadeOut' : 'animate-fadeIn'}`} 
           onClick={closeFinishModal}
         >
           <div 
-            className={`bg-white rounded-xl shadow-2xl w-full max-w-lg p-7 text-center overflow-hidden ${isClosingFinish ? 'animate-scaleDown' : 'animate-scaleUp'}`}
+            className={`bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingFinish ? 'animate-scaleDown' : 'animate-scaleUp'}`}
             onClick={e => e.stopPropagation()}
           >
-            <h3 className="text-lg font-black text-slate-900 mb-2">Confirmar Finalización de Trabajo</h3>
+            <h3 className="text-lg font-extrabold text-slate-900 mb-2">Confirmar Finalización de Trabajo</h3>
             <p className="text-sm text-slate-600 mb-5 font-medium leading-relaxed px-2">
               Estás a punto de marcar <span className="font-bold text-slate-900 break-all">"{selectedOrder?.partName}"</span> como terminado. Pasará directamente al historial general.
             </p>
@@ -839,17 +857,17 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
             <div className="bg-slate-50 border border-gray-200 rounded-lg p-4 mb-6 text-left">
               <div className="flex justify-between items-center mb-2">
                 <div>
-                  <span className="block text-xs font-black text-slate-800 uppercase tracking-wide">
+                  <span className="block text-xs font-extrabold text-slate-800 uppercase tracking-wide">
                     Desgaste de Herramientas (Opcional)
                   </span>
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-xs text-slate-500">
                     Resta porcentaje de vida útil a los cortadores o insertos usados.
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={handleAddToolWearRow}
-                  className="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded transition cursor-pointer shrink-0"
+                  className="px-2.5 py-1 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded transition cursor-pointer shrink-0"
                 >
                   + Herramienta
                 </button>
@@ -881,16 +899,16 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                         </select>
 
                         <div className="flex items-center gap-1 shrink-0" title={`Quedará en ${projectedLife}%`}>
-                          <span className="text-[11px] font-bold text-red-600">-</span>
+                          <span className="text-xs font-bold text-red-600">-</span>
                           <input
                             type="number"
                             min="1"
                             max="100"
                             value={entry.wearPercent}
                             onChange={e => handleUpdateToolWearRow(idx, 'wearPercent', e.target.value)}
-                            className="w-14 border border-gray-300 rounded px-1.5 py-1 text-xs font-black text-center text-slate-800"
+                            className="w-14 border border-gray-300 rounded px-1.5 py-1 text-xs font-extrabold text-center text-slate-800"
                           />
-                          <span className="text-[11px] font-bold text-slate-500">%</span>
+                          <span className="text-xs font-bold text-slate-500">%</span>
                         </div>
 
                         <button

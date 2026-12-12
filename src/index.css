@@ -1,55 +1,185 @@
+@import "@fontsource-variable/manrope";
 @import "tailwindcss";
 
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+/* =====================================================================
+   CORMA MES · Sistema de diseño "claro cálido"
+   ---------------------------------------------------------------------
+   Los tonos slate/gray se remapean a neutros cálidos para que todas las
+   vistas hereden la misma paleta sin tocar su lógica. El naranja usa el
+   tono corporativo del logo de CORMA.
+   ===================================================================== */
+@theme {
+  --font-sans: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Neutros cálidos (sustituyen slate y gray) */
+  --color-slate-50: #faf6f3;
+  --color-slate-100: #f6f1ed;
+  --color-slate-200: #eee6e0;
+  --color-slate-300: #e0d6ce;
+  --color-slate-400: #a39890;
+  --color-slate-500: #776c65;
+  --color-slate-600: #5e544e;
+  --color-slate-700: #3f3732;
+  --color-slate-800: #2a2420;
+  --color-slate-900: #1c1714;
+  --color-slate-950: #120e0c;
+
+  --color-gray-50: #faf6f3;
+  --color-gray-100: #f6f1ed;
+  --color-gray-200: #eee6e0;
+  --color-gray-300: #e0d6ce;
+  --color-gray-400: #a39890;
+  --color-gray-500: #776c65;
+  --color-gray-600: #5e544e;
+  --color-gray-700: #3f3732;
+  --color-gray-800: #2a2420;
+  --color-gray-900: #1c1714;
+
+  /* Naranja corporativo CORMA */
+  --color-orange-50: #fff4ec;
+  --color-orange-100: #ffe6d4;
+  --color-orange-200: #ffcaa6;
+  --color-orange-300: #ffa66d;
+  --color-orange-400: #f8853f;
+  --color-orange-500: #ee6a1f;
+  --color-orange-600: #d9560f;
+  --color-orange-700: #bf4f0e;
+  --color-orange-800: #963d0c;
+  --color-orange-900: #79340e;
+
+  /* Tokens semánticos */
+  --color-brand: #ee6a1f;
+  --color-brand-ink: #bf4f0e;
+  --color-ink: #1c1714;
+  --color-muted: #776c65;
+  --color-line: #eee6e0;
+  --color-soft: #f6f1ed;
+  --color-canvas: #faf6f3;
+
+  /* Tipografía más legible en piso de producción */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.15rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.35rem;
+
+  /* Esquinas más suaves */
+  --radius-xs: 0.375rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.375rem;
+  --radius-2xl: 1.625rem;
+
+  /* Sombras cálidas y suaves */
+  --shadow-2xs: 0 1px 2px rgb(60 30 10 / 0.04);
+  --shadow-xs: 0 1px 2px rgb(60 30 10 / 0.05), 0 4px 12px rgb(60 30 10 / 0.04);
+  --shadow-sm: 0 1px 2px rgb(60 30 10 / 0.05), 0 8px 24px rgb(60 30 10 / 0.05);
+  --shadow-md: 0 2px 4px rgb(60 30 10 / 0.05), 0 14px 32px rgb(60 30 10 / 0.08);
+  --shadow-lg: 0 4px 8px rgb(60 30 10 / 0.06), 0 20px 44px rgb(60 30 10 / 0.1);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --animate-fadeIn: fadeIn 0.2s ease-out forwards;
+  --animate-fadeOut: fadeOut 0.2s ease-in forwards;
+  --animate-scaleUp: scaleUp 0.2s var(--ease-out-expo) forwards;
+  --animate-scaleDown: scaleDown 0.2s var(--ease-out-expo) forwards;
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes fadeOut {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+  @keyframes scaleUp {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  @keyframes scaleDown {
+    from { opacity: 1; transform: scale(1); }
+    to { opacity: 0; transform: scale(0.95); }
+  }
 }
 
-@keyframes scaleUp {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    color: var(--color-ink);
+    background: var(--color-canvas);
+  }
+  ::selection {
+    background: rgb(238 106 31 / 0.25);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
 }
 
-.animate-fadeIn {
-  animation: fadeIn 0.2s ease-out forwards;
+/* =====================================================================
+   Componentes base reutilizables
+   ===================================================================== */
+@utility ui-card {
+  @apply rounded-xl border border-line bg-white shadow-sm;
 }
 
-.animate-scaleUp {
-  animation: scaleUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+@utility ui-title {
+  @apply text-xl font-extrabold tracking-tight text-ink;
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+@utility ui-subtitle {
+  @apply text-sm text-muted;
 }
 
-@keyframes fadeOut {
-  from { opacity: 1; }
-  to { opacity: 0; }
+@utility ui-btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-4 text-sm font-bold transition duration-200 ease-out-expo active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100;
+}
+@utility ui-btn-primary {
+  @apply ui-btn border-ink bg-ink text-white hover:brightness-125;
+}
+@utility ui-btn-brand {
+  @apply ui-btn border-brand bg-brand text-white hover:brightness-105;
+}
+@utility ui-btn-ghost {
+  @apply ui-btn border-line bg-white text-ink hover:bg-soft disabled:hover:bg-white;
+}
+@utility ui-btn-danger {
+  @apply ui-btn border-line bg-white text-red-700 hover:bg-red-50 disabled:hover:bg-white;
 }
 
-@keyframes scaleUp {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
+@utility ui-input {
+  @apply min-h-11 rounded-lg border border-line bg-white px-3.5 text-sm font-medium text-ink outline-none transition placeholder:text-slate-400 focus:border-orange-300 focus:ring-4 focus:ring-orange-500/15;
 }
 
-@keyframes scaleDown {
-  from { opacity: 1; transform: scale(1); }
-  to { opacity: 0; transform: scale(0.95); }
+@utility ui-chip {
+  @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-extrabold;
 }
 
-.animate-fadeIn {
-  animation: fadeIn 0.2s ease-out forwards;
+@utility ui-segment {
+  @apply inline-flex flex-wrap gap-1 rounded-xl border border-orange-500/15 bg-orange-500/[0.06] p-1;
+}
+@utility ui-segment-item {
+  @apply min-h-10 rounded-lg px-4 text-sm font-semibold text-ink transition duration-200 ease-out-expo hover:bg-white/70;
+}
+@utility ui-segment-item-active {
+  @apply bg-white font-extrabold shadow-xs hover:bg-white;
 }
 
-.animate-fadeOut {
-  animation: fadeOut 0.2s ease-in forwards;
+@utility ui-table-head {
+  @apply bg-soft text-xs font-bold text-muted;
 }
 
-.animate-scaleUp {
-  animation: scaleUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+@utility ui-avatar {
+  @apply inline-grid shrink-0 place-items-center rounded-full font-extrabold;
 }
 
-.animate-scaleDown {
-  animation: scaleDown 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+@utility ui-skeleton {
+  @apply animate-pulse rounded-lg bg-slate-200/70;
 }

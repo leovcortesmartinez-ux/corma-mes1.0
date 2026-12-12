@@ -573,7 +573,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
     .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
 
   return (
-    <div className="h-[calc(100vh-100px)] flex flex-col relative select-none pb-1">
+    <div className="flex flex-col lg:h-[calc(100vh-150px)] relative select-none pb-1">
       {/* NOTIFICACIÓN TOAST */}
       {toast && (
         <div
@@ -585,17 +585,12 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
         </div>
       )}
 
-      {/* HEADER */}
-      <div className="mb-4">
-        <h2 className="text-base font-black text-slate-900 uppercase">Recursos Humanos y Planificación</h2>
-        <p className="text-xs text-slate-500 font-medium">Gestión de horarios, turnos operativos y programación de vacaciones.</p>
-      </div>
 
-      <div className="flex-1 flex gap-6 overflow-hidden">
+      <div className="flex-1 flex flex-col gap-6 lg:flex-row lg:overflow-hidden">
         {/* PANEL IZQUIERDO: LISTA DE EMPLEADOS */}
         <div className="flex-1 flex flex-col min-w-0">
           <div className="flex justify-between items-center mb-3">
-            <h3 className="text-xs font-black text-slate-700 uppercase tracking-wider">Control de Turnos y Personal</h3>
+            <h3 className="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Control de Turnos y Personal</h3>
             {isLoading && <span className="text-xs text-slate-600 font-bold">Cargando BD...</span>}
           </div>
 
@@ -610,13 +605,13 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
               const bdayInfo = getBirthdayInfo(emp.birthDate);
 
               return (
-                <div key={emp.id} className="bg-white border border-gray-200 rounded-lg p-5 shadow-2xs">
+                <div key={emp.id} className="rounded-2xl border border-line bg-white p-5 shadow-sm">
                   <div className="flex justify-between items-start mb-1 gap-2">
                     <div>
                       <div className="flex items-center gap-2.5 flex-wrap">
-                        <h3 className="text-base font-black text-slate-900">{emp.name}</h3>
+                        <h3 className="text-base font-extrabold text-slate-900">{emp.name}</h3>
                         {bdayInfo.isToday && (
-                          <span className="px-2.5 py-0.5 rounded text-[11px] font-bold bg-orange-50 text-orange-800 border border-orange-200 uppercase">
+                          <span className="px-2.5 py-0.5 rounded text-xs font-bold bg-orange-50 text-orange-800 border border-orange-200 uppercase">
                             Cumpleaños Hoy
                           </span>
                         )}
@@ -625,7 +620,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                         <span>Tel: {emp.phone || 'Sin teléfono'}</span>
                         <span>Correo: {emp.email || 'Sin correo'}</span>
                       </div>
-                      <span className="text-[11px] text-slate-400 font-mono mt-1 block">{emp.id}</span>
+                      <span className="text-xs text-slate-400 font-mono mt-1 block">{emp.id}</span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="text-xs font-bold text-slate-500">Turno:</span>
@@ -635,11 +630,11 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
 
                   <div className="grid grid-cols-3 mt-5 mb-4 items-center">
                     <div>
-                      <span className="block text-[11px] text-slate-400 font-bold uppercase mb-1">Antigüedad</span>
+                      <span className="block text-xs text-slate-400 font-bold uppercase mb-1">Antigüedad</span>
                       <span className="text-sm font-bold text-slate-800">{stats.label}</span>
                     </div>
                     <div className="col-span-2 text-center">
-                      <span className="block text-[11px] text-slate-400 font-bold uppercase mb-1">Control de Vacaciones (Año Actual)</span>
+                      <span className="block text-xs text-slate-400 font-bold uppercase mb-1">Control de Vacaciones (Año Actual)</span>
                       <div className="flex items-center justify-center gap-2">
                         <span className="text-xs font-bold text-slate-700">
                           {emp.vacationsTaken} tomados de {stats.totalDays}
@@ -655,7 +650,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                           type="button"
                           onClick={() => handleOpenLockPrompt(emp)}
                           title="Abrir corrector de vacaciones tomadas (Requiere contraseña)"
-                          className="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold border border-gray-300 transition cursor-pointer"
+                          className="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-gray-300 transition cursor-pointer"
                         >
                           Ajustar
                         </button>
@@ -665,7 +660,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
 
                   <div className="flex justify-between items-center bg-slate-50 p-3 rounded-lg border border-gray-200 mb-4">
                     <div className="text-center">
-                      <span className="block text-[11px] text-slate-500 font-bold mb-1.5">Horas Extra</span>
+                      <span className="block text-xs text-slate-500 font-bold mb-1.5">Horas Extra</span>
                       <div className="flex items-center gap-1 bg-white border border-gray-300 rounded">
                         <button
                           className="w-7 h-7 text-slate-700 hover:bg-slate-100 font-bold cursor-pointer"
@@ -673,7 +668,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                         >
                           -
                         </button>
-                        <span className="w-8 text-center text-xs font-black text-slate-900">{emp.extraHours}</span>
+                        <span className="w-8 text-center text-xs font-extrabold text-slate-900">{emp.extraHours}</span>
                         <button
                           className="w-7 h-7 text-slate-700 hover:bg-slate-100 font-bold cursor-pointer"
                           onClick={() => updateHourField(emp.id, 'extraHours', emp.extraHours + 1)}
@@ -684,7 +679,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                     </div>
 
                     <div className="text-center">
-                      <span className="block text-[11px] text-slate-500 font-bold mb-1.5">Horas Deuda</span>
+                      <span className="block text-xs text-slate-500 font-bold mb-1.5">Horas Deuda</span>
                       <div className="flex items-center gap-1 bg-white border border-gray-300 rounded">
                         <button
                           className="w-7 h-7 text-slate-700 hover:bg-slate-100 font-bold cursor-pointer"
@@ -692,7 +687,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                         >
                           -
                         </button>
-                        <span className="w-8 text-center text-xs font-black text-amber-700">{emp.debtHours}</span>
+                        <span className="w-8 text-center text-xs font-extrabold text-amber-700">{emp.debtHours}</span>
                         <button
                           className="w-7 h-7 text-slate-700 hover:bg-slate-100 font-bold cursor-pointer"
                           onClick={() => updateHourField(emp.id, 'debtHours', emp.debtHours + 1)}
@@ -703,7 +698,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                     </div>
 
                     <div className="text-center">
-                      <span className="block text-[11px] text-slate-500 font-bold mb-1.5">Faltas</span>
+                      <span className="block text-xs text-slate-500 font-bold mb-1.5">Faltas</span>
                       <div className="flex items-center gap-1 bg-white border border-gray-300 rounded">
                         <button
                           className="w-7 h-7 text-slate-700 hover:bg-slate-100 font-bold cursor-pointer"
@@ -711,7 +706,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                         >
                           -
                         </button>
-                        <span className="w-8 text-center text-xs font-black text-red-700">{emp.absencesCount}</span>
+                        <span className="w-8 text-center text-xs font-extrabold text-red-700">{emp.absencesCount}</span>
                         <button
                           className="w-7 h-7 text-slate-700 hover:bg-slate-100 font-bold cursor-pointer"
                           onClick={() => updateHourField(emp.id, 'absencesCount', emp.absencesCount + 1)}
@@ -725,13 +720,13 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                   <div className="flex gap-2">
                     <button
                       onClick={() => handleOpenExpediente(emp)}
-                      className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded transition cursor-pointer"
+                      className="min-h-11 px-3.5 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold rounded-lg transition cursor-pointer"
                     >
                       Expediente
                     </button>
                     <button
                       onClick={() => handleOpenHistory(emp)}
-                      className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-gray-300 text-xs font-bold rounded transition cursor-pointer"
+                      className="min-h-11 px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-gray-300 text-sm font-bold rounded-lg transition cursor-pointer"
                     >
                       Historial de Ausencias
                     </button>
@@ -743,9 +738,9 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
         </div>
 
         {/* PANEL DERECHO: CALENDARIO VISUAL Y PRÓXIMAS AUSENCIAS */}
-        <div className="w-[380px] shrink-0 flex flex-col gap-4 overflow-hidden">
-          <div className="bg-white border border-gray-200 rounded-lg p-5 shadow-2xs shrink-0">
-            <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider mb-3">Calendario de Ausencias</h3>
+        <div className="w-full shrink-0 flex flex-col gap-4 lg:w-[380px] lg:overflow-hidden">
+          <div className="rounded-2xl border border-line bg-white p-5 shadow-sm shrink-0">
+            <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider mb-3">Calendario de Ausencias</h3>
 
             <div className="flex justify-between items-center mb-3">
               <button
@@ -754,7 +749,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
               >
                 &lt;
               </button>
-              <h4 className="text-xs font-black text-slate-900 uppercase">
+              <h4 className="text-xs font-extrabold text-slate-900 uppercase">
                 {calendarMonth.toLocaleString('es-MX', { month: 'long', year: 'numeric' })}
               </h4>
               <button
@@ -767,18 +762,18 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
 
             <div className="border border-gray-200 rounded-lg p-3 mb-3 bg-white">
               <div className="grid grid-cols-7 gap-1 text-center mb-2">
-                <div className="text-[10px] font-black text-slate-400">Do</div>
-                <div className="text-[10px] font-black text-slate-400">Lu</div>
-                <div className="text-[10px] font-black text-slate-400">Ma</div>
-                <div className="text-[10px] font-black text-slate-400">Mi</div>
-                <div className="text-[10px] font-black text-slate-400">Ju</div>
-                <div className="text-[10px] font-black text-slate-400">Vi</div>
-                <div className="text-[10px] font-black text-slate-400">Sa</div>
+                <div className="text-xs font-extrabold text-slate-400">Do</div>
+                <div className="text-xs font-extrabold text-slate-400">Lu</div>
+                <div className="text-xs font-extrabold text-slate-400">Ma</div>
+                <div className="text-xs font-extrabold text-slate-400">Mi</div>
+                <div className="text-xs font-extrabold text-slate-400">Ju</div>
+                <div className="text-xs font-extrabold text-slate-400">Vi</div>
+                <div className="text-xs font-extrabold text-slate-400">Sa</div>
               </div>
               <div className="grid grid-cols-7 gap-1 justify-items-center">{renderCalendarDays()}</div>
             </div>
 
-            <div className="flex flex-wrap justify-between gap-2 text-[10px] font-bold text-slate-500 mb-3 px-1">
+            <div className="flex flex-wrap justify-between gap-2 text-xs font-bold text-slate-500 mb-3 px-1">
               <span className="flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded-xs bg-emerald-600 inline-block"></span> Vacaciones
               </span>
@@ -802,7 +797,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
           </div>
 
           <div className="flex-1 overflow-auto pr-1">
-            <h4 className="text-xs font-black text-slate-600 uppercase tracking-wider mb-2.5">Próximas Ausencias Aprobadas</h4>
+            <h4 className="text-xs font-extrabold text-slate-600 uppercase tracking-wider mb-2.5">Próximas Ausencias Aprobadas</h4>
             <div className="space-y-2.5">
               {scheduledAbsences.length === 0 ? (
                 <p className="text-xs text-slate-400 italic">No hay ausencias pendientes por confirmar.</p>
@@ -822,15 +817,15 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                       className={`bg-white border border-gray-200 border-l-4 p-3 rounded-lg shadow-2xs flex justify-between items-center gap-2 ${borderAndText}`}
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-black text-slate-900 truncate">{empName}</p>
+                        <p className="text-xs font-extrabold text-slate-900 truncate">{empName}</p>
                         <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                          <span className="text-[10px] font-mono text-slate-500">
+                          <span className="text-xs font-mono text-slate-500">
                             {abs.startDate.split('-').reverse().join('/')}
                           </span>
-                          <span className="text-[10px] font-bold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">
+                          <span className="text-xs font-bold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">
                             PROGRAMADA
                           </span>
-                          <span className="text-[10px] font-black uppercase truncate">{abs.type}</span>
+                          <span className="text-xs font-extrabold uppercase truncate">{abs.type}</span>
                         </div>
                       </div>
 
@@ -839,7 +834,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                           type="button"
                           onClick={() => setConfirmTakeModal(abs)}
                           title="Confirmar que ya se tomó (Descuenta saldo)"
-                          className="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 font-bold text-[11px] transition cursor-pointer"
+                          className="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 font-bold text-xs transition cursor-pointer"
                         >
                           OK
                         </button>
@@ -847,7 +842,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                           type="button"
                           onClick={() => handleOpenEditSchedule(abs)}
                           title="Editar ausencia programada"
-                          className="px-2 py-1 rounded bg-slate-50 hover:bg-slate-100 border border-gray-200 text-slate-700 font-bold text-[11px] transition cursor-pointer"
+                          className="px-2 py-1 rounded bg-slate-50 hover:bg-slate-100 border border-gray-200 text-slate-700 font-bold text-xs transition cursor-pointer"
                         >
                           Editar
                         </button>
@@ -855,7 +850,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                           type="button"
                           onClick={() => setDeleteAbsenceModal(abs)}
                           title="Cancelar y eliminar ausencia"
-                          className="px-2 py-1 rounded bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 font-bold text-[11px] transition cursor-pointer"
+                          className="px-2 py-1 rounded bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 font-bold text-xs transition cursor-pointer"
                         >
                           X
                         </button>
@@ -872,15 +867,15 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
       {/* MODAL 1: CONTRASEÑA PARA EL CORRECTOR */}
       {lockPromptEmp && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn"
+          className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn"
           onClick={() => setLockPromptEmp(null)}
         >
           <div
-            className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden animate-scaleUp"
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
             <div className="p-6 text-center">
-              <h3 className="text-base font-black text-slate-900 uppercase">Acceso Protegido</h3>
+              <h3 className="text-lg font-extrabold text-ink">Acceso Protegido</h3>
               <p className="text-xs text-slate-500 mt-1.5">
                 Ingresa la contraseña maestra para corregir las vacaciones tomadas de{' '}
                 <span className="font-bold text-slate-800">{lockPromptEmp.name}</span>.
@@ -894,7 +889,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                   value={lockPassword}
                   onChange={e => setLockPassword(e.target.value)}
                   placeholder="Contraseña de autorización..."
-                  className="w-full border border-gray-300 rounded-lg p-2.5 text-sm text-center font-mono bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800"
+                  className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm text-center font-mono bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                 />
                 <div className="flex gap-2 pt-2">
                   <button
@@ -906,7 +901,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition cursor-pointer"
+                    className="flex-1 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-lg transition cursor-pointer"
                   >
                     Desbloquear
                   </button>
@@ -920,15 +915,15 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
       {/* MODAL 2: CORRECTOR DE VACACIONES */}
       {correctorEmp && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn"
+          className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn"
           onClick={() => setCorrectorEmp(null)}
         >
           <div
-            className="bg-white rounded-xl shadow-2xl w-full max-w-xl overflow-hidden animate-scaleUp flex flex-col max-h-[85vh]"
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden animate-scaleUp flex flex-col max-h-[85vh]"
             onClick={e => e.stopPropagation()}
           >
             <div className="p-5 border-b border-gray-100">
-              <h3 className="text-base font-black text-slate-900 uppercase">
+              <h3 className="text-lg font-extrabold text-ink">
                 Corrector de Vacaciones — {correctorEmp.name}
               </h3>
               <p className="text-xs text-slate-500 mt-1">
@@ -937,7 +932,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
             </div>
 
             <div className="p-6 overflow-y-auto flex-1 bg-slate-50">
-              <div className="bg-white border border-gray-200 rounded-lg p-4 shadow-2xs space-y-3">
+              <div className="rounded-2xl border border-line bg-white p-4 shadow-sm space-y-3">
                 {plannedAbsences.filter(
                   a => a.employeeId === correctorEmp.id && a.type === 'Vacaciones' && a.status === 'TOMADA'
                 ).length === 0 ? (
@@ -961,7 +956,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                           <button
                             type="button"
                             onClick={() => handleRevertVacationToScheduled(abs)}
-                            className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded text-xs font-bold transition cursor-pointer shrink-0"
+                            className="min-h-11 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg text-sm font-bold transition cursor-pointer shrink-0"
                           >
                             Revertir a Programada
                           </button>
@@ -976,7 +971,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
               <button
                 type="button"
                 onClick={() => setCorrectorEmp(null)}
-                className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition cursor-pointer"
+                className="w-full py-2.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-lg transition cursor-pointer"
               >
                 Cerrar Corrector
               </button>
@@ -988,14 +983,14 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
       {/* MODAL 3: ERROR DE SALDO AGOTADO */}
       {saldoErrorModal.isOpen && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-[110] p-4 animate-fadeIn"
+          className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-[110] p-4 animate-fadeIn"
           onClick={() => setSaldoErrorModal({ isOpen: false, message: '' })}
         >
           <div
-            className="bg-white rounded-xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden animate-scaleUp"
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
-            <h3 className="text-lg font-black text-slate-900 mb-2">Saldo de Vacaciones Insuficiente</h3>
+            <h3 className="text-lg font-extrabold text-slate-900 mb-2">Saldo de Vacaciones Insuficiente</h3>
             <p className="text-sm text-slate-600 mb-6 font-medium leading-relaxed">{saldoErrorModal.message}</p>
             <button
               type="button"
@@ -1011,14 +1006,14 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
       {/* MODAL 4: CONFIRMAR AUSENCIA TOMADA */}
       {confirmTakeModal && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-[110] p-4 animate-fadeIn"
+          className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-[110] p-4 animate-fadeIn"
           onClick={() => setConfirmTakeModal(null)}
         >
           <div
-            className="bg-white rounded-xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden animate-scaleUp"
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
-            <h3 className="text-lg font-black text-slate-900 mb-2">Confirmar Ausencia Tomada</h3>
+            <h3 className="text-lg font-extrabold text-slate-900 mb-2">Confirmar Ausencia Tomada</h3>
             <p className="text-sm text-slate-600 mb-6 font-medium leading-relaxed">
               ¿Confirmar que el operador ya se tomó esta ausencia ({confirmTakeModal.type})?
               {confirmTakeModal.type === 'Vacaciones' &&
@@ -1047,14 +1042,14 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
       {/* MODAL 5: ELIMINAR AUSENCIA */}
       {deleteAbsenceModal && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-[110] p-4 animate-fadeIn"
+          className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-[110] p-4 animate-fadeIn"
           onClick={() => setDeleteAbsenceModal(null)}
         >
           <div
-            className="bg-white rounded-xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden animate-scaleUp"
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
-            <h3 className="text-lg font-black text-slate-900 mb-2">¿Eliminar Ausencia Programada?</h3>
+            <h3 className="text-lg font-extrabold text-slate-900 mb-2">¿Eliminar Ausencia Programada?</h3>
             <p className="text-sm text-slate-600 mb-6 font-medium leading-relaxed">
               Esta acción cancelará y eliminará el registro de {deleteAbsenceModal.type}. No se puede deshacer.
             </p>
@@ -1081,15 +1076,15 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
       {/* MODAL 6: PROGRAMAR / EDITAR AUSENCIA */}
       {isScheduleModalOpen && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn"
+          className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn"
           onClick={() => setIsScheduleModalOpen(false)}
         >
           <div
-            className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden animate-scaleUp"
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
             <div className="p-5 border-b border-gray-100">
-              <h3 className="text-base font-black text-slate-900 uppercase">
+              <h3 className="text-lg font-extrabold text-ink">
                 {editingAbsenceId ? 'Editar Ausencia Programada' : 'Programar Ausencia / Vacaciones'}
               </h3>
             </div>
@@ -1099,7 +1094,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                 <select
                   value={formOperator}
                   onChange={e => setFormOperator(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800 font-medium"
+                  className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium"
                 >
                   {employees.map(emp => (
                     <option key={emp.id} value={emp.id}>
@@ -1113,7 +1108,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                 <select
                   value={formType}
                   onChange={e => setFormType(e.target.value as any)}
-                  className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800 font-medium"
+                  className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium"
                 >
                   <option value="Vacaciones">Vacaciones</option>
                   <option value="Incapacidad Médica">Incapacidad Médica</option>
@@ -1128,7 +1123,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                     required
                     value={formStartDate}
                     onChange={e => setFormStartDate(e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg p-2 text-xs bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800"
+                    className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                   />
                 </div>
                 <div className="flex-1">
@@ -1138,7 +1133,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                     required
                     value={formEndDate}
                     onChange={e => setFormEndDate(e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg p-2 text-xs bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800"
+                    className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                   />
                 </div>
               </div>
@@ -1146,13 +1141,13 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                 <button
                   type="button"
                   onClick={() => setIsScheduleModalOpen(false)}
-                  className="px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-lg hover:bg-slate-200 transition text-xs cursor-pointer"
+                  className="min-h-11 px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-lg hover:bg-slate-200 transition text-sm cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-orange-600 text-white font-bold rounded-lg hover:bg-orange-700 transition shadow-xs text-xs cursor-pointer"
+                  className="min-h-11 px-5 py-2 bg-orange-600 text-white font-bold rounded-lg hover:bg-orange-700 transition shadow-xs text-sm cursor-pointer"
                 >
                   {editingAbsenceId ? 'Actualizar Ausencia' : 'Confirmar Ausencia'}
                 </button>
@@ -1165,32 +1160,32 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
       {/* MODAL 7: EXPEDIENTE DEL TRABAJADOR */}
       {isExpedienteModalOpen && activeExpediente && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn"
+          className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn"
           onClick={() => setIsExpedienteModalOpen(false)}
         >
           <div
-            className="bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden animate-scaleUp flex flex-col max-h-[90vh]"
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden animate-scaleUp flex flex-col max-h-[90vh]"
             onClick={e => e.stopPropagation()}
           >
             <div className="p-5 border-b border-gray-100 shrink-0">
-              <h3 className="text-base font-black text-slate-900 uppercase">
+              <h3 className="text-lg font-extrabold text-ink">
                 Expediente: {activeExpediente.name}
               </h3>
               <p className="text-xs text-slate-500">Consulta y actualización de datos laborales y médicos.</p>
             </div>
             <form onSubmit={handleSaveExpediente} className="p-6 overflow-y-auto space-y-6">
               <div>
-                <h4 className="text-xs font-black text-orange-600 uppercase tracking-wider border-b border-gray-200 pb-1.5 mb-3">
+                <h4 className="text-xs font-extrabold text-orange-600 uppercase tracking-wider border-b border-gray-200 pb-1.5 mb-3">
                   1. Datos Laborales
                 </h4>
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Fecha de Ingreso:</label>
                     <input
                       type="date"
                       value={activeExpediente.hireDate}
                       onChange={e => handleExpedienteChange('hireDate', e.target.value)}
-                      className="w-full border border-gray-300 rounded-lg p-2 text-xs bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800"
+                      className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                     />
                   </div>
                   <div>
@@ -1198,7 +1193,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                     <select
                       value={activeExpediente.shift}
                       onChange={e => handleExpedienteChange('shift', e.target.value)}
-                      className="w-full border border-gray-300 rounded-lg p-2 text-xs bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800"
+                      className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                     >
                       <option value="Matutino">Matutino</option>
                       <option value="Vespertino">Vespertino</option>
@@ -1210,7 +1205,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                     <select
                       value={activeExpediente.contractType}
                       onChange={e => handleExpedienteChange('contractType', e.target.value)}
-                      className="w-full border border-gray-300 rounded-lg p-2 text-xs bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800"
+                      className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                     >
                       <option value="">Seleccionar...</option>
                       <option value="Indeterminado">Indeterminado</option>
@@ -1222,17 +1217,17 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
               </div>
 
               <div>
-                <h4 className="text-xs font-black text-orange-600 uppercase tracking-wider border-b border-gray-200 pb-1.5 mb-3">
+                <h4 className="text-xs font-extrabold text-orange-600 uppercase tracking-wider border-b border-gray-200 pb-1.5 mb-3">
                   2. Información Personal e Identificación
                 </h4>
-                <div className="grid grid-cols-3 gap-4 mb-3">
+                <div className="mb-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Fecha de Nacimiento:</label>
                     <input
                       type="date"
                       value={activeExpediente.birthDate}
                       onChange={e => handleExpedienteChange('birthDate', e.target.value)}
-                      className="w-full border border-gray-300 rounded-lg p-2 text-xs bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800"
+                      className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                     />
                   </div>
                   <div>
@@ -1241,7 +1236,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                       type="text"
                       value={activeExpediente.phone}
                       onChange={e => handleExpedienteChange('phone', e.target.value)}
-                      className="w-full border border-gray-300 rounded-lg p-2 text-xs bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800"
+                      className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                     />
                   </div>
                   <div>
@@ -1250,7 +1245,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                       type="email"
                       value={activeExpediente.email}
                       onChange={e => handleExpedienteChange('email', e.target.value)}
-                      className="w-full border border-gray-300 rounded-lg p-2 text-xs bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800"
+                      className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                     />
                   </div>
                 </div>
@@ -1260,17 +1255,17 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                     type="text"
                     value={activeExpediente.address}
                     onChange={e => handleExpedienteChange('address', e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg p-2 text-xs bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800"
+                    className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                   />
                 </div>
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">CURP:</label>
                     <input
                       type="text"
                       value={activeExpediente.curp}
                       onChange={e => handleExpedienteChange('curp', e.target.value.toUpperCase())}
-                      className="w-full border border-gray-300 rounded-lg p-2 text-xs bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800 uppercase font-mono"
+                      className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 uppercase font-mono"
                     />
                   </div>
                   <div>
@@ -1279,7 +1274,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                       type="text"
                       value={activeExpediente.nss}
                       onChange={e => handleExpedienteChange('nss', e.target.value)}
-                      className="w-full border border-gray-300 rounded-lg p-2 text-xs bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800 font-mono"
+                      className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-mono"
                     />
                   </div>
                   <div>
@@ -1287,7 +1282,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                     <select
                       value={activeExpediente.academicLevel}
                       onChange={e => handleExpedienteChange('academicLevel', e.target.value)}
-                      className="w-full border border-gray-300 rounded-lg p-2 text-xs bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800"
+                      className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                     >
                       <option value="">Seleccionar...</option>
                       <option value="Secundaria">Secundaria</option>
@@ -1299,16 +1294,16 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
               </div>
 
               <div>
-                <h4 className="text-xs font-black text-red-700 uppercase tracking-wider border-b border-gray-200 pb-1.5 mb-3">
+                <h4 className="text-xs font-extrabold text-red-700 uppercase tracking-wider border-b border-gray-200 pb-1.5 mb-3">
                   3. Ficha Médica y Contacto de Emergencia
                 </h4>
-                <div className="grid grid-cols-3 gap-4 mb-3">
+                <div className="mb-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Tipo de Sangre:</label>
                     <select
                       value={activeExpediente.bloodType}
                       onChange={e => handleExpedienteChange('bloodType', e.target.value)}
-                      className="w-full border border-gray-300 rounded-lg p-2 text-xs bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800"
+                      className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                     >
                       <option value="">Desconocido</option>
                       <option value="O+">O+</option>
@@ -1327,7 +1322,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                       type="text"
                       value={activeExpediente.allergies}
                       onChange={e => handleExpedienteChange('allergies', e.target.value)}
-                      className="w-full border border-gray-300 rounded-lg p-2 text-xs bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800"
+                      className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                     />
                   </div>
                   <div>
@@ -1336,18 +1331,18 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                       type="text"
                       value={activeExpediente.chronicDiseases}
                       onChange={e => handleExpedienteChange('chronicDiseases', e.target.value)}
-                      className="w-full border border-gray-300 rounded-lg p-2 text-xs bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800"
+                      className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Nombre Contacto Emergencia:</label>
                     <input
                       type="text"
                       value={activeExpediente.emergencyContactName}
                       onChange={e => handleExpedienteChange('emergencyContactName', e.target.value)}
-                      className="w-full border border-gray-300 rounded-lg p-2 text-xs bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800"
+                      className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                     />
                   </div>
                   <div>
@@ -1356,7 +1351,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                       type="text"
                       value={activeExpediente.emergencyContactPhone}
                       onChange={e => handleExpedienteChange('emergencyContactPhone', e.target.value)}
-                      className="w-full border border-gray-300 rounded-lg p-2 text-xs bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800"
+                      className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                     />
                   </div>
                 </div>
@@ -1366,13 +1361,13 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                 <button
                   type="button"
                   onClick={() => setIsExpedienteModalOpen(false)}
-                  className="px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-lg hover:bg-slate-200 transition text-xs cursor-pointer"
+                  className="min-h-11 px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-lg hover:bg-slate-200 transition text-sm cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-lg transition shadow-xs text-xs cursor-pointer"
+                  className="min-h-11 px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-lg transition shadow-xs text-sm cursor-pointer"
                 >
                   Guardar Expediente
                 </button>
@@ -1385,21 +1380,21 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
       {/* MODAL 8: HISTORIAL DE AUSENCIAS POR EMPLEADO */}
       {isHistoryModalOpen && activeHistoryEmp && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn"
+          className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn"
           onClick={() => setIsHistoryModalOpen(false)}
         >
           <div
-            className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp flex flex-col max-h-[80vh]"
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp flex flex-col max-h-[80vh]"
             onClick={e => e.stopPropagation()}
           >
             <div className="p-5 border-b border-gray-100 flex justify-between items-center">
               <div>
-                <h3 className="text-base font-black text-slate-900 uppercase">Historial de Ausencias</h3>
+                <h3 className="text-lg font-extrabold text-ink">Historial de Ausencias</h3>
                 <p className="text-xs text-slate-500 font-bold">{activeHistoryEmp.name}</p>
               </div>
               <button
                 onClick={() => setIsHistoryModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 font-black text-sm cursor-pointer"
+                className="text-slate-400 hover:text-slate-600 font-extrabold text-sm cursor-pointer"
               >
                 Cerrar
               </button>
@@ -1428,11 +1423,11 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                       >
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className={`px-2 py-0.5 rounded border text-[10px] font-black uppercase ${badgeColor}`}>
+                            <span className={`px-2 py-0.5 rounded border text-xs font-extrabold uppercase ${badgeColor}`}>
                               {abs.type}
                             </span>
                             <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+                              className={`text-xs font-bold px-2 py-0.5 rounded border ${
                                 abs.status === 'TOMADA'
                                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                   : 'bg-amber-50 text-amber-800 border-amber-200'
@@ -1447,8 +1442,8 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                           </p>
                         </div>
                         <div className="text-right">
-                          <span className="text-lg font-black text-slate-900">{days}</span>
-                          <span className="block text-[10px] font-bold text-slate-400 uppercase">
+                          <span className="text-lg font-extrabold text-slate-900">{days}</span>
+                          <span className="block text-xs font-bold text-slate-400 uppercase">
                             {days === 1 ? 'Día' : 'Días'}
                           </span>
                         </div>
@@ -1460,7 +1455,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
             <div className="p-4 border-t border-gray-100 bg-slate-50 flex justify-end">
               <button
                 onClick={() => setIsHistoryModalOpen(false)}
-                className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-lg transition cursor-pointer"
+                className="min-h-11 px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm rounded-lg transition cursor-pointer"
               >
                 Cerrar
               </button>

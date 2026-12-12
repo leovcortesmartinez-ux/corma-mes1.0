@@ -59,29 +59,39 @@ function App() {
 
   // --- VISTA 2: PANTALLA DE LOGIN A PANTALLA COMPLETA ---
   return (
-    <div className="min-h-screen w-full bg-white grid grid-cols-1 md:grid-cols-2 font-sans select-none">
-      
-      {/* COLUMNA IZQUIERDA: FORMULARIO A PANTALLA COMPLETA */}
-      <div className="bg-white px-8 py-12 sm:px-16 lg:px-24 flex flex-col justify-center items-center">
+    <div className="grid min-h-screen w-full grid-cols-1 bg-canvas font-sans text-ink select-none lg:grid-cols-[1.05fr_1fr]">
+
+      {/* COLUMNA IZQUIERDA: FORMULARIO */}
+      <div className="flex flex-col items-center justify-center bg-white px-6 py-10 sm:px-12 lg:px-20">
         <div className="w-full max-w-md">
+          {/* Marca visible en tableta y teléfono (el panel derecho se oculta) */}
+          <div className="mb-8 flex items-center gap-3 lg:hidden">
+            <img src={cormaLogo} alt="Logo CORMA" className="h-auto w-12 object-contain" />
+            <div className="leading-tight">
+              <div className="text-lg font-extrabold">CORMA</div>
+              <div className="text-xs font-bold tracking-[0.08em] text-muted">SISTEMA MES</div>
+            </div>
+          </div>
+
           <div className="mb-8">
-            <h1 className="text-3xl font-black text-slate-900 tracking-tight">
-              Inicio de Sesión
+            <h1 className="text-[32px] font-extrabold leading-tight tracking-tight">
+              Inicio de sesión
             </h1>
-            <p className="text-sm text-slate-500 mt-1.5">
+            <p className="mt-2 text-[15px] text-muted">
               Ingresa tus credenciales para acceder a CORMA MES
             </p>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-5">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              <label htmlFor="login-user" className="mb-2 block text-sm font-bold">
                 Usuario
               </label>
               <select
+                id="login-user"
                 value={selectedName}
                 onChange={e => setSelectedName(e.target.value)}
-                className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm font-medium text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900 transition cursor-pointer"
+                className="min-h-13 w-full cursor-pointer rounded-lg border border-line bg-white px-4 py-3 text-base font-semibold text-ink transition focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-500/15"
               >
                 {userOptions.map((name, index) => (
                   <option key={index} value={name}>
@@ -92,23 +102,24 @@ function App() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              <label htmlFor="login-password" className="mb-2 block text-sm font-bold">
                 Contraseña
               </label>
               <div className="relative">
                 <input
+                  id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={e => setPassword(e.target.value)}
                   placeholder="Ingresa tu contraseña"
-                  className="w-full border border-gray-300 rounded-xl pl-4 pr-12 py-3 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900 transition"
+                  className="min-h-13 w-full rounded-lg border border-line bg-white py-3 pl-4 pr-14 text-base text-ink transition placeholder:text-muted/70 focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-500/15"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(prev => !prev)}
                   aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                   title={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 rounded-lg transition cursor-pointer"
+                  className="absolute right-1.5 top-1/2 grid size-11 -translate-y-1/2 cursor-pointer place-items-center rounded-md text-muted transition hover:bg-soft hover:text-ink"
                 >
                   {showPassword ? (
                     /* Ojo abierto (contraseña visible) */
@@ -153,44 +164,46 @@ function App() {
             </div>
 
             {errorMsg && (
-              <div className="text-red-700 text-xs font-bold bg-red-50 border border-red-200 px-4 py-3 rounded-xl">
+              <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">
                 {errorMsg}
               </div>
             )}
 
             <button
               type="submit"
-              className="w-full bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-bold text-sm py-3.5 rounded-xl mt-2 transition shadow-sm cursor-pointer"
+              className="mt-2 min-h-13 w-full cursor-pointer rounded-lg bg-orange-600 py-3.5 text-base font-bold text-white shadow-[0_10px_24px_rgb(238_106_31/0.28)] transition hover:bg-orange-700 active:scale-[0.99]"
             >
-              Iniciar Sesión
+              Iniciar sesión
             </button>
           </form>
+
+          <p className="mt-10 text-xs font-medium text-muted lg:hidden">
+            Mecanizados Metálicos Industriales CORMA S.A. de C.V.
+          </p>
         </div>
       </div>
 
-      {/* COLUMNA DERECHA: PANEL OSCURO A PANTALLA COMPLETA */}
-      <div className="bg-slate-900 text-white px-8 py-12 sm:px-14 flex flex-col items-center justify-between text-center border-t md:border-t-0 md:border-l border-slate-800">
-        <div className="w-full flex justify-end">
-          <span className="text-xs font-bold tracking-widest uppercase text-orange-500">
-            Sistema MES
+      {/* COLUMNA DERECHA: PANEL DE MARCA (solo escritorio) */}
+      <div className="relative hidden flex-col items-center justify-between overflow-hidden border-l border-line bg-[radial-gradient(700px_460px_at_30%_10%,rgb(238_106_31/0.22),transparent_70%),radial-gradient(600px_420px_at_90%_90%,rgb(139_92_246/0.12),transparent_70%)] bg-canvas px-14 py-12 text-center lg:flex">
+        <div className="flex w-full justify-end">
+          <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-extrabold tracking-[0.08em] text-orange-700">
+            SISTEMA MES
           </span>
         </div>
 
-        <div className="flex flex-col items-center my-10">
-          <img
-            src={cormaLogo}
-            alt="Logo CORMA"
-            className="w-44 h-auto object-contain mb-6"
-          />
-          <h2 className="text-2xl font-black tracking-tight text-white uppercase">
-            Control de Planta
+        <div className="my-10 flex flex-col items-center">
+          <div className="mb-8 grid size-48 place-items-center rounded-full bg-white shadow-lg">
+            <img src={cormaLogo} alt="Logo CORMA" className="h-auto w-32 object-contain" />
+          </div>
+          <h2 className="text-3xl font-extrabold tracking-tight">
+            Control de planta
           </h2>
-          <p className="text-sm text-slate-400 mt-2.5 max-w-xs leading-relaxed">
+          <p className="mt-3 max-w-xs text-[15px] leading-relaxed text-muted">
             Producción, inventario de herramientas, eficiencia de operadores y recursos humanos.
           </p>
         </div>
 
-        <p className="text-xs text-slate-500 font-medium">
+        <p className="text-xs font-medium text-muted">
           Mecanizados Metálicos Industriales CORMA S.A. de C.V.
         </p>
       </div>
