@@ -12,7 +12,7 @@ import { EmptyState } from '../components/EmptyState';
 import { useSubmitLock } from '../hooks/useSubmitLock';
 import { describeFirestoreError } from '../../services/firestoreErrors';
 import { useCommandIntent } from '../commandIntents';
-import { GrowBar, MobileCollapse, revealDelay } from '../components/Motion';
+import { FloatingBarSlot, GrowBar, MobileCollapse, revealDelay } from '../components/Motion';
 
 const inventoryRepository = new FirestoreInventoryRepository();
 const loanRepository = new FirestoreLoanRepository();
@@ -599,7 +599,8 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
       <ToastBanner toast={toast} />
 
       {/* BARRA SUPERIOR DE CONTROLES */}
-      <div className={`rounded-2xl border border-line bg-white p-4 shadow-sm flex-wrap gap-3 flex flex-wrap justify-between items-center gap-4 shrink-0 max-lg:sticky max-lg:top-[66px] max-lg:z-[25] max-lg:shadow-md max-sm:gap-0 max-sm:p-3 transition-[margin,border-radius,padding] duration-500 ease-out-expo motion-reduce:transition-none ${controlsOpen ? '' : 'max-sm:mx-5 max-sm:rounded-[26px] max-sm:py-1.5'}`}>
+      <FloatingBarSlot open={controlsOpen} reserveOpen className="shrink-0 max-lg:sticky max-lg:top-[66px] max-lg:z-[25]">
+      <div className={`rounded-2xl border border-line bg-white p-4 shadow-sm flex-wrap gap-3 flex flex-wrap justify-between items-center gap-4 max-lg:shadow-md max-sm:gap-0 max-sm:p-3 transition-[margin,border-radius,padding] duration-500 ease-out-expo motion-reduce:transition-none ${controlsOpen ? '' : 'max-sm:mx-5 max-sm:rounded-[26px] max-sm:py-1.5'}`}>
         <button
           type="button"
           onClick={() => setControlsOpen(open => !open)}
@@ -657,6 +658,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
         </div>
         </MobileCollapse>
       </div>
+      </FloatingBarSlot>
 
       {/* TABLA PRINCIPAL DE INVENTARIO */}
       <div className={`rounded-2xl border border-line bg-white shadow-sm min-h-0 flex flex-col overflow-hidden ${inventoryCollapsed ? 'max-lg:flex-none lg:flex-[3]' : 'flex-[3]'}`}>
