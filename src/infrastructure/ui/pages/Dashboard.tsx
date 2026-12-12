@@ -26,6 +26,7 @@ import { ViewErrorBoundary } from '../components/ViewErrorBoundary';
 import { ToastBanner, type ToastData } from '../components/ToastBanner';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { dispatchCommandIntent, type CommandIntent } from '../commandIntents';
+import { ACTION_SHORTCUTS, VIEW_SHORTCUTS, digitFromEvent, isMacPlatform, isTypingOrModalOpen, viewShortcutLabel } from '../shortcuts';
 
 // Cada pestaña se descarga solo cuando el usuario la abre (code splitting).
 const DashboardOverview = lazy(() =>
@@ -82,6 +83,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
 
   // Paleta de comandos, hoja de viajero y recarga de vistas
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteQuery, setPaletteQuery] = useState<{ text: string; n: number }>({ text: '', n: 0 });
   const [travelerOrder, setTravelerOrder] = useState<WorkOrder | null>(null);
   const [inventorySearch, setInventorySearch] = useState('');
   const [viewKey, setViewKey] = useState(0);
@@ -113,6 +115,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setPaletteQuery(q => ({ text: '', n: q.n + 1 }));
         setPaletteOpen(open => !open);
       }
     };
@@ -150,6 +153,48 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
     setActiveTab(intent.view);
     dispatchCommandIntent(intent);
   }, []);
+
+  // Atajos de escritorio: Alt + número = sección; una letra = acción
+  useEffect(() => {
+    const visibleTabs = menuItems.filter(item => item.roles.includes(user.role)).map(item => item.id);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.metaKey) return;
+
+      // Letra sola (sin teclas modificadoras), fuera de campos de texto y ventanas
+      if (!e.altKey && !e.ctrlKey && !e.shiftKey && e.key.length === 1) {
+        const shortcut = ACTION_SHORTCUTS.find(a => a.letter === e.key.toLowerCase());
+        if (!shortcut || isTypingOrModalOpen(e)) return;
+        if (!visibleTabs.includes(shortcut.view)) return;
+        if (shortcut.adminOnly && user.role !== 'Administrador') return;
+        e.preventDefault();
+        if (shortcut.intent) runIntent(shortcut.intent);
+        else if (shortcut.refine) {
+          setPaletteQuery(q => ({ text: shortcut.refine ?? '', n: q.n + 1 }));
+          setPaletteOpen(true);
+        }
+        return;
+      }
+
+      const digit = digitFromEvent(e);
+      if (!digit) return;
+
+      // Alt sin Ctrl (AltGr = Ctrl + Alt se usa para escribir @, # y otros símbolos)
+      if (e.altKey && !e.ctrlKey && !e.shiftKey) {
+        const tab = (Object.keys(VIEW_SHORTCUTS) as TabId[]).find(id => VIEW_SHORTCUTS[id] === digit);
+        if (!tab || !visibleTabs.includes(tab)) return;
+        e.preventDefault();
+        setPaletteOpen(false);
+        setMenuOpen(false);
+        setActiveTab(tab);
+        return;
+      }
+
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // menuItems se reconstruye en cada render; solo importa el rol
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user.role, runIntent]);
   const closeTraveler = useCallback(() => setTravelerOrder(null), []);
 
   // Cargar contadores iniciales de Producción e Inventario al iniciar sesión
@@ -238,13 +283,13 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
 
   const canSee = (tab: TabId) => visibleMenu.some(item => item.id === tab);
   const paletteViews = visibleMenu.map(({ id, label, icon }) => ({ id, label, icon }));
-  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+  const isMac = isMacPlatform();
   const shortcutLabel = isMac ? '⌘K' : 'Ctrl K';
 
   const searchButton = (
     <button
       type="button"
-      onClick={() => { setPaletteOpen(true); setMenuOpen(false); }}
+      onClick={() => { setPaletteQuery(q => ({ text: '', n: q.n + 1 })); setPaletteOpen(true); setMenuOpen(false); }}
       className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-line bg-soft/70 px-3.5 text-left text-sm font-semibold text-muted transition hover:border-orange-300 hover:bg-white"
     >
       <Search className="size-[18px] shrink-0" strokeWidth={2} aria-hidden="true" />
@@ -280,7 +325,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
         onClick={() => { setActiveTab(item.id); setMenuOpen(false); if (item.id === 'INVENTARIO') setInventorySearch(''); }}
         aria-current={isActive ? 'page' : undefined}
         aria-label={compact ? item.label : undefined}
-        title={compact ? item.label : undefined}
+        title={`${item.label} (${viewShortcutLabel(VIEW_SHORTCUTS[item.id])})`}
         className={`group relative flex items-center gap-3 rounded-lg border text-left font-sans transition duration-200 ease-out-expo min-h-[52px] w-full text-base ${compact ? 'justify-center px-0' : 'px-4'} ${
           isActive
             ? 'border-orange-500/35 bg-gradient-to-r from-orange-500/[0.14] to-violet-500/[0.12] font-extrabold text-orange-700'
@@ -529,6 +574,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
         allowedViews={visibleMenu.map(item => item.id)}
         isAdmin={user.role === 'Administrador'}
         onRunIntent={runIntent}
+        initialQuery={paletteQuery}
         onNavigate={id => setActiveTab(id as TabId)}
         onOpenOrder={order => setTravelerOrder(order)}
         onOpenInventory={code => {

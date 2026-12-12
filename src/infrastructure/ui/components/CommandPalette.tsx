@@ -29,6 +29,7 @@ import { FirestoreInventoryRepository } from '../../../adapters/repositories/Fir
 import { FirestoreUserRepository } from '../../../adapters/repositories/FirestoreUserRepository';
 import { FirestoreLoanRepository } from '../../../adapters/repositories/FirestoreLoanRepository';
 import type { CommandIntent } from '../commandIntents';
+import { ACTION_SHORTCUTS, VIEW_SHORTCUTS, actionShortcutLabel, viewShortcutLabel, type ShortcutView } from '../shortcuts';
 import { describeFirestoreError } from '../../services/firestoreErrors';
 
 const workOrderRepository = new FirestoreWorkOrderRepository();
@@ -52,6 +53,8 @@ interface CommandPaletteProps {
   allowedViews: string[];
   isAdmin: boolean;
   onRunIntent: (intent: CommandIntent) => void;
+  /** Texto con el que se abre (atajos de acciones que piden elegir un registro) */
+  initialQuery?: { text: string; n: number };
   onNavigate: (viewId: string) => void;
   onOpenOrder: (order: WorkOrder) => void;
   onOpenInventory: (searchTerm: string) => void;
@@ -68,6 +71,8 @@ interface PaletteEntry {
   run: () => void;
   /** Si existe, elegir la opción no cierra: cambia la búsqueda para escoger el registro */
   refine?: string;
+  /** Combinación de teclas que hace lo mismo (se muestra solo en escritorio) */
+  shortcut?: string;
 }
 
 const normalize = (text: string) =>
@@ -91,6 +96,7 @@ export const CommandPalette = ({
   allowedViews,
   isAdmin,
   onRunIntent,
+  initialQuery,
   onNavigate,
   onOpenOrder,
   onOpenInventory,
@@ -110,7 +116,6 @@ export const CommandPalette = ({
   // Datos frescos cada vez que se abre (solo lectura)
   useEffect(() => {
     if (!open) return;
-    setQuery('');
     setActiveIndex(0);
     setLoadError(null);
     window.setTimeout(() => inputRef.current?.focus(), 30);
@@ -148,6 +153,7 @@ export const CommandPalette = ({
       label: v.label,
       icon: v.icon,
       haystack: normalize(`${v.label} vista pantalla ir`),
+      shortcut: v.id in VIEW_SHORTCUTS ? viewShortcutLabel(VIEW_SHORTCUTS[v.id as ShortcutView]) : undefined,
       run: () => onNavigate(v.id)
     }));
 
@@ -161,7 +167,20 @@ export const CommandPalette = ({
       hint: string,
       run: () => void,
       refine?: string
-    ): PaletteEntry => ({ key: `action-${key}`, group: 'Acciones', label, hint, icon, haystack: normalize(`${label} ${words}`), run, refine });
+    ): PaletteEntry => {
+      const letter = ACTION_SHORTCUTS.find(a => a.key === key)?.letter;
+      return {
+        key: `action-${key}`,
+        group: 'Acciones',
+        label,
+        hint,
+        icon,
+        haystack: normalize(`${label} ${words}`),
+        run,
+        refine,
+        shortcut: letter ? actionShortcutLabel(letter) : undefined
+      };
+    };
     const noop = () => undefined;
 
     const actionEntries: PaletteEntry[] = [
@@ -282,6 +301,13 @@ export const CommandPalette = ({
     return groups.flat();
   }, [query, views, orders, items, people, loans, allowedViews, isAdmin, onRunIntent, onNavigate, onOpenOrder, onOpenInventory, onOpenPerson]);
 
+  // Texto inicial: vacío, o el de un atajo como Ctrl + Shift + 3 ("prestar ")
+  useEffect(() => {
+    if (!open) return;
+    setQuery(initialQuery?.text ?? '');
+    window.setTimeout(() => inputRef.current?.focus(), 30);
+  }, [open, initialQuery]);
+
   useEffect(() => {
     setActiveIndex(0);
   }, [query]);
@@ -343,7 +369,7 @@ export const CommandPalette = ({
             ref={inputRef}
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Busca o escribe una acción: prestar, PDF, ausencia…"
+            placeholder="Busca o escribe una acción (prestar, PDF…)"
             aria-label="Buscar"
             aria-controls="palette-results"
             aria-activedescendant={entries[activeIndex] ? `palette-${entries[activeIndex].key}` : undefined}
@@ -395,6 +421,12 @@ export const CommandPalette = ({
                     <span className="block truncate text-sm font-bold">{entry.label}</span>
                     {entry.hint && <span className="block truncate text-xs text-muted">{entry.hint}</span>}
                   </span>
+                  {entry.shortcut && (
+                    // Solo con mouse/teclado de escritorio: en teléfono y tableta no ocupa espacio
+                    <kbd className="hidden shrink-0 rounded-md border border-line bg-white px-1.5 py-0.5 font-sans text-[11px] font-bold text-muted pointer-fine:sm:inline">
+                      {entry.shortcut}
+                    </kbd>
+                  )}
                   {isActive && <CornerDownLeft className="size-4 shrink-0 text-muted" strokeWidth={2} aria-hidden="true" />}
                 </button>
               </li>
@@ -413,11 +445,11 @@ export const CommandPalette = ({
           )}
         </ul>
 
-        <div className="hidden items-center gap-4 border-t border-line bg-soft px-4 py-2 text-xs font-semibold text-muted sm:flex">
+        <div className="hidden items-center gap-4 whitespace-nowrap border-t border-line bg-soft px-4 py-2 text-xs font-semibold text-muted sm:flex">
           <span>↑ ↓ moverse</span>
           <span>Enter abrir</span>
           <span>Esc cerrar</span>
-          <span className="ml-auto">Prueba: “prestar”, “exportar”, “expediente”</span>
+          <span className="ml-auto hidden whitespace-nowrap pointer-fine:inline">{viewShortcutLabel('1–6')} secciones · letra = acción</span>
         </div>
       </div>
     </div>
