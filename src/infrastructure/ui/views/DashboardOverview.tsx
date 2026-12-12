@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { FileDown, OctagonX, PackageCheck, TriangleAlert, Wrench } from 'lucide-react';
+import { FileDown, OctagonX, PackageCheck, RefreshCw, TriangleAlert, Wrench } from 'lucide-react';
 import { db } from '../../../infrastructure/database/firebase';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { FirestoreWorkOrderRepository } from '../../../adapters/repositories/FirestoreWorkOrderRepository';
@@ -11,6 +11,8 @@ import type { InventoryItem } from '../../../domain/entities/InventoryItem';
 import type { ActiveLoan } from '../../../domain/entities/ActiveLoan';
 import type { User } from '../../../domain/entities/User';
 import type { SystemLogEntry } from '../../services/systemLogger';
+
+import { describeFirestoreError } from '../../services/firestoreErrors';
 
 const workOrderRepository = new FirestoreWorkOrderRepository();
 const inventoryRepository = new FirestoreInventoryRepository();
@@ -85,6 +87,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
   const [users, setUsers] = useState<User[]>([]);
   const [periodLogs, setPeriodLogs] = useState<SystemLogEntry[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [isPdfModalOpen, setIsPdfModalOpen] = useState<boolean>(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
@@ -121,6 +124,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
 
   const loadDashboardData = async () => {
     setIsLoading(true);
+    setLoadError(null);
     try {
       const logsQuery = query(
         collection(db, 'system_logs'),
@@ -150,6 +154,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
       setPeriodLogs(logsData);
     } catch (error) {
       console.error('Error al cargar métricas del panel:', error);
+      setLoadError(describeFirestoreError(error));
     } finally {
       setIsLoading(false);
     }
@@ -1047,8 +1052,23 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           </h2>
           <p className="mt-0.5 text-sm font-medium text-muted">
             Mostrando métricas de {MONTHS[selectedMonth]} {selectedYear}
-            {isLoading && <span className="ml-2 text-slate-700 font-bold">· Actualizando...</span>}
+            {isLoading && (
+              <span className="ml-2 inline-flex items-center gap-1.5 align-middle text-xs font-bold text-muted" role="status">
+                <RefreshCw className="size-3.5 animate-spin" strokeWidth={2.2} aria-hidden="true" />
+                Actualizando
+              </span>
+            )}
           </p>
+          {loadError && !isLoading && (
+            <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-800">
+              <TriangleAlert className="size-[18px] shrink-0 text-red-600" strokeWidth={2.2} aria-hidden="true" />
+              <span className="flex-1">{loadError} Las cifras pueden estar incompletas.</span>
+              <button type="button" onClick={loadDashboardData} className="ui-btn-ghost min-h-10 border-red-200 text-red-800">
+                <RefreshCw className="size-4" strokeWidth={2.2} aria-hidden="true" />
+                Reintentar
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto print:hidden">

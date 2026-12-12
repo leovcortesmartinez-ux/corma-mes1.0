@@ -2,6 +2,10 @@ import { useState, useEffect, useMemo } from 'react';
 import { db } from '../../../infrastructure/database/firebase';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import type { SystemLogEntry } from '../../services/systemLogger';
+import { History, RefreshCw, TriangleAlert } from 'lucide-react';
+import { SkeletonRows } from '../components/Skeleton';
+import { EmptyState } from '../components/EmptyState';
+import { describeFirestoreError } from '../../services/firestoreErrors';
 
 const MONTHS = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -28,6 +32,7 @@ export const HistorialView: React.FC = () => {
 
   const [logs, setLogs] = useState<SystemLogEntry[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const availableYears = useMemo(() => {
     const currentYear = new Date().getFullYear();
@@ -40,6 +45,7 @@ export const HistorialView: React.FC = () => {
 
   const fetchLogs = async () => {
     setIsLoading(true);
+    setLoadError(null);
     try {
       const q = query(
         collection(db, 'system_logs'),
@@ -54,6 +60,7 @@ export const HistorialView: React.FC = () => {
       setLogs(data);
     } catch (error) {
       console.error('Error al obtener historial del sistema:', error);
+      setLoadError(describeFirestoreError(error));
     } finally {
       setIsLoading(false);
     }
@@ -200,15 +207,38 @@ export const HistorialView: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-gray-100 text-xs text-slate-800">
               {isLoading ? (
+                <SkeletonRows rows={8} cols={5} />
+              ) : loadError ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-500 font-semibold">
-                    Cargando registros del sistema...
+                  <td colSpan={5}>
+                    <EmptyState
+                      icon={TriangleAlert}
+                      tone="error"
+                      compact
+                      title="No se pudo cargar el historial"
+                      description={loadError}
+                      actions={[{ label: 'Reintentar', icon: RefreshCw, onClick: fetchLogs }]}
+                    />
                   </td>
                 </tr>
               ) : filteredAndSortedLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-400 italic">
-                    No se encontraron movimientos registrados para {MONTHS[selectedMonth]} {selectedYear}.
+                  <td colSpan={5}>
+                    <EmptyState
+                      icon={History}
+                      compact
+                      title={logs.length > 0 ? 'Sin coincidencias' : 'Sin movimientos en este periodo'}
+                      description={
+                        logs.length > 0
+                          ? 'Ningún registro coincide con la búsqueda o el módulo elegido.'
+                          : `No hay movimientos registrados en ${MONTHS[selectedMonth]} ${selectedYear}.`
+                      }
+                      actions={
+                        logs.length > 0
+                          ? [{ label: 'Limpiar filtros', variant: 'ghost', onClick: () => { setSearchTerm(''); setModuleFilter('Todos'); } }]
+                          : []
+                      }
+                    />
                   </td>
                 </tr>
               ) : (
