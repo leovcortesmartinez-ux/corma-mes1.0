@@ -96,9 +96,9 @@ export const HistorialView: React.FC = () => {
   return (
     <div className="flex flex-col gap-4 select-none">
       {/* TARJETA DE ENCABEZADO Y SELECTORES DE FECHA */}
-      <div className="bg-white border border-gray-200 rounded-lg p-5 shadow-2xs flex flex-wrap justify-between items-center gap-4">
+      <div className="rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-wrap justify-between items-center gap-4">
         <div>
-          <h2 className="text-base font-black text-slate-900 tracking-tight uppercase">
+          <h2 className="text-base font-extrabold text-slate-900 tracking-tight uppercase">
             Historial General del Sistema
           </h2>
           <p className="text-xs text-slate-500 font-medium mt-0.5">
@@ -110,7 +110,7 @@ export const HistorialView: React.FC = () => {
           <select
             value={selectedMonth}
             onChange={e => setSelectedMonth(Number(e.target.value))}
-            className="border border-gray-300 rounded-md px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-white outline-none focus:ring-2 focus:ring-slate-800 cursor-pointer"
+            className="border border-gray-300 rounded-md px-3 py-1.5 text-sm font-semibold text-slate-700 bg-white hover:bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 cursor-pointer"
           >
             {MONTHS.map((monthName, idx) => (
               <option key={monthName} value={idx}>
@@ -122,7 +122,7 @@ export const HistorialView: React.FC = () => {
           <select
             value={selectedYear}
             onChange={e => setSelectedYear(Number(e.target.value))}
-            className="border border-gray-300 rounded-md px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-white outline-none focus:ring-2 focus:ring-slate-800 cursor-pointer"
+            className="border border-gray-300 rounded-md px-3 py-1.5 text-sm font-semibold text-slate-700 bg-white hover:bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 cursor-pointer"
           >
             {availableYears.map(yr => (
               <option key={yr} value={yr}>
@@ -134,7 +134,7 @@ export const HistorialView: React.FC = () => {
           <button
             type="button"
             onClick={handleResetCurrentMonth}
-            className="border border-gray-300 rounded-md px-3 py-1.5 text-xs font-bold text-slate-700 bg-white hover:bg-slate-100 transition cursor-pointer"
+            className="min-h-11 border border-gray-300 rounded-md px-3 py-1.5 text-sm font-bold text-slate-700 bg-white hover:bg-slate-100 transition cursor-pointer"
           >
             Mes Actual
           </button>
@@ -150,7 +150,7 @@ export const HistorialView: React.FC = () => {
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
             placeholder="Operador, acción, pieza..."
-            className="border border-gray-300 rounded-md px-2.5 py-1.5 text-xs bg-white text-slate-800 w-56 outline-none focus:ring-2 focus:ring-slate-800"
+            className="border border-gray-300 rounded-md min-h-11 px-3 py-2 text-sm bg-white text-slate-800 w-56 outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
           />
         </div>
 
@@ -160,7 +160,7 @@ export const HistorialView: React.FC = () => {
             <select
               value={moduleFilter}
               onChange={e => setModuleFilter(e.target.value)}
-              className="border border-gray-300 rounded-md px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white outline-none focus:ring-2 focus:ring-slate-800 cursor-pointer"
+              className="border border-gray-300 rounded-md min-h-11 px-3 py-2 text-sm font-semibold text-slate-700 bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 cursor-pointer"
             >
               <option value="Todos">Todos</option>
               <option value="RH">RH</option>
@@ -176,7 +176,7 @@ export const HistorialView: React.FC = () => {
             <select
               value={sortOrder}
               onChange={e => setSortOrder(e.target.value as 'desc' | 'asc')}
-              className="border border-gray-300 rounded-md px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white outline-none focus:ring-2 focus:ring-slate-800 cursor-pointer"
+              className="border border-gray-300 rounded-md min-h-11 px-3 py-2 text-sm font-semibold text-slate-700 bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 cursor-pointer"
             >
               <option value="desc">Más recientes primero</option>
               <option value="asc">Más antiguos primero</option>
@@ -186,11 +186,11 @@ export const HistorialView: React.FC = () => {
       </div>
 
       {/* TABLA DE REGISTROS */}
-      <div className="bg-white border border-gray-200 rounded-lg shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto max-h-[calc(100vh-290px)]">
-          <table className="w-full text-left border-collapse">
+      <div className="rounded-2xl border border-line bg-white shadow-sm overflow-hidden">
+        <div className="overflow-x-auto sm:max-h-[calc(100vh-290px)]">
+          <table className="ui-rtable w-full text-left border-collapse sm:min-w-[760px]">
             <thead className="bg-slate-100 border-b border-gray-200 sticky top-0 z-10">
-              <tr className="text-[11px] font-black text-slate-600 uppercase tracking-wider">
+              <tr className="text-xs font-extrabold text-slate-600 uppercase tracking-wider">
                 <th className="py-2.5 px-3 w-36">Fecha y Hora</th>
                 <th className="py-2.5 px-3 w-32">Módulo</th>
                 <th className="py-2.5 px-3 w-44">Acción</th>
@@ -217,19 +217,19 @@ export const HistorialView: React.FC = () => {
                     key={log.id}
                     className="odd:bg-white even:bg-slate-50/70 hover:bg-slate-100/70 transition-colors"
                   >
-                    <td className="py-2 px-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">
+                    <td data-label="Fecha y hora" className="py-2 px-3 font-mono text-xs text-slate-600 whitespace-nowrap">
                       {formatDateTime(log.timestamp)}
                     </td>
-                    <td className="py-2 px-3 font-bold text-slate-700 whitespace-nowrap">
+                    <td data-label="Módulo" className="py-2 px-3 font-bold text-slate-700 whitespace-nowrap">
                       {log.module}
                     </td>
-                    <td className="py-2 px-3 font-semibold text-slate-900 whitespace-nowrap">
+                    <td data-label="Acción" className="py-2 px-3 font-semibold text-slate-900 whitespace-nowrap">
                       {log.action}
                     </td>
-                    <td className="py-2 px-3 text-slate-800 whitespace-nowrap">
+                    <td data-label="Operador" className="py-2 px-3 text-slate-800 whitespace-nowrap">
                       {log.operator}
                     </td>
-                    <td className="py-2 px-3 text-slate-600">
+                    <td data-label="Detalle" data-wide className="py-2 px-3 text-slate-600">
                       {log.detail}
                     </td>
                   </tr>

@@ -473,7 +473,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
     });
 
   return (
-    <div ref={containerRef} className="flex flex-col h-[calc(100vh-100px)] max-h-[calc(100vh-100px)] gap-3 relative select-none overflow-hidden pb-1">
+    <div ref={containerRef} className="flex flex-col gap-3 relative select-none lg:h-[calc(100vh-150px)] lg:max-h-[calc(100vh-150px)] lg:overflow-hidden pb-1">
       
       {/* NOTIFICACIÓN TOAST */}
       {toast && (
@@ -485,15 +485,15 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
       )}
 
       {/* BARRA SUPERIOR DE CONTROLES */}
-      <div className="bg-white p-3 rounded-lg shadow-2xs border border-gray-200 flex flex-wrap justify-between items-center gap-4 shrink-0">
-        <div className="flex items-center gap-4 flex-1 min-w-[300px]">
+      <div className="rounded-2xl border border-line bg-white p-4 shadow-sm flex-wrap gap-3 flex flex-wrap justify-between items-center gap-4 shrink-0">
+        <div className="flex w-full flex-1 flex-wrap items-center gap-3 sm:w-auto sm:min-w-[300px]">
           <div className="flex items-center gap-2 flex-1 max-w-md">
             <label className="text-xs font-bold text-slate-700 uppercase">Buscar:</label>
-            <input type="text" placeholder="Código o descripción" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="flex-1 border border-gray-300 rounded-md p-2 focus:ring-2 focus:ring-slate-800 focus:outline-none transition text-xs bg-white" />
+            <input type="text" placeholder="Código o descripción" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="flex-1 border border-gray-300 rounded-md min-h-11 px-3 py-2 focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition text-sm bg-white" />
           </div>
           <div className="flex items-center gap-2">
             <label className="text-xs font-bold text-slate-700 uppercase">Categoría:</label>
-            <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} className="border border-gray-300 rounded-md p-2 focus:ring-2 focus:ring-slate-800 focus:outline-none transition text-xs font-semibold text-slate-700 bg-white">
+            <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} className="border border-gray-300 rounded-md min-h-11 px-3 py-2 focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition text-sm font-semibold text-slate-700 bg-white">
               <option value="Todos">Todos</option>
               <option value="Herramientas">Herramientas</option>
               <option value="Materiales">Materiales</option>
@@ -502,20 +502,20 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button onClick={handleOpenEdit} disabled={!selectedItem} className={`px-3.5 py-1.5 rounded text-xs font-bold transition ${selectedItem ? 'bg-slate-600 hover:bg-slate-700 text-white cursor-pointer' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}>
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+          <button onClick={handleOpenEdit} disabled={!selectedItem} className={`min-h-11 px-3.5 py-1.5 rounded-lg text-sm font-bold transition justify-center inline-flex items-center ${selectedItem ? 'bg-white border border-line text-ink hover:bg-soft cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}>
             Editar
           </button>
-          <button onClick={() => setIsDeleteModalOpen(true)} disabled={!selectedItem} className={`px-3.5 py-1.5 rounded text-xs font-bold transition ${selectedItem ? 'bg-red-600 hover:bg-red-700 text-white cursor-pointer' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}>
+          <button onClick={() => setIsDeleteModalOpen(true)} disabled={!selectedItem} className={`min-h-11 px-3.5 py-1.5 rounded-lg text-sm font-bold transition justify-center inline-flex items-center ${selectedItem ? 'bg-red-600 hover:bg-red-700 text-white cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}>
             Eliminar
           </button>
 
-          <div className="h-5 w-px bg-gray-200 mx-1"></div>
+          <div className="mx-1 hidden h-7 w-px bg-line sm:block" aria-hidden="true"></div>
           
           <button 
             onClick={handleOpenLoan} 
             disabled={selectedItem?.category !== 'Herramientas'} 
-            className={`px-3.5 py-1.5 rounded text-xs font-bold transition ${selectedItem?.category === 'Herramientas' ? 'bg-slate-900 hover:bg-slate-800 text-white cursor-pointer' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}
+            className={`min-h-11 px-3.5 py-1.5 rounded-lg text-sm font-bold transition justify-center inline-flex items-center ${selectedItem?.category === 'Herramientas' ? 'bg-orange-600 hover:bg-orange-700 text-white cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}
           >
             Prestar
           </button>
@@ -523,7 +523,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
           <button 
             onClick={handleOpenConsume} 
             disabled={selectedItem?.category !== 'Materiales'} 
-            className={`px-3.5 py-1.5 rounded text-xs font-bold transition ${selectedItem?.category === 'Materiales' ? 'bg-orange-600 hover:bg-orange-700 text-white cursor-pointer' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}
+            className={`min-h-11 px-3.5 py-1.5 rounded-lg text-sm font-bold transition justify-center inline-flex items-center ${selectedItem?.category === 'Materiales' ? 'bg-orange-600 hover:bg-orange-700 text-white cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}
           >
             Consumir
           </button>
@@ -531,14 +531,14 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
       </div>
 
       {/* TABLA PRINCIPAL DE INVENTARIO */}
-      <div className="bg-white rounded-lg shadow-2xs border border-gray-200 flex-[3] min-h-0 flex flex-col overflow-hidden">
+      <div className="rounded-2xl border border-line bg-white shadow-sm flex-[3] min-h-0 flex flex-col overflow-hidden">
         <div className="p-2.5 border-b border-gray-200 bg-slate-50 flex justify-between items-center shrink-0 min-h-[42px]">
           <div className="flex items-center gap-3 w-full">
-            <h2 className="text-xs font-black text-slate-800 uppercase tracking-wider whitespace-nowrap">
+            <h2 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider whitespace-nowrap">
               Vista General de Inventario
             </h2>
             {alertCount > 0 && (
-              <span className="bg-red-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap">
+              <span className="bg-red-600 text-white text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap">
                 {alertCount} {alertCount === 1 ? 'alerta' : 'alertas'}
               </span>
             )}
@@ -547,14 +547,14 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
         </div>
         
         <div className="flex-1 overflow-auto min-h-0" onContextMenu={(e) => handleContextMenu(e)}>
-          <table className="w-full text-left border-collapse table-fixed">
+          <table className="ui-rtable w-full text-left border-collapse sm:min-w-[760px] sm:table-fixed">
             <thead className="bg-slate-100 sticky top-0 z-10 border-b border-gray-200">
               <tr>
-                <th className="p-2.5 text-[11px] font-black text-slate-600 uppercase w-[13%]">Código / Ref</th>
-                <th className="p-2.5 text-[11px] font-black text-slate-600 uppercase w-[30%]">Descripción</th>
-                <th className="p-2.5 text-[11px] font-black text-slate-600 uppercase w-[13%]">Categoría</th>
-                <th className="p-2.5 text-[11px] font-black text-slate-600 uppercase w-[14%]">Cantidad / Estado</th>
-                <th className="p-2.5 text-[11px] font-black text-slate-600 uppercase w-[30%]">Detalle Extra / Vida Útil</th>
+                <th className="p-2.5 text-xs font-extrabold text-slate-600 uppercase w-[13%]">Código / Ref</th>
+                <th className="p-2.5 text-xs font-extrabold text-slate-600 uppercase w-[30%]">Descripción</th>
+                <th className="p-2.5 text-xs font-extrabold text-slate-600 uppercase w-[13%]">Categoría</th>
+                <th className="p-2.5 text-xs font-extrabold text-slate-600 uppercase w-[14%]">Cantidad / Estado</th>
+                <th className="p-2.5 text-xs font-extrabold text-slate-600 uppercase w-[30%]">Detalle Extra / Vida Útil</th>
               </tr>
             </thead>
             <tbody>
@@ -569,7 +569,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
                   const hasAlert = isLowStock || isLowLife || isMachineStopped;
 
                   let rowClass = "border-b cursor-pointer transition-colors ";
-                  if (selectedItemId === item.id) rowClass += "bg-slate-100 border-gray-200 border-l-4 border-l-slate-900";
+                  if (selectedItemId === item.id) rowClass += "bg-orange-50 border-orange-200 border-l-4 border-l-orange-500";
                   else if (hasAlert) rowClass += "bg-red-50/70 hover:bg-red-50 border-red-100 border-l-4 border-l-red-600";
                   else rowClass += "hover:bg-slate-50 border-gray-100 border-l-4 border-l-transparent";
 
@@ -584,19 +584,19 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
                       onContextMenu={(e) => handleContextMenu(e, item.id)}
                       className={rowClass}
                     >
-                      <td className="p-2.5 text-xs font-bold text-slate-900 truncate" title={item.code}>{item.code}</td>
-                      <td className="p-2.5 text-xs text-slate-700 uppercase font-medium truncate" title={item.description}>{item.description}</td>
-                      <td className="p-2.5 text-xs text-slate-600 truncate">{item.category}</td>
-                      <td className={`p-2.5 text-xs font-bold truncate ${hasAlert ? 'text-red-700' : 'text-slate-800'}`}>{item.displayQuantity}</td>
-                      <td className="p-2.5 text-xs text-slate-500">
+                      <td data-label="Código" className="p-2.5 text-xs font-bold text-slate-900 truncate" title={item.code}>{item.code}</td>
+                      <td data-label="Descripción" data-wide className="p-2.5 text-xs text-slate-700 uppercase font-medium truncate" title={item.description}>{item.description}</td>
+                      <td data-label="Categoría" className="p-2.5 text-xs text-slate-600 truncate">{item.category}</td>
+                      <td data-label="Cantidad / estado" className={`p-2.5 text-xs font-bold truncate ${hasAlert ? 'text-red-700' : 'text-slate-800'}`}>{item.displayQuantity}</td>
+                      <td data-label="Detalle / vida útil" data-wide className="p-2.5 text-xs text-slate-500">
                         <div className="flex items-center gap-2 flex-wrap">
                           {item.category !== 'Máquinas' && (
-                            <span className="text-[11px] font-medium text-slate-500">Mín: {item.minStock}</span>
+                            <span className="text-xs font-medium text-slate-500">Mín: {item.minStock}</span>
                           )}
 
                           {item.category === 'Herramientas' && (() => {
                             if (units.length === 0) {
-                              return <span className="text-[11px] font-black text-red-600">Sin stock (0%)</span>;
+                              return <span className="text-xs font-extrabold text-red-600">Sin stock (0%)</span>;
                             }
                             const avgLife = Math.round(
                               units.reduce((acc, val) => acc + val, 0) / units.length
@@ -616,7 +616,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
                                   />
                                 </div>
                                 <span
-                                  className={`text-[11px] font-black ${
+                                  className={`text-xs font-extrabold ${
                                     avgLife <= 20 ? 'text-red-600' : 'text-slate-700'
                                   }`}
                                 >
@@ -627,7 +627,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
                           })()}
 
                           {hasAlert && (
-                            <span className="inline-flex items-center text-[10px] font-black text-red-700 bg-red-100 px-2 py-0.5 rounded border border-red-200 uppercase">
+                            <span className="inline-flex items-center text-xs font-extrabold text-red-700 bg-red-100 px-2 py-0.5 rounded border border-red-200 uppercase">
                               {isMachineStopped
                                 ? 'MÁQUINA PARADA'
                                 : isLowLife
@@ -665,7 +665,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
               )}
               
               <div className="h-px bg-gray-100 my-1 mx-2"></div>
-              <button className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 font-bold transition cursor-pointer" onClick={() => { setContextMenu(null); setIsDeleteModalOpen(true); }}>Eliminar Registro</button>
+              <button className="min-h-11 w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 font-bold transition cursor-pointer" onClick={() => { setContextMenu(null); setIsDeleteModalOpen(true); }}>Eliminar Registro</button>
             </>
           )}
         </div>
@@ -675,7 +675,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
       {loanContextMenu && selectedLoanId && (
         <div className="fixed bg-white border border-gray-200 shadow-xl rounded-md py-1 z-50 w-56 animate-fadeIn" style={{ top: loanContextMenu.y, left: loanContextMenu.x }} onClick={(e) => e.stopPropagation()}>
           <button 
-            className="w-full text-left px-4 py-2 text-sm text-emerald-700 hover:bg-emerald-50 font-bold transition cursor-pointer" 
+            className="min-h-11 w-full text-left px-4 py-2 text-sm text-emerald-700 hover:bg-emerald-50 font-bold transition cursor-pointer" 
             onClick={() => { 
               setLoanContextMenu(null); 
               handleOpenReturn(); 
@@ -687,30 +687,30 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
       )}
 
       {/* SECCIÓN PRÉSTAMOS ACTIVOS */}
-      <div className="bg-white rounded-lg shadow-2xs border border-gray-200 flex-[2] min-h-0 flex flex-col overflow-hidden">
+      <div className="rounded-2xl border border-line bg-white shadow-sm flex-[2] min-h-0 flex flex-col overflow-hidden">
         <div className="p-2.5 border-b border-gray-200 bg-slate-50 flex justify-between items-center shrink-0">
           <div className="flex items-center gap-2">
-            <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider">
+            <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
               Préstamos Activos <span className="text-slate-500 font-semibold ml-1">(Total: {loans.length} en piso)</span>
             </h3>
           </div>
           <button 
             onClick={handleOpenReturn} 
             disabled={loans.length === 0 || !selectedLoanId}
-            className={`px-3.5 py-1 rounded text-xs font-bold transition ${loans.length > 0 && selectedLoanId ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}
+            className={`px-3.5 py-1 rounded text-xs font-bold transition ${loans.length > 0 && selectedLoanId ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}
           >
             Devolver
           </button>
         </div>
         <div className="flex-1 overflow-auto min-h-0" onContextMenu={(e) => handleLoanContextMenu(e)}>
-          <table className="w-full text-left border-collapse">
+          <table className="ui-rtable w-full text-left border-collapse sm:min-w-[640px]">
             <thead className="bg-slate-100 sticky top-0 border-b border-gray-200">
               <tr>
-                <th className="p-2 px-4 text-[11px] font-black text-slate-600 uppercase">Código</th>
-                <th className="p-2 px-4 text-[11px] font-black text-slate-600 uppercase">Descripción</th>
-                <th className="p-2 px-4 text-[11px] font-black text-slate-600 uppercase">Operador</th>
-                <th className="p-2 px-4 text-[11px] font-black text-slate-600 uppercase">Vida al Salir</th>
-                <th className="p-2 px-4 text-[11px] font-black text-slate-600 uppercase text-right">Cantidad</th>
+                <th className="p-2 px-4 text-xs font-extrabold text-slate-600 uppercase">Código</th>
+                <th className="p-2 px-4 text-xs font-extrabold text-slate-600 uppercase">Descripción</th>
+                <th className="p-2 px-4 text-xs font-extrabold text-slate-600 uppercase">Operador</th>
+                <th className="p-2 px-4 text-xs font-extrabold text-slate-600 uppercase">Vida al Salir</th>
+                <th className="p-2 px-4 text-xs font-extrabold text-slate-600 uppercase text-right">Cantidad</th>
               </tr>
             </thead>
             <tbody>
@@ -721,7 +721,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
                   const isLoanSelected = selectedLoanId === loan.id;
                   const outLife = loanLifeMap[loan.id] ?? 100;
                   let loanRowClass = "border-b border-gray-100 cursor-pointer transition-colors ";
-                  if (isLoanSelected) loanRowClass += "bg-slate-100 border-l-4 border-l-slate-900";
+                  if (isLoanSelected) loanRowClass += "bg-orange-50 border-l-4 border-l-orange-500";
                   else loanRowClass += "hover:bg-slate-50 border-l-4 border-l-transparent";
 
                   return (
@@ -735,11 +735,11 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
                       onContextMenu={(e) => handleLoanContextMenu(e, loan.id)}
                       className={loanRowClass}
                     >
-                      <td className="p-2 px-4 text-xs font-bold text-slate-900">{loan.code}</td>
-                      <td className="p-2 px-4 text-xs text-slate-700 uppercase">{loan.toolName}</td>
-                      <td className="p-2 px-4 text-xs text-slate-800 font-bold">{loan.operator}</td>
-                      <td className="p-2 px-4 text-xs font-black text-slate-700">{outLife}%</td>
-                      <td className="p-2 px-4 text-xs text-slate-700 font-medium text-right">{loan.quantity}</td>
+                      <td data-label="Código" className="p-2 px-4 text-xs font-bold text-slate-900">{loan.code}</td>
+                      <td data-label="Descripción" data-wide className="p-2 px-4 text-xs text-slate-700 uppercase">{loan.toolName}</td>
+                      <td data-label="Operador" className="p-2 px-4 text-xs text-slate-800 font-bold">{loan.operator}</td>
+                      <td data-label="Vida al salir" className="p-2 px-4 text-xs font-extrabold text-slate-700">{outLife}%</td>
+                      <td data-label="Cantidad" className="p-2 px-4 text-xs text-slate-700 font-medium text-right">{loan.quantity}</td>
                     </tr>
                   );
                 })
@@ -751,23 +751,23 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
 
       {/* MODAL: REGISTRO / EDICIÓN */}
       {(isAddModalOpen || isEditModalOpen) && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => { setIsAddModalOpen(false); setIsEditModalOpen(false); }}>
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp" onClick={e => e.stopPropagation()}>
-            <div className="p-5 border-b border-gray-100"><h3 className="text-base font-black text-slate-900 uppercase">{isEditModalOpen ? 'Editar Artículo' : 'Registrar en Inventario'}</h3></div>
+        <div className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => { setIsAddModalOpen(false); setIsEditModalOpen(false); }}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="p-5 border-b border-gray-100"><h3 className="text-lg font-extrabold text-ink">{isEditModalOpen ? 'Editar Artículo' : 'Registrar en Inventario'}</h3></div>
             <form onSubmit={isEditModalOpen ? handleUpdateItem : handleAddItem} className="p-6 flex flex-col gap-4">
               <div className="flex gap-4">
                 <div className="flex-1">
                   <label className="block text-xs font-bold text-slate-700 mb-1">Categoría</label>
-                  <select value={formCategory} onChange={e => setFormCategory(e.target.value as ItemCategory)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800 font-medium">
+                  <select value={formCategory} onChange={e => setFormCategory(e.target.value as ItemCategory)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium">
                     <option value="Herramientas">Herramientas</option><option value="Materiales">Materiales</option><option value="Máquinas">Máquinas</option>
                   </select>
                 </div>
                 <div className="flex-1">
                   <label className="block text-xs font-bold text-slate-700 mb-1">Código / Ref (Auto)</label>
-                  <input type="text" required disabled value={formCode} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-gray-100 text-slate-600 outline-none font-bold cursor-not-allowed" />
+                  <input type="text" required disabled value={formCode} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-gray-100 text-slate-600 outline-none font-bold cursor-not-allowed" />
                 </div>
               </div>
-              <div><label className="block text-xs font-bold text-slate-700 mb-1">Descripción</label><input type="text" required value={formDesc} onChange={e => setFormDesc(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800" /></div>
+              <div><label className="block text-xs font-bold text-slate-700 mb-1">Descripción</label><input type="text" required value={formDesc} onChange={e => setFormDesc(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500" /></div>
               
               {formCategory === 'Máquinas' ? (
                 <div>
@@ -775,7 +775,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
                   <select 
                     value={formMachineStatus} 
                     onChange={e => setFormMachineStatus(e.target.value as 'OPERATIVA' | 'PARADA')} 
-                    className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800 font-medium"
+                    className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium"
                   >
                     <option value="OPERATIVA">OPERATIVA</option>
                     <option value="PARADA">PARADA</option>
@@ -792,16 +792,16 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
                         min="0"
                         value={formQuantity}
                         onChange={e => handleQuantityChange(Number(e.target.value))}
-                        className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800"
+                        className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                       />
                     </div>
                     <div className="flex-1">
                       <label className="block text-xs font-bold text-slate-700 mb-1">Unidad</label>
-                      <input type="text" required value={formUnit} onChange={e => setFormUnit(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800" />
+                      <input type="text" required value={formUnit} onChange={e => setFormUnit(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500" />
                     </div>
                     <div className="flex-1">
                       <label className="block text-xs font-bold text-slate-700 mb-1">Mínimo</label>
-                      <input type="number" required min="0" value={formMinStock} onChange={e => setFormMinStock(Number(e.target.value))} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800" />
+                      <input type="number" required min="0" value={formMinStock} onChange={e => setFormMinStock(Number(e.target.value))} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500" />
                     </div>
                   </div>
 
@@ -828,7 +828,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
                                     const val = Math.max(1, Math.min(100, Number(e.target.value) || 1));
                                     setFormUnitLives(prev => prev.map((v, i) => (i === idx ? val : v)));
                                   }}
-                                  className="w-16 border border-gray-300 rounded px-1.5 py-0.5 text-xs font-black text-center"
+                                  className="w-16 border border-gray-300 rounded px-1.5 py-0.5 text-xs font-extrabold text-center"
                                 />
                                 <span className="text-xs font-bold text-slate-500">%</span>
                               </div>
@@ -842,8 +842,8 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
               )}
 
               <div className="flex justify-end gap-3 mt-4 pt-4 border-t border-gray-100">
-                <button type="button" onClick={() => { setIsAddModalOpen(false); setIsEditModalOpen(false); }} className="px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-lg hover:bg-slate-200 transition text-xs cursor-pointer">Cancelar</button>
-                <button type="submit" className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-lg transition shadow-xs text-xs cursor-pointer">{isEditModalOpen ? 'Guardar Cambios' : 'Guardar Registro'}</button>
+                <button type="button" onClick={() => { setIsAddModalOpen(false); setIsEditModalOpen(false); }} className="min-h-11 px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-lg hover:bg-slate-200 transition text-sm cursor-pointer">Cancelar</button>
+                <button type="submit" className="min-h-11 px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-lg transition shadow-xs text-sm cursor-pointer">{isEditModalOpen ? 'Guardar Cambios' : 'Guardar Registro'}</button>
               </div>
             </form>
           </div>
@@ -852,9 +852,9 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
 
       {/* MODAL DE ELIMINACIÓN */}
       {isDeleteModalOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsDeleteModalOpen(false)}>
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden animate-scaleUp" onClick={e => e.stopPropagation()}>
-            <h3 className="text-lg font-black text-slate-900 mb-2">¿Eliminar Registro?</h3>
+        <div className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsDeleteModalOpen(false)}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <h3 className="text-lg font-extrabold text-slate-900 mb-2">¿Eliminar Registro?</h3>
             <p className="text-sm text-slate-600 mb-6 font-medium leading-relaxed px-2">
               Estás a punto de eliminar <span className="font-bold text-slate-900 break-all">"{selectedItem?.description}"</span>. Esta acción no se puede deshacer.
             </p>
@@ -873,12 +873,12 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
 
       {/* MODAL: PRESTAR */}
       {isLoanModalOpen && selectedItem && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsLoanModalOpen(false)}>
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp" onClick={e => e.stopPropagation()}>
-            <div className="p-5 border-b border-gray-100"><h3 className="text-base font-black text-slate-900 uppercase">Check-Out de Herramienta</h3></div>
+        <div className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsLoanModalOpen(false)}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="p-5 border-b border-gray-100"><h3 className="text-lg font-extrabold text-ink">Check-Out de Herramienta</h3></div>
             <form onSubmit={handleConfirmLoan} className="p-6 flex flex-col gap-4">
               <div className="bg-slate-50 border border-gray-200 p-4 rounded-lg">
-                <span className="block text-[11px] font-black text-slate-500 uppercase tracking-wide">Recurso:</span>
+                <span className="block text-xs font-extrabold text-slate-500 uppercase tracking-wide">Recurso:</span>
                 <span className="text-sm font-bold text-slate-900 uppercase">{selectedItem.description} ({selectedItem.code})</span>
                 <span className="block text-xs font-semibold text-slate-600 mt-1">
                   Unidades disponibles en stock: {selectedItem.unitLives.length}
@@ -891,7 +891,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
                   <select
                     value={selectedUnitIndex}
                     onChange={e => setSelectedUnitIndex(Number(e.target.value))}
-                    className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800 font-bold"
+                    className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-bold"
                   >
                     {selectedItem.unitLives.map((uLife, idx) => (
                       <option key={idx} value={idx}>
@@ -904,14 +904,14 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Operador Responsable</label>
-                <select value={loanOperator} onChange={e => setLoanOperator(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800 font-medium">
+                <select value={loanOperator} onChange={e => setLoanOperator(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium">
                   {operators.map(op => <option key={op} value={op}>{op}</option>)}
                 </select>
               </div>
-              <div><label className="block text-xs font-bold text-slate-700 mb-1">Notas / O.T.</label><textarea rows={3} value={loanNotes} onChange={e => setLoanNotes(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800" /></div>
+              <div><label className="block text-xs font-bold text-slate-700 mb-1">Notas / O.T.</label><textarea rows={3} value={loanNotes} onChange={e => setLoanNotes(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500" /></div>
               <div className="flex justify-end gap-3 mt-4 pt-4 border-t border-gray-100">
-                <button type="button" onClick={() => setIsLoanModalOpen(false)} className="px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-lg hover:bg-slate-200 transition text-xs cursor-pointer">Cancelar</button>
-                <button type="submit" className="px-5 py-2 bg-slate-900 text-white font-bold rounded-lg hover:bg-slate-800 transition shadow-xs text-xs cursor-pointer">Registrar Préstamo</button>
+                <button type="button" onClick={() => setIsLoanModalOpen(false)} className="min-h-11 px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-lg hover:bg-slate-200 transition text-sm cursor-pointer">Cancelar</button>
+                <button type="submit" className="min-h-11 px-5 py-2 bg-orange-600 text-white font-bold rounded-lg hover:bg-orange-700 transition shadow-xs text-sm cursor-pointer">Registrar Préstamo</button>
               </div>
             </form>
           </div>
@@ -920,25 +920,25 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
 
       {/* MODAL: CONSUMIR */}
       {isConsumeModalOpen && selectedItem && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsConsumeModalOpen(false)}>
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp" onClick={e => e.stopPropagation()}>
-            <div className="p-5 border-b border-gray-100"><h3 className="text-base font-black text-slate-900 uppercase">Consumir Material</h3></div>
+        <div className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsConsumeModalOpen(false)}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="p-5 border-b border-gray-100"><h3 className="text-lg font-extrabold text-ink">Consumir Material</h3></div>
             <form onSubmit={handleConfirmConsume} className="p-6 flex flex-col gap-4">
               <div className="bg-slate-50 border border-gray-200 p-4 rounded-lg">
-                <span className="block text-[11px] font-black text-slate-500 uppercase tracking-wide">Material:</span>
+                <span className="block text-xs font-extrabold text-slate-500 uppercase tracking-wide">Material:</span>
                 <span className="text-sm font-bold text-slate-900 uppercase">{selectedItem.description} ({selectedItem.code})</span>
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Operador:</label>
-                <select value={consumeOperator} onChange={e => setConsumeOperator(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800 font-medium">
+                <select value={consumeOperator} onChange={e => setConsumeOperator(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium">
                   {operators.map(op => <option key={op} value={op}>{op}</option>)}
                 </select>
               </div>
-              <div><label className="block text-xs font-bold text-slate-700 mb-1">Cantidad a descontar:</label><input type="number" min="1" max={selectedItem.quantity} required value={consumeQuantity} onChange={e => setConsumeQuantity(Number(e.target.value))} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800 font-bold" /></div>
-              <div><label className="block text-xs font-bold text-slate-700 mb-1">Proyecto / O.T.:</label><input type="text" value={consumeProject} onChange={e => setConsumeProject(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800" /></div>
+              <div><label className="block text-xs font-bold text-slate-700 mb-1">Cantidad a descontar:</label><input type="number" min="1" max={selectedItem.quantity} required value={consumeQuantity} onChange={e => setConsumeQuantity(Number(e.target.value))} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-bold" /></div>
+              <div><label className="block text-xs font-bold text-slate-700 mb-1">Proyecto / O.T.:</label><input type="text" value={consumeProject} onChange={e => setConsumeProject(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500" /></div>
               <div className="flex justify-end gap-3 mt-4 pt-4 border-t border-gray-100">
-                <button type="button" onClick={() => setIsConsumeModalOpen(false)} className="px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-lg hover:bg-slate-200 transition text-xs cursor-pointer">Cancelar</button>
-                <button type="submit" className="px-5 py-2 bg-orange-600 text-white font-bold rounded-lg hover:bg-orange-700 transition shadow-xs text-xs cursor-pointer">Registrar Consumo</button>
+                <button type="button" onClick={() => setIsConsumeModalOpen(false)} className="min-h-11 px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-lg hover:bg-slate-200 transition text-sm cursor-pointer">Cancelar</button>
+                <button type="submit" className="min-h-11 px-5 py-2 bg-orange-600 text-white font-bold rounded-lg hover:bg-orange-700 transition shadow-xs text-sm cursor-pointer">Registrar Consumo</button>
               </div>
             </form>
           </div>
@@ -952,14 +952,14 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
         const projectedLife = returnStatus === 'rota' ? 0 : Math.max(0, currentUnitLife - clampedWear);
 
         return (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsReturnModalOpen(false)}>
-            <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp" onClick={e => e.stopPropagation()}>
+          <div className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsReturnModalOpen(false)}>
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
               <div className="p-5 border-b border-gray-100">
-                <h3 className="text-base font-black text-slate-900 uppercase">Check-In de Herramienta</h3>
+                <h3 className="text-lg font-extrabold text-ink">Check-In de Herramienta</h3>
               </div>
               <form onSubmit={handleConfirmReturn} className="p-6 flex flex-col gap-4">
                 <div className="bg-slate-50 border border-gray-200 p-4 rounded-lg">
-                  <span className="block text-[11px] font-black text-slate-500 uppercase tracking-wide">Préstamo seleccionado:</span>
+                  <span className="block text-xs font-extrabold text-slate-500 uppercase tracking-wide">Préstamo seleccionado:</span>
                   <span className="text-sm font-bold text-slate-900 uppercase">{selectedLoan.operator} - {selectedLoan.toolName} ({selectedLoan.code})</span>
                   <span className="block text-xs font-bold text-slate-700 mt-1">
                     Vida útil de esta unidad: {currentUnitLife}% →{' '}
@@ -978,7 +978,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
                   <select
                     value={returnStatus}
                     onChange={e => setReturnStatus(e.target.value as 'ok' | 'rota')}
-                    className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800 font-medium"
+                    className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium"
                   >
                     <option value="ok">ok (Reintegrar a Stock si vida &gt; 0%)</option>
                     <option value="rota">rota (Dar de baja esta unidad)</option>
@@ -990,14 +990,14 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
                     <div className="flex justify-between items-center">
                       <label className="text-xs font-bold text-slate-700">Desgaste en este uso (%):</label>
                       <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-black text-red-600">-</span>
+                        <span className="text-xs font-extrabold text-red-600">-</span>
                         <input
                           type="number"
                           min="0"
                           max="100"
                           value={returnWear}
                           onChange={e => setReturnWear(Math.max(0, Math.min(100, Number(e.target.value))))}
-                          className="w-20 border border-gray-300 rounded-lg p-1.5 text-sm text-center font-black bg-white outline-none focus:ring-2 focus:ring-slate-800"
+                          className="w-20 border border-gray-300 rounded-lg p-1.5 text-sm text-center font-extrabold bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                         />
                         <span className="text-xs font-bold text-slate-500">%</span>
                       </div>
@@ -1017,7 +1017,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
                           onClick={() => setReturnWear(preset.value)}
                           className={`px-2.5 py-1 rounded text-xs font-bold border transition cursor-pointer ${
                             clampedWear === preset.value
-                              ? 'bg-slate-900 text-white border-slate-900'
+                              ? 'bg-orange-600 text-white border-orange-600'
                               : 'bg-white text-slate-700 border-gray-300 hover:bg-slate-100'
                           }`}
                         >
@@ -1034,15 +1034,15 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
                     rows={3}
                     value={returnComments}
                     onChange={e => setReturnComments(e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-slate-50 outline-none focus:ring-2 focus:ring-slate-800"
+                    className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                   />
                 </div>
 
                 <div className="flex justify-end gap-3 mt-4 pt-4 border-t border-gray-100">
-                  <button type="button" onClick={() => setIsReturnModalOpen(false)} className="px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-lg hover:bg-slate-200 transition text-xs cursor-pointer">
+                  <button type="button" onClick={() => setIsReturnModalOpen(false)} className="min-h-11 px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-lg hover:bg-slate-200 transition text-sm cursor-pointer">
                     Cancelar
                   </button>
-                  <button type="submit" className="px-5 py-2 bg-emerald-600 text-white font-bold rounded-lg hover:bg-emerald-700 transition shadow-xs text-xs cursor-pointer">
+                  <button type="submit" className="min-h-11 px-5 py-2 bg-emerald-600 text-white font-bold rounded-lg hover:bg-emerald-700 transition shadow-xs text-sm cursor-pointer">
                     Confirmar Retorno
                   </button>
                 </div>
@@ -1055,7 +1055,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
       {/* BOTÓN FLOTANTE NUEVO REGISTRO */}
       <button 
         onClick={(e) => { e.stopPropagation(); resetForm(); setIsAddModalOpen(true); }}
-        className="fixed bottom-8 right-8 bg-slate-900 hover:bg-slate-800 text-white w-14 h-14 rounded-full shadow-xl transition-all duration-200 hover:scale-105 active:scale-95 z-40 cursor-pointer flex items-center justify-center group"
+        className="fixed bottom-5 right-5 sm:bottom-8 sm:right-8 bg-orange-600 hover:bg-orange-700 text-white w-16 h-16 rounded-full shadow-[0_12px_28px_rgb(238_106_31/0.35)] transition-all duration-200 hover:scale-105 active:scale-95 z-40 cursor-pointer flex items-center justify-center group"
         title="Crear Nuevo Registro"
       >
         <svg className="w-6 h-6 text-white transition-transform duration-200 group-hover:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
