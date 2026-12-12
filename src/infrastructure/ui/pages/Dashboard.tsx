@@ -10,6 +10,8 @@ import {
   Menu,
   X,
   Search,
+  PanelLeftClose,
+  PanelLeftOpen,
   type LucideProps
 } from 'lucide-react';
 import { User } from '../../../domain/entities/User';
@@ -84,6 +86,26 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
   const [viewKey, setViewKey] = useState(0);
   const [shellToast, setShellToast] = useState<ToastData | null>(null);
   const isOnline = useOnlineStatus();
+
+  // Barra lateral colapsable en escritorio (se recuerda en este equipo)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('corma.sidebarCollapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleSidebar = () => {
+    setSidebarCollapsed(prev => {
+      const next = !prev;
+      try {
+        localStorage.setItem('corma.sidebarCollapsed', next ? '1' : '0');
+      } catch {
+        /* almacenamiento no disponible: solo se pierde la preferencia */
+      }
+      return next;
+    });
+  };
 
   // Ctrl + K (o Cmd + K) abre la búsqueda rápida desde cualquier pantalla
   useEffect(() => {
@@ -241,7 +263,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
     return () => window.removeEventListener('keydown', onKey);
   }, [menuOpen]);
 
-  const navButton = (item: MenuItem) => {
+  const navButton = (item: MenuItem, compact = false) => {
     const isActive = activeTab === item.id;
     const Icon = item.icon;
     return (
@@ -250,16 +272,24 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
         type="button"
         onClick={() => { setActiveTab(item.id); setMenuOpen(false); if (item.id === 'INVENTARIO') setInventorySearch(''); }}
         aria-current={isActive ? 'page' : undefined}
-        className={`group flex items-center gap-3 rounded-lg border text-left font-sans transition duration-200 ease-out-expo min-h-[52px] w-full px-4 text-base ${
+        aria-label={compact ? item.label : undefined}
+        title={compact ? item.label : undefined}
+        className={`group relative flex items-center gap-3 rounded-lg border text-left font-sans transition duration-200 ease-out-expo min-h-[52px] w-full text-base ${compact ? 'justify-center px-0' : 'px-4'} ${
           isActive
             ? 'border-orange-500/35 bg-gradient-to-r from-orange-500/[0.14] to-violet-500/[0.12] font-extrabold text-orange-700'
             : 'border-transparent font-semibold text-ink hover:bg-soft'
         }`}
       >
         <Icon className="size-5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-        <span>{item.label}</span>
+        {!compact && <span>{item.label}</span>}
         {item.badge !== undefined && item.badge > 0 && (
-          <span className="ml-auto min-w-6 rounded-full bg-red-600 px-2 py-0.5 text-center text-xs font-extrabold text-white">
+          <span
+            className={
+              compact
+                ? 'absolute right-1.5 top-1.5 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] font-extrabold leading-5 text-white'
+                : 'ml-auto min-w-6 rounded-full bg-red-600 px-2 py-0.5 text-center text-xs font-extrabold text-white'
+            }
+          >
             {item.badge}
           </span>
         )}
@@ -269,38 +299,80 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
 
   return (
     <div className="flex h-screen overflow-hidden bg-canvas font-sans text-ink">
-      {/* MENÚ LATERAL (escritorio y tableta horizontal) */}
-      <aside className="z-10 hidden w-64 shrink-0 flex-col gap-7 border-r border-line bg-white px-4 py-6 lg:flex">
-        <div className="flex items-center gap-3 px-2">
-          <img src={cormaLogo} alt="CORMA" className="h-auto w-12 object-contain" />
-          <div className="leading-tight">
-            <div className="text-lg font-extrabold tracking-tight">CORMA</div>
-            <div className="text-xs font-bold tracking-[0.08em] text-muted">SISTEMA MES</div>
-          </div>
+      {/* MENÚ LATERAL (escritorio y tableta horizontal), colapsable a solo íconos */}
+      <aside
+        className={`z-10 hidden shrink-0 flex-col gap-7 border-r border-line bg-white py-6 transition-[width] duration-300 ease-out-expo lg:flex ${
+          sidebarCollapsed ? 'w-[84px] px-3' : 'w-64 px-4'
+        }`}
+      >
+        <div className={`flex items-center gap-3 ${sidebarCollapsed ? 'flex-col px-0' : 'px-2'}`}>
+          <img src={cormaLogo} alt="CORMA" className={`h-auto object-contain ${sidebarCollapsed ? 'w-10' : 'w-12'}`} />
+          {!sidebarCollapsed && (
+            <div className="flex-1 leading-tight">
+              <div className="text-lg font-extrabold tracking-tight">CORMA</div>
+              <div className="text-xs font-bold tracking-[0.08em] text-muted">SISTEMA MES</div>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label={sidebarCollapsed ? 'Expandir menú lateral' : 'Colapsar menú lateral'}
+            title={sidebarCollapsed ? 'Expandir menú' : 'Colapsar menú'}
+            className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-soft hover:text-ink"
+          >
+            {sidebarCollapsed ? (
+              <PanelLeftOpen className="size-5" strokeWidth={1.9} aria-hidden="true" />
+            ) : (
+              <PanelLeftClose className="size-5" strokeWidth={1.9} aria-hidden="true" />
+            )}
+          </button>
         </div>
 
-        {searchButton}
+        {sidebarCollapsed ? (
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            aria-label={`Buscar (${shortcutLabel})`}
+            title={`Buscar (${shortcutLabel})`}
+            className="-mt-2 grid min-h-11 w-full place-items-center rounded-lg border border-line bg-soft/70 text-muted transition hover:border-orange-300 hover:bg-white"
+          >
+            <Search className="size-[18px]" strokeWidth={2} aria-hidden="true" />
+          </button>
+        ) : (
+          searchButton
+        )}
 
         <nav aria-label="Menú principal" className="-mt-3 flex flex-col gap-1.5">
-          {visibleMenu.map(item => navButton(item))}
+          {visibleMenu.map(item => navButton(item, sidebarCollapsed))}
         </nav>
 
         <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
-          {connectionDot}
-          <div className="flex items-center gap-3 px-2">
-            <span className="ui-avatar size-10 bg-orange-500/15 text-sm text-orange-700">{initials}</span>
-            <div className="min-w-0 leading-tight">
-              <div className="truncate text-sm font-bold">{user.name}</div>
-              <div className="text-xs text-muted">{user.role}</div>
+          {sidebarCollapsed ? (
+            <div className="flex justify-center" role="status" title={isOnline ? 'En línea' : 'Sin conexión'}>
+              <span className={`size-2.5 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'}`} aria-hidden="true" />
+              <span className="sr-only">{isOnline ? 'En línea' : 'Sin conexión'}</span>
             </div>
+          ) : (
+            connectionDot
+          )}
+          <div className={`flex items-center gap-3 ${sidebarCollapsed ? 'justify-center' : 'px-2'}`} title={sidebarCollapsed ? `${user.name} · ${user.role}` : undefined}>
+            <span className="ui-avatar size-10 bg-orange-500/15 text-sm text-orange-700">{initials}</span>
+            {!sidebarCollapsed && (
+              <div className="min-w-0 leading-tight">
+                <div className="truncate text-sm font-bold">{user.name}</div>
+                <div className="text-xs text-muted">{user.role}</div>
+              </div>
+            )}
           </div>
           <button
             type="button"
             onClick={onLogout}
-            className="flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-left text-base font-semibold text-muted transition hover:bg-red-50 hover:text-red-700"
+            aria-label={sidebarCollapsed ? 'Cerrar sesión' : undefined}
+            title={sidebarCollapsed ? 'Cerrar sesión' : undefined}
+            className={`flex min-h-12 w-full items-center gap-3 rounded-lg text-left text-base font-semibold text-muted transition hover:bg-red-50 hover:text-red-700 ${sidebarCollapsed ? 'justify-center px-0' : 'px-4'}`}
           >
             <LogOut className="size-5" strokeWidth={1.8} aria-hidden="true" />
-            Cerrar sesión
+            {!sidebarCollapsed && 'Cerrar sesión'}
           </button>
         </div>
       </aside>

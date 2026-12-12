@@ -751,8 +751,8 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
           </div>
         </div>
 
-        {/* PANEL DERECHO: CALENDARIO VISUAL Y PRÓXIMAS AUSENCIAS */}
-        <div className="w-full shrink-0 flex flex-col gap-4 lg:w-[380px] lg:overflow-hidden">
+        {/* PANEL DERECHO: CALENDARIO VISUAL Y PRÓXIMAS AUSENCIAS (primero en teléfono y tableta vertical) */}
+        <div className="w-full shrink-0 flex flex-col gap-4 max-lg:order-first lg:w-[380px] lg:overflow-hidden">
           <div className="rounded-2xl border border-line bg-white p-5 shadow-sm shrink-0">
             <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider mb-3">Calendario de Ausencias</h3>
 

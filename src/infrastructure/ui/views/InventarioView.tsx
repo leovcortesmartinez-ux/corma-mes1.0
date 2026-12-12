@@ -5,7 +5,7 @@ import { FirestoreInventoryRepository } from '../../../adapters/repositories/Fir
 import { FirestoreLoanRepository } from '../../../adapters/repositories/FirestoreLoanRepository';
 import { FirestoreUserRepository } from '../../../adapters/repositories/FirestoreUserRepository';
 import { logSystemEvent } from '../../services/systemLogger';
-import { ArrowLeftRight, PackagePlus, PackageSearch, RefreshCw, TriangleAlert } from 'lucide-react';
+import { ArrowLeftRight, ChevronDown, PackagePlus, PackageSearch, RefreshCw, TriangleAlert } from 'lucide-react';
 import { ToastBanner } from '../components/ToastBanner';
 import { SkeletonRows, LoadingLabel } from '../components/Skeleton';
 import { EmptyState } from '../components/EmptyState';
@@ -47,6 +47,10 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const { isSubmitting, runLocked } = useSubmitLock();
+  // Teléfono y tableta vertical: barra de controles flotante/plegable y secciones plegables
+  const [controlsOpen, setControlsOpen] = useState(true);
+  const [inventoryCollapsed, setInventoryCollapsed] = useState(false);
+  const [loansCollapsed, setLoansCollapsed] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState(initialSearch);
   const [filterCategory, setFilterCategory] = useState('Todos');
@@ -92,6 +96,22 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
 
   const selectedItem = inventory.find(item => item.id === selectedItemId);
   const selectedLoan = loans.find(loan => loan.id === selectedLoanId);
+
+  useEffect(() => {
+    if (selectedItemId) setControlsOpen(true);
+  }, [selectedItemId]);
+
+  // En teléfono, al bajar por la lista la barra se pliega sola (sigue flotando arriba)
+  useEffect(() => {
+    if (selectedItemId) return;
+    const onScroll = (e: Event) => {
+      const el = e.target as HTMLElement | Document;
+      const top = el instanceof HTMLElement ? el.scrollTop : window.scrollY;
+      if (top > 160 && window.matchMedia('(max-width: 639.98px)').matches) setControlsOpen(false);
+    };
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => document.removeEventListener('scroll', onScroll, { capture: true });
+  }, [selectedItemId]);
 
   const alertCount = inventory.filter(item => 
     (item.category !== 'Máquinas' && item.quantity <= item.minStock) || 
@@ -514,7 +534,20 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
       <ToastBanner toast={toast} />
 
       {/* BARRA SUPERIOR DE CONTROLES */}
-      <div className="rounded-2xl border border-line bg-white p-4 shadow-sm flex-wrap gap-3 flex flex-wrap justify-between items-center gap-4 shrink-0">
+      <div className="rounded-2xl border border-line bg-white p-4 shadow-sm flex-wrap gap-3 flex flex-wrap justify-between items-center gap-4 shrink-0 max-lg:sticky max-lg:top-[66px] max-lg:z-[25] max-lg:shadow-md max-sm:p-3">
+        <button
+          type="button"
+          onClick={() => setControlsOpen(open => !open)}
+          aria-expanded={controlsOpen}
+          className="flex min-h-10 w-full items-center gap-2 text-left text-sm sm:hidden"
+        >
+          <span className="shrink-0 font-extrabold text-muted">Buscar y acciones</span>
+          <span className="min-w-0 flex-1 truncate font-extrabold text-ink">
+            {selectedItem ? `· ${selectedItem.code}` : searchTerm ? `· “${searchTerm}”` : ''}
+          </span>
+          <ChevronDown className={`size-5 shrink-0 text-muted transition-transform ${controlsOpen ? 'rotate-180' : ''}`} strokeWidth={2} aria-hidden="true" />
+        </button>
+        <div className={`contents ${controlsOpen ? '' : 'max-sm:hidden'}`}>
         <div className="flex w-full flex-1 flex-wrap items-center gap-3 sm:w-auto sm:min-w-[300px]">
           <div className="flex items-center gap-2 flex-1 max-w-md">
             <label className="text-xs font-bold text-slate-700 uppercase">Buscar:</label>
@@ -557,21 +590,30 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
             Consumir
           </button>
         </div>
+        </div>
       </div>
 
       {/* TABLA PRINCIPAL DE INVENTARIO */}
-      <div className="rounded-2xl border border-line bg-white shadow-sm flex-[3] min-h-0 flex flex-col overflow-hidden">
+      <div className={`rounded-2xl border border-line bg-white shadow-sm min-h-0 flex flex-col overflow-hidden ${inventoryCollapsed ? 'max-lg:flex-none lg:flex-[3]' : 'flex-[3]'}`}>
         <div className="p-2.5 border-b border-gray-200 bg-slate-50 flex justify-between items-center shrink-0 min-h-[42px]">
-          <div className="flex items-center gap-3 w-full">
+          <button
+            type="button"
+            onClick={() => setInventoryCollapsed(c => !c)}
+            aria-expanded={!inventoryCollapsed}
+            className="flex items-center gap-3 w-full text-left max-lg:min-h-9 lg:pointer-events-none"
+            tabIndex={-1}
+          >
+            <ChevronDown className={`size-4 shrink-0 text-muted transition-transform lg:hidden ${inventoryCollapsed ? '-rotate-90' : ''}`} strokeWidth={2.4} aria-hidden="true" />
             <h2 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider whitespace-nowrap">
               Vista General de Inventario
             </h2>
+            <span className="text-xs font-bold text-muted lg:hidden">({filteredInventory.length})</span>
             {alertCount > 0 && (
               <span className="bg-red-600 text-white text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap">
                 {alertCount} {alertCount === 1 ? 'alerta' : 'alertas'}
               </span>
             )}
-          </div>
+          </button>
           {isLoading && <LoadingLabel text="Cargando inventario" />}
           {isLoading && inventory.length > 0 && (
             <span className="inline-flex items-center gap-1.5 text-xs text-muted font-bold whitespace-nowrap">
@@ -581,7 +623,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
           )}
         </div>
         
-        <div className="flex-1 overflow-auto min-h-0" onContextMenu={(e) => handleContextMenu(e)}>
+        <div className={`flex-1 overflow-auto min-h-0 ${inventoryCollapsed ? 'max-lg:hidden' : ''}`} onContextMenu={(e) => handleContextMenu(e)}>
           <table className="ui-rtable w-full text-left border-collapse sm:min-w-[760px] sm:table-fixed">
             <thead className="bg-slate-100 sticky top-0 z-10 border-b border-gray-200">
               <tr>
@@ -753,22 +795,29 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
       )}
 
       {/* SECCIÓN PRÉSTAMOS ACTIVOS */}
-      <div className="rounded-2xl border border-line bg-white shadow-sm flex-[2] min-h-0 flex flex-col overflow-hidden">
-        <div className="p-2.5 border-b border-gray-200 bg-slate-50 flex justify-between items-center shrink-0">
-          <div className="flex items-center gap-2">
+      <div className={`rounded-2xl border border-line bg-white shadow-sm min-h-0 flex flex-col overflow-hidden ${loansCollapsed ? 'max-lg:flex-none lg:flex-[2]' : 'flex-[2]'}`}>
+        <div className="p-2.5 border-b border-gray-200 bg-slate-50 flex justify-between items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setLoansCollapsed(c => !c)}
+            aria-expanded={!loansCollapsed}
+            className="flex min-w-0 items-center gap-2 text-left max-lg:min-h-9 lg:pointer-events-none"
+            tabIndex={-1}
+          >
+            <ChevronDown className={`size-4 shrink-0 text-muted transition-transform lg:hidden ${loansCollapsed ? '-rotate-90' : ''}`} strokeWidth={2.4} aria-hidden="true" />
             <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
               Préstamos Activos <span className="text-slate-500 font-semibold ml-1">(Total: {loans.length} en piso)</span>
             </h3>
-          </div>
+          </button>
           <button 
             onClick={handleOpenReturn} 
             disabled={loans.length === 0 || !selectedLoanId}
-            className={`px-3.5 py-1 rounded text-xs font-bold transition ${loans.length > 0 && selectedLoanId ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}
+            className={`min-h-9 shrink-0 px-3.5 py-1 rounded-lg text-xs font-bold transition ${loans.length > 0 && selectedLoanId ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}
           >
             Devolver
           </button>
         </div>
-        <div className="flex-1 overflow-auto min-h-0" onContextMenu={(e) => handleLoanContextMenu(e)}>
+        <div className={`flex-1 overflow-auto min-h-0 ${loansCollapsed ? 'max-lg:hidden' : ''}`} onContextMenu={(e) => handleLoanContextMenu(e)}>
           <table className="ui-rtable w-full text-left border-collapse sm:min-w-[640px]">
             <thead className="bg-slate-100 sticky top-0 border-b border-gray-200">
               <tr>
