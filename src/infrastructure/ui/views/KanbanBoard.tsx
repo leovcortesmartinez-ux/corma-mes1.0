@@ -1,4 +1,19 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
+import {
+  DndContext,
+  DragOverlay,
+  MouseSensor,
+  TouchSensor,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  pointerWithin,
+  rectIntersection,
+  type CollisionDetection,
+  type DragEndEvent,
+  type DragStartEvent
+} from '@dnd-kit/core';
 import { WorkOrder, type Priority } from '../../../domain/entities/WorkOrder';
 import { InventoryItem } from '../../../domain/entities/InventoryItem';
 import { FirestoreWorkOrderRepository } from '../../../adapters/repositories/FirestoreWorkOrderRepository';
@@ -6,7 +21,7 @@ import { FirestoreInventoryRepository } from '../../../adapters/repositories/Fir
 import { CreateWorkOrderUseCase } from '../../../application/use-cases/CreateWorkOrderUseCase';
 import { FirestoreUserRepository } from '../../../adapters/repositories/FirestoreUserRepository';
 import { logSystemEvent } from '../../services/systemLogger';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardList, Inbox, Pencil, Plus, Printer, RefreshCw, Trash2, TriangleAlert, UserRound } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Inbox, Pencil, Plus, Printer, RefreshCw, Trash2, TriangleAlert, UserRound } from 'lucide-react';
 import { ToastBanner } from '../components/ToastBanner';
 import { SkeletonCards, LoadingLabel } from '../components/Skeleton';
 import { EmptyState } from '../components/EmptyState';
@@ -33,6 +48,43 @@ const COLUMN_DOT: Record<string, string> = {
   'Asignado': 'bg-sky-500',
   'Trabajando': 'bg-orange-500',
   'Inspección': 'bg-violet-500'
+};
+
+const STAGES = ['Pendiente', 'Asignado', 'Trabajando', 'Inspección'] as const;
+
+// La columna destino es la que está bajo el dedo/puntero; si no hay ninguna, la que más se cruza
+const collisionDetection: CollisionDetection = args => {
+  const underPointer = pointerWithin(args);
+  return underPointer.length > 0 ? underPointer : rectIntersection(args);
+};
+
+/** Tarjeta que se puede arrastrar entre columnas (mouse o mantener presionado con el dedo). */
+const DraggableCard = ({ id, disabled, children }: { id: string; disabled: boolean; children: ReactNode }) => {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id, disabled });
+  return (
+    <div
+      ref={setNodeRef}
+      {...listeners}
+      {...attributes}
+      role={undefined}
+      tabIndex={undefined}
+      aria-roledescription={disabled ? undefined : 'tarjeta arrastrable'}
+      className={`transition-opacity [-webkit-touch-callout:none] ${isDragging ? 'opacity-35' : ''}`}
+    >
+      {children}
+    </div>
+  );
+};
+
+/** Columna que recibe tarjetas; se resalta cuando una tarjeta pasa encima. */
+const DroppableColumn = ({ id, className, children }: { id: string; className: string; children: ReactNode }) => {
+  const { setNodeRef, isOver, active } = useDroppable({ id });
+  const highlight = active && isOver ? 'ring-2 ring-orange-500 ring-offset-2 ring-offset-canvas bg-orange-100/70' : '';
+  return (
+    <div ref={setNodeRef} className={`${className} ${highlight}`}>
+      {children}
+    </div>
+  );
 };
 
 const userRepository = new FirestoreUserRepository();
@@ -71,6 +123,19 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   const [loadError, setLoadError] = useState<string | null>(null);
   const [travelerOrder, setTravelerOrder] = useState<WorkOrder | null>(null);
   const { isSubmitting, runLocked } = useSubmitLock();
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  // Teléfono: barra de acciones plegable y columnas plegables
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const [collapsedColumns, setCollapsedColumns] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (selectedId) setActionsOpen(true);
+  }, [selectedId]);
+
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } })
+  );
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
 
   const showToast = (message: string, type: 'error' | 'success' = 'error') => {
@@ -180,20 +245,39 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   const isAssignedToMe = selectedOrder?.assignedOperators.includes(userName);
   const canActOnOrder = userRole === 'Administrador' || (userRole === 'Operador' && isAssignedToMe);
 
+  // Un paso adelante: misma transición de dominio, mismo guardado y misma bitácora
+  // que el botón Siguiente (las métricas de operador cuentan un AVANZAR por paso).
+  const stepForward = async (order: WorkOrder) => {
+    if (order.status === 'Pendiente') order.assign();
+    else if (order.status === 'Asignado') order.startMachining();
+    else if (order.status === 'Trabajando') order.sendToInspection();
+    else throw new Error('Para cerrar una orden en Inspección usa "Terminar trabajo".');
+
+    await workOrderRepository.save(order);
+    await logSystemEvent(
+      'KANBAN',
+      'AVANZAR',
+      userName,
+      `avanzó de fase (${order.status.toLowerCase()}) el trabajo: ${order.partName}`
+    );
+  };
+
+  // Un paso atrás: misma lógica que el botón Anterior
+  const stepBack = async (order: WorkOrder) => {
+    order.revert();
+    await workOrderRepository.save(order);
+    await logSystemEvent(
+      'KANBAN',
+      'RETROCEDER',
+      userName,
+      `se regresó a la fase anterior (${order.status.toLowerCase()}) el trabajo: ${order.partName}`
+    );
+  };
+
   const handleAdvancePhase = () => runLocked(async () => {
     if (!selectedOrder) return;
     try {
-      if (selectedOrder.status === 'Pendiente') selectedOrder.assign();
-      else if (selectedOrder.status === 'Asignado') selectedOrder.startMachining();
-      else if (selectedOrder.status === 'Trabajando') selectedOrder.sendToInspection();
-      
-      await workOrderRepository.save(selectedOrder);
-      await logSystemEvent(
-        'KANBAN',
-        'AVANZAR',
-        userName,
-        `avanzó de fase (${selectedOrder.status.toLowerCase()}) el trabajo: ${selectedOrder.partName}`
-      );
+      await stepForward(selectedOrder);
       showToast(`"${selectedOrder.partName}" pasó a ${selectedOrder.status}.`, 'success');
       await loadOrders();
     } catch (error: any) {
@@ -204,20 +288,57 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   const handleRevertPhase = () => runLocked(async () => {
     if (!selectedOrder) return;
     try {
-      selectedOrder.revert();
-      await workOrderRepository.save(selectedOrder);
-      await logSystemEvent(
-        'KANBAN',
-        'RETROCEDER',
-        userName,
-        `se regresó a la fase anterior (${selectedOrder.status.toLowerCase()}) el trabajo: ${selectedOrder.partName}`
-      );
+      await stepBack(selectedOrder);
       showToast(`"${selectedOrder.partName}" regresó a ${selectedOrder.status}.`, 'success');
       await loadOrders();
     } catch (error: any) {
       showToast(`Error: ${error.message}`, 'error');
     }
   });
+
+  const canActOn = (order: WorkOrder) =>
+    userRole === 'Administrador' || (userRole === 'Operador' && order.assignedOperators.includes(userName));
+
+  // Arrastrar y soltar: mueve la orden etapa por etapa con stepForward/stepBack
+  const moveOrderToStage = (order: WorkOrder, target: string) => runLocked(async () => {
+    const targetIndex = STAGES.indexOf(target as typeof STAGES[number]);
+    const fromIndex = STAGES.indexOf(order.status as typeof STAGES[number]);
+    if (targetIndex < 0 || fromIndex < 0 || targetIndex === fromIndex) return;
+    if (!canActOn(order)) {
+      showToast('Solo el administrador o el operador asignado pueden mover esta orden.', 'error');
+      return;
+    }
+    try {
+      setSelectedId(order.id);
+      while (STAGES.indexOf(order.status as typeof STAGES[number]) < targetIndex) {
+        await stepForward(order);
+        setWorkOrders(prev => [...prev]); // refleja cada paso de inmediato
+      }
+      while (STAGES.indexOf(order.status as typeof STAGES[number]) > targetIndex) {
+        await stepBack(order);
+        setWorkOrders(prev => [...prev]);
+      }
+      showToast(`"${order.partName}" se movió a ${order.status}.`, 'success');
+    } catch (error: any) {
+      showToast(`Error: ${error.message}`, 'error');
+    } finally {
+      await loadOrders();
+    }
+  });
+
+  const handleDragStart = (event: DragStartEvent) => {
+    setDraggingId(String(event.active.id));
+    setContextMenu(null);
+    if (navigator.vibrate) navigator.vibrate(20);
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    setDraggingId(null);
+    const order = workOrders.find(wo => wo.id === event.active.id);
+    const target = event.over?.id;
+    if (!order || !target || target === order.status) return;
+    moveOrderToStage(order, String(target));
+  };
 
   const closeFinishModal = () => {
     setIsClosingFinish(true);
@@ -459,9 +580,79 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
     setContextMenu({ x: e.clientX, y: e.clientY });
   };
 
+  const renderCard = (wo: WorkOrder, isOverlay = false) => {
+    const isSelected = !isOverlay && selectedId === wo.id;
+    const isDelayed = wo.dueDate && wo.dueDate < todayStr;
+
+    let cardStyle = "bg-white border border-line shadow-[0_1px_2px_rgb(60_30_10/0.04),0_8px_24px_rgb(60_30_10/0.04)] hover:-translate-y-0.5 hover:shadow-md";
+    if (isDelayed) {
+      cardStyle = "bg-white border border-red-200 shadow-[0_1px_2px_rgb(60_30_10/0.04),0_8px_24px_rgb(60_30_10/0.04)] hover:-translate-y-0.5 hover:shadow-md";
+    }
+    if (isSelected) {
+      cardStyle = "bg-orange-50 border-2 border-orange-500 shadow-[0_0_0_4px_rgb(238_106_31/0.12)] z-20";
+    }
+
+    const priorityBadge =
+      wo.priority === 'Critica'
+        ? 'bg-red-100 text-red-700 border-red-200'
+        : wo.priority === 'Alta'
+        ? 'bg-orange-100 text-orange-700 border-orange-200'
+        : wo.priority === 'Media'
+        ? 'bg-amber-100 text-amber-800 border-amber-200'
+        : 'bg-soft text-muted border-line';
+
+    return (
+      <div 
+        onClick={(e) => {
+          e.stopPropagation(); 
+          setSelectedId(wo.id);
+          setContextMenu(null);
+        }}
+        onContextMenu={(e) => {
+          // En pantallas táctiles, mantener presionado sirve para arrastrar, no para el menú
+          if ((e.nativeEvent as PointerEvent).pointerType === 'touch') {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
+          handleContextMenu(e, wo.id);
+        }}
+        className={`relative cursor-pointer overflow-hidden rounded-xl p-4 transition duration-200 ease-out-expo ${cardStyle}`}
+      >
+        {isDelayed && (
+          <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-red-600/10 px-2.5 py-1 text-xs font-extrabold text-red-700">
+            <TriangleAlert className="size-3.5" strokeWidth={2.4} aria-hidden="true" />
+            Trabajo retrasado
+          </div>
+        )}
+
+        <div className="flex justify-between items-start mb-1 gap-2">
+          <h4 className="break-all text-base font-extrabold leading-tight text-ink">{wo.partName}</h4>
+          <span className="mt-0.5 shrink-0 font-mono text-xs text-muted">{wo.id}</span>
+        </div>
+
+        <p className="mb-2.5 line-clamp-2 break-all text-[13px] leading-snug text-muted">{wo.description || 'Sin notas adicionales'}</p>
+        <p className="mb-3 flex items-center gap-2 truncate text-sm font-bold text-ink">
+          <UserRound className="size-4 shrink-0 text-muted" strokeWidth={2} aria-hidden="true" />
+          {wo.assignedOperators.join(', ') || 'Sin operador'}
+        </p>
+        
+        <div className="flex items-center justify-between border-t border-line pt-2.5">
+          <span className={`rounded-full border px-2.5 py-0.5 text-xs font-extrabold ${priorityBadge}`}>
+            {wo.priority}
+          </span>
+          <span className={`inline-flex items-center gap-1.5 text-[13px] ${isDelayed ? 'text-red-700 font-bold' : 'text-muted font-medium'}`}>
+            <CalendarDays className="size-3.5" strokeWidth={2} aria-hidden="true" />
+            {formatDateToMexican(wo.dueDate)}
+          </span>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div 
-      className="h-[80vh] flex flex-col relative select-none"
+      className="flex flex-col relative select-none sm:h-[80vh]"
       onClick={() => {
         setSelectedId(null);
         setContextMenu(null);
@@ -536,11 +727,26 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       <ToastBanner toast={toast} />
 
       {/* BARRA DE ACCIONES SUPERIOR */}
+ {/* En teléfono se queda flotando arriba al bajar y se puede plegar */}
       <div 
-        className="ui-card mb-5 grid grid-cols-2 gap-2 p-3.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 sm:p-4 sm:px-5" 
+        className="ui-card mb-5 grid grid-cols-2 gap-2 p-3.5 max-sm:sticky max-sm:top-[66px] max-sm:z-[25] max-sm:shadow-md sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 sm:p-4 sm:px-5" 
         onClick={e => e.stopPropagation()}
       >
-        <span className="col-span-2 mr-1 text-sm font-extrabold text-muted">Acciones</span>
+        <button
+          type="button"
+          onClick={() => setActionsOpen(open => !open)}
+          aria-expanded={actionsOpen}
+          className="col-span-2 flex min-h-10 items-center gap-2 text-left text-sm sm:hidden"
+        >
+          <span className="shrink-0 font-extrabold text-muted">Acciones</span>
+          <span className="min-w-0 flex-1 truncate font-extrabold text-ink">
+            · {selectedOrder ? selectedOrder.partName : 'toca una orden'}
+          </span>
+          <ChevronDown className={`size-5 shrink-0 text-muted transition-transform ${actionsOpen ? 'rotate-180' : ''}`} strokeWidth={2} aria-hidden="true" />
+        </button>
+        <span className="mr-1 hidden text-sm font-extrabold text-muted sm:inline">Acciones</span>
+
+        <div className={`contents ${actionsOpen ? '' : 'max-sm:hidden'}`}>
         
         <HoldToConfirmButton
           onConfirm={handleRevertPhase}
@@ -631,14 +837,16 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           </>
         )}
 
-        <div className="col-span-2 mt-1.5 flex w-full items-center gap-2 overflow-hidden border-t border-line pt-3 text-sm">
+        </div>
+
+        <div className="col-span-2 mt-1.5 hidden w-full items-center gap-2 overflow-hidden border-t border-line pt-3 text-sm sm:flex">
           <span className="shrink-0 font-semibold text-muted">Seleccionado:</span>
           <span className="break-all font-extrabold text-ink">
             {selectedOrder ? selectedOrder.partName : 'Ninguno'}
           </span>
           {selectedOrder && canActOnOrder && (
             <span className="ml-auto hidden shrink-0 text-xs font-semibold text-muted [@media(pointer:coarse)]:inline">
-              Mantén presionado para mover de etapa
+              Mantén presionado para mover de etapa, o arrastra la tarjeta
             </span>
           )}
         </div>
@@ -676,100 +884,74 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
 
       {isLoading && <LoadingLabel text="Cargando órdenes de producción" />}
 
-      {/* TABLERO KANBAN */}
+      {/* TABLERO KANBAN (arrastrar y soltar entre columnas) */}
+      <DndContext sensors={sensors} collisionDetection={collisionDetection} autoScroll={{ threshold: { x: 0.1, y: 0.15 }, acceleration: 6 }} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={() => setDraggingId(null)}>
       <div 
         className="flex flex-1 flex-col gap-4 pb-4 sm:snap-x sm:flex-row sm:overflow-x-auto"
         onContextMenu={(e) => handleContextMenu(e)}
       >
         {columns.map(col => {
-          const count = activeOrders.filter(wo => wo.status === col).length;
+          const columnOrders = activeOrders.filter(wo => wo.status === col);
+          const count = columnOrders.length;
+          const isCollapsed = !!collapsedColumns[col];
 
           return (
-            <div key={col} className="flex flex-col sm:min-w-[260px] sm:flex-1 sm:snap-start overflow-hidden rounded-2xl bg-[#E9E1DA]/55 p-3.5">
-              
-              <div className="mb-3 flex items-center gap-2.5 px-1.5 py-1">
+            <DroppableColumn
+              key={col}
+              id={col}
+              className="flex flex-col sm:min-w-[260px] sm:flex-1 sm:snap-start overflow-hidden rounded-2xl bg-[#E9E1DA]/55 p-3.5 transition-[box-shadow,background-color] duration-150"
+            >
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setCollapsedColumns(prev => ({ ...prev, [col]: !prev[col] }));
+                }}
+                aria-expanded={!isCollapsed}
+                className={`flex w-full items-center gap-2.5 px-1.5 py-1 text-left max-sm:min-h-10 sm:pointer-events-none ${isCollapsed ? 'max-sm:mb-0' : 'mb-3'}`}
+                tabIndex={-1}
+              >
                 <span className={`size-2.5 shrink-0 rounded-full ${COLUMN_DOT[col]}`} aria-hidden="true"></span>
                 <h3 className="flex-1 text-[17px] font-extrabold text-ink">{col}</h3>
                 <span className="min-w-[30px] rounded-full bg-white px-2.5 py-0.5 text-center text-[13px] font-extrabold text-ink">
                   {count}
                 </span>
-              </div>
+                <ChevronDown
+                  className={`size-5 shrink-0 text-muted transition-transform sm:hidden ${isCollapsed ? '-rotate-90' : ''}`}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+              </button>
               
-              <div className="flex-1 space-y-3 overflow-y-auto pr-0.5">
+              <div className={`flex-1 space-y-3 overflow-y-auto pr-0.5 ${isCollapsed ? 'max-sm:hidden' : ''}`}>
                 {isLoading && <SkeletonCards count={col === 'Pendiente' ? 3 : 2} />}
                 {!isLoading && count === 0 && activeOrders.length > 0 && (
                   <div className="flex flex-col items-center gap-1.5 rounded-xl border-2 border-dashed border-[#D9CEC5] px-3 py-6 text-center text-muted">
                     <Inbox className="size-5" strokeWidth={1.9} aria-hidden="true" />
-                    <span className="text-[13px] font-semibold">Sin órdenes en esta etapa</span>
+                    <span className="text-[13px] font-semibold">
+                      {draggingId ? 'Suelta aquí la orden' : 'Sin órdenes en esta etapa'}
+                    </span>
                   </div>
                 )}
-                {activeOrders.filter(wo => wo.status === col).map(wo => {
-                  const isSelected = selectedId === wo.id;
-                  const isDelayed = wo.dueDate && wo.dueDate < todayStr;
-
-                  let cardStyle = "bg-white border border-line shadow-[0_1px_2px_rgb(60_30_10/0.04),0_8px_24px_rgb(60_30_10/0.04)] hover:-translate-y-0.5 hover:shadow-md";
-                  if (isDelayed) {
-                    cardStyle = "bg-white border border-red-200 shadow-[0_1px_2px_rgb(60_30_10/0.04),0_8px_24px_rgb(60_30_10/0.04)] hover:-translate-y-0.5 hover:shadow-md";
-                  }
-                  if (isSelected) {
-                    cardStyle = "bg-orange-50 border-2 border-orange-500 shadow-[0_0_0_4px_rgb(238_106_31/0.12)] z-20";
-                  }
-
-                  const priorityBadge =
-                    wo.priority === 'Critica'
-                      ? 'bg-red-100 text-red-700 border-red-200'
-                      : wo.priority === 'Alta'
-                      ? 'bg-orange-100 text-orange-700 border-orange-200'
-                      : wo.priority === 'Media'
-                      ? 'bg-amber-100 text-amber-800 border-amber-200'
-                      : 'bg-soft text-muted border-line';
-
-                  return (
-                    <div 
-                      key={wo.id} 
-                      onClick={(e) => {
-                        e.stopPropagation(); 
-                        setSelectedId(wo.id);
-                        setContextMenu(null);
-                      }}
-                      onContextMenu={(e) => handleContextMenu(e, wo.id)}
-                      className={`relative cursor-pointer overflow-hidden rounded-xl p-4 transition duration-200 ease-out-expo ${cardStyle}`}
-                    >
-                      {isDelayed && (
-                        <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-red-600/10 px-2.5 py-1 text-xs font-extrabold text-red-700">
-                          <TriangleAlert className="size-3.5" strokeWidth={2.4} aria-hidden="true" />
-                          Trabajo retrasado
-                        </div>
-                      )}
-
-                      <div className="flex justify-between items-start mb-1 gap-2">
-                        <h4 className="break-all text-base font-extrabold leading-tight text-ink">{wo.partName}</h4>
-                        <span className="mt-0.5 shrink-0 font-mono text-xs text-muted">{wo.id}</span>
-                      </div>
-
-                      <p className="mb-2.5 line-clamp-2 break-all text-[13px] leading-snug text-muted">{wo.description || 'Sin notas adicionales'}</p>
-                      <p className="mb-3 flex items-center gap-2 truncate text-sm font-bold text-ink">
-                        <UserRound className="size-4 shrink-0 text-muted" strokeWidth={2} aria-hidden="true" />
-                        {wo.assignedOperators.join(', ') || 'Sin operador'}
-                      </p>
-                      
-                      <div className="flex items-center justify-between border-t border-line pt-2.5">
-                        <span className={`rounded-full border px-2.5 py-0.5 text-xs font-extrabold ${priorityBadge}`}>
-                          {wo.priority}
-                        </span>
-                        <span className={`inline-flex items-center gap-1.5 text-[13px] ${isDelayed ? 'text-red-700 font-bold' : 'text-muted font-medium'}`}>
-                          <CalendarDays className="size-3.5" strokeWidth={2} aria-hidden="true" />
-                          {formatDateToMexican(wo.dueDate)}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
+                {columnOrders.map(wo => (
+                  <DraggableCard key={wo.id} id={wo.id} disabled={!canActOn(wo) || isSubmitting}>
+                    {renderCard(wo)}
+                  </DraggableCard>
+                ))}
               </div>
-            </div>
+            </DroppableColumn>
           );
         })}
       </div>
+
+      <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }}>
+        {draggingId && workOrders.find(wo => wo.id === draggingId) ? (
+          <div className="rotate-[1.5deg] scale-[1.03] cursor-grabbing drop-shadow-xl">
+            {renderCard(workOrders.find(wo => wo.id === draggingId)!, true)}
+          </div>
+        ) : null}
+      </DragOverlay>
+      </DndContext>
 
       {/* BOTÓN FLOTANTE NUEVO TRABAJO */}
       {userRole === 'Administrador' && (
