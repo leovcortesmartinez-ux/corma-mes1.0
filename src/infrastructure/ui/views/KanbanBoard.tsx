@@ -493,15 +493,15 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
 
       {/* BARRA DE ACCIONES SUPERIOR */}
       <div 
-        className="ui-card mb-5 flex flex-wrap items-center gap-2.5 p-4 sm:px-5" 
+        className="ui-card mb-5 grid grid-cols-2 gap-2 p-3.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 sm:p-4 sm:px-5" 
         onClick={e => e.stopPropagation()}
       >
-        <span className="mr-1 text-sm font-extrabold text-muted">Acciones</span>
+        <span className="col-span-2 mr-1 text-sm font-extrabold text-muted">Acciones</span>
         
         <button 
           onClick={handleRevertPhase}
           disabled={!selectedOrder || selectedOrder.status === 'Pendiente' || !canActOnOrder}
-          className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 text-[15px] font-bold transition-all ${
+          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 text-[15px] font-bold transition-all sm:px-4 ${
             selectedOrder && selectedOrder.status !== 'Pendiente' && canActOnOrder
               ? 'bg-white border-line text-ink hover:bg-soft cursor-pointer' 
               : 'bg-soft border-line text-muted/60 cursor-not-allowed'
@@ -515,7 +515,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         <button 
           onClick={handleAdvancePhase}
           disabled={!selectedOrder || selectedOrder.status === 'Inspección' || selectedOrder.status === 'Terminada' || !canActOnOrder}
-          className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 text-[15px] font-bold transition-all ${
+          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 text-[15px] font-bold transition-all sm:px-4 ${
             selectedOrder && selectedOrder.status !== 'Inspección' && selectedOrder.status !== 'Terminada' && canActOnOrder
               ? 'bg-white border-line text-ink hover:bg-soft cursor-pointer' 
               : 'bg-soft border-line text-muted/60 cursor-not-allowed'
@@ -529,7 +529,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         <button 
           onClick={handleFinishClick}
           disabled={!selectedOrder || selectedOrder.status !== 'Inspección' || !canActOnOrder}
-          className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 text-[15px] font-bold transition-all ${
+          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 text-[15px] font-bold transition-all sm:px-4 ${
             selectedOrder && selectedOrder.status === 'Inspección' && canActOnOrder
               ? 'bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700 cursor-pointer' 
               : 'bg-soft border-line text-muted/60 cursor-not-allowed'
@@ -541,12 +541,12 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
 
         {userRole === 'Administrador' && (
           <>
-            <div className="mx-1 h-7 w-px bg-line" aria-hidden="true"></div>
+            <div className="mx-1 hidden h-7 w-px bg-line sm:block" aria-hidden="true"></div>
 
             <button 
               onClick={handleOpenEdit}
               disabled={!selectedId}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 text-[15px] font-bold transition-all ${
+              className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 text-[15px] font-bold transition-all sm:px-4 ${
                 selectedId 
                   ? 'bg-white border-line text-ink hover:bg-soft cursor-pointer' 
                   : 'bg-soft border-line text-muted/60 cursor-not-allowed'
@@ -559,7 +559,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
             <button 
               onClick={handleDeleteClick}
               disabled={!selectedId}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 text-[15px] font-bold transition-all ${
+              className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 text-[15px] font-bold transition-all sm:px-4 ${
                 selectedId 
                   ? 'bg-white border-line text-red-700 hover:bg-red-50 cursor-pointer' 
                   : 'bg-soft border-line text-muted/60 cursor-not-allowed'
@@ -571,7 +571,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           </>
         )}
 
-        <div className="mt-1.5 flex w-full items-center gap-2 overflow-hidden border-t border-line pt-3 text-sm">
+        <div className="col-span-2 mt-1.5 flex w-full items-center gap-2 overflow-hidden border-t border-line pt-3 text-sm">
           <span className="shrink-0 font-semibold text-muted">Seleccionado:</span>
           <span className="break-all font-extrabold text-ink">
             {selectedOrder ? selectedOrder.partName : 'Ninguno'}
@@ -581,14 +581,14 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
 
       {/* TABLERO KANBAN */}
       <div 
-        className="flex-1 flex snap-x gap-4 overflow-x-auto pb-4"
+        className="flex flex-1 flex-col gap-4 pb-4 sm:snap-x sm:flex-row sm:overflow-x-auto"
         onContextMenu={(e) => handleContextMenu(e)}
       >
         {columns.map(col => {
           const count = activeOrders.filter(wo => wo.status === col).length;
 
           return (
-            <div key={col} className="flex min-w-[260px] flex-1 snap-start flex-col overflow-hidden rounded-2xl bg-[#E9E1DA]/55 p-3.5">
+            <div key={col} className="flex flex-col sm:min-w-[260px] sm:flex-1 sm:snap-start overflow-hidden rounded-2xl bg-[#E9E1DA]/55 p-3.5">
               
               <div className="mb-3 flex items-center gap-2.5 px-1.5 py-1">
                 <span className={`size-2.5 shrink-0 rounded-full ${COLUMN_DOT[col]}`} aria-hidden="true"></span>

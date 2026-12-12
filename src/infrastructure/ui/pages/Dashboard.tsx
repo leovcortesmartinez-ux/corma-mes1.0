@@ -7,6 +7,8 @@ import {
   ShieldCheck,
   Users,
   LogOut,
+  Menu,
+  X,
   type LucideProps
 } from 'lucide-react';
 import { User } from '../../../domain/entities/User';
@@ -62,6 +64,7 @@ const ViewSkeleton = () => (
 
 export const Dashboard = ({ user, onLogout }: DashboardProps) => {
   const [activeTab, setActiveTab] = useState<TabId>('DASHBOARD');
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const [activeOrdersCount, setActiveOrdersCount] = useState(0);
   const [inventoryAlertsCount, setInventoryAlertsCount] = useState(0);
@@ -148,18 +151,26 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
     .map(part => part[0]?.toUpperCase())
     .join('');
 
-  const navButton = (item: MenuItem, compact = false) => {
+  const totalBadges = visibleMenu.reduce((sum, item) => sum + (item.badge ?? 0), 0);
+
+  // Cierra el menú desplegable con la tecla Escape
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
+  const navButton = (item: MenuItem) => {
     const isActive = activeTab === item.id;
     const Icon = item.icon;
     return (
       <button
         key={item.id}
         type="button"
-        onClick={() => setActiveTab(item.id)}
+        onClick={() => { setActiveTab(item.id); setMenuOpen(false); }}
         aria-current={isActive ? 'page' : undefined}
-        className={`group flex items-center gap-3 rounded-lg border text-left font-sans transition duration-200 ease-out-expo ${
-          compact ? 'min-h-11 shrink-0 px-3.5 text-sm' : 'min-h-[52px] w-full px-4 text-base'
-        } ${
+        className={`group flex items-center gap-3 rounded-lg border text-left font-sans transition duration-200 ease-out-expo min-h-[52px] w-full px-4 text-base ${
           isActive
             ? 'border-orange-500/35 bg-gradient-to-r from-orange-500/[0.14] to-violet-500/[0.12] font-extrabold text-orange-700'
             : 'border-transparent font-semibold text-ink hover:bg-soft'
@@ -214,28 +225,83 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
       {/* CONTENIDO PRINCIPAL */}
       <div className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-[radial-gradient(900px_420px_at_20%_-80px,rgb(238_106_31/0.14),transparent_70%),radial-gradient(700px_380px_at_95%_0,rgb(139_92_246/0.08),transparent_70%)]">
         {/* Barra superior compacta (tableta vertical y teléfono) */}
-        <div className="sticky top-0 z-20 flex flex-col gap-3 border-b border-line bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <img src={cormaLogo} alt="CORMA" className="h-auto w-9 object-contain" />
-              <span className="text-base font-extrabold">CORMA MES</span>
-            </div>
-            <button
-              type="button"
-              onClick={onLogout}
-              aria-label="Cerrar sesión"
-              className="grid size-11 place-items-center rounded-lg border border-line text-muted hover:bg-red-50 hover:text-red-700"
-            >
-              <LogOut className="size-5" strokeWidth={1.8} aria-hidden="true" />
-            </button>
+        <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-white/90 px-4 py-2.5 backdrop-blur lg:hidden">
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Abrir menú"
+            aria-expanded={menuOpen}
+            className="relative grid size-11 place-items-center rounded-lg border border-line bg-white text-ink hover:bg-soft"
+          >
+            <Menu className="size-5" strokeWidth={2} aria-hidden="true" />
+            {totalBadges > 0 && (
+              <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-red-600 px-1.5 text-center text-[11px] font-extrabold leading-5 text-white">
+                {totalBadges}
+              </span>
+            )}
+          </button>
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <current.icon className="size-5 shrink-0 text-orange-700" strokeWidth={2} aria-hidden="true" />
+            <span className="truncate text-base font-extrabold">{current.label}</span>
           </div>
-          <nav aria-label="Menú principal" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-            {visibleMenu.map(item => navButton(item, true))}
-          </nav>
+          <img src={cormaLogo} alt="CORMA" className="h-auto w-9 object-contain" />
         </div>
 
-        <header className="px-5 pb-4 pt-6 sm:px-8 sm:pt-7">
-          <h1 className="text-[28px] font-extrabold leading-tight tracking-tight sm:text-[32px]">{current.title}</h1>
+        {/* MENÚ DESPLEGABLE (tableta vertical y teléfono) */}
+        <div
+          className={`fixed inset-0 z-50 lg:hidden ${menuOpen ? '' : 'pointer-events-none'}`}
+          aria-hidden={!menuOpen}
+        >
+          <div
+            onClick={() => setMenuOpen(false)}
+            className={`absolute inset-0 bg-[#1C1714]/40 transition-opacity duration-300 ${menuOpen ? 'opacity-100' : 'opacity-0'}`}
+          />
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menú principal"
+            className={`absolute inset-y-0 left-0 flex w-[82%] max-w-[300px] flex-col gap-6 bg-white px-4 py-5 shadow-lg transition-transform duration-300 ease-out-expo ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}
+          >
+            <div className="flex items-center gap-3 px-2">
+              <img src={cormaLogo} alt="CORMA" className="h-auto w-11 object-contain" />
+              <div className="flex-1 leading-tight">
+                <div className="text-lg font-extrabold tracking-tight">CORMA</div>
+                <div className="text-xs font-bold tracking-[0.08em] text-muted">SISTEMA MES</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMenuOpen(false)}
+                aria-label="Cerrar menú"
+                className="grid size-11 place-items-center rounded-lg text-muted hover:bg-soft hover:text-ink"
+              >
+                <X className="size-5" strokeWidth={2} aria-hidden="true" />
+              </button>
+            </div>
+            <nav aria-label="Menú principal" className="flex flex-col gap-1.5">
+              {visibleMenu.map(item => navButton(item))}
+            </nav>
+            <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
+              <div className="flex items-center gap-3 px-2">
+                <span className="ui-avatar size-10 bg-orange-500/15 text-sm text-orange-700">{initials}</span>
+                <div className="min-w-0 leading-tight">
+                  <div className="truncate text-sm font-bold">{user.name}</div>
+                  <div className="text-xs text-muted">{user.role}</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onLogout}
+                className="flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-left text-base font-semibold text-muted transition hover:bg-red-50 hover:text-red-700"
+              >
+                <LogOut className="size-5" strokeWidth={1.8} aria-hidden="true" />
+                Cerrar sesión
+              </button>
+            </div>
+          </aside>
+        </div>
+
+        <header className="px-4 pb-3 pt-5 sm:px-8 sm:pb-4 sm:pt-7">
+          <h1 className="text-2xl font-extrabold leading-tight tracking-tight sm:text-[32px]">{current.title}</h1>
           <p className="mt-1.5 text-sm text-muted">
             {current.subtitle ?? (
               <>
@@ -247,7 +313,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
         </header>
 
         {/* ÁREA DE TRABAJO DINÁMICA */}
-        <main className="mx-auto w-full max-w-[1640px] px-5 pb-8 sm:px-8">
+        <main className="mx-auto w-full max-w-[1640px] px-4 pb-28 sm:px-8 sm:pb-8">
           <Suspense fallback={<ViewSkeleton />}>
             {activeTab === 'DASHBOARD' && (
               <DashboardOverview onNavigateToHistorial={() => setActiveTab('HISTORIAL')} />

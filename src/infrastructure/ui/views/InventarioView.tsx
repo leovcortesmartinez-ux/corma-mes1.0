@@ -502,20 +502,20 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button onClick={handleOpenEdit} disabled={!selectedItem} className={`min-h-11 px-3.5 py-1.5 rounded-lg text-sm font-bold transition ${selectedItem ? 'bg-white border border-line text-ink hover:bg-soft cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}>
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+          <button onClick={handleOpenEdit} disabled={!selectedItem} className={`min-h-11 px-3.5 py-1.5 rounded-lg text-sm font-bold transition justify-center inline-flex items-center ${selectedItem ? 'bg-white border border-line text-ink hover:bg-soft cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}>
             Editar
           </button>
-          <button onClick={() => setIsDeleteModalOpen(true)} disabled={!selectedItem} className={`min-h-11 px-3.5 py-1.5 rounded-lg text-sm font-bold transition ${selectedItem ? 'bg-red-600 hover:bg-red-700 text-white cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}>
+          <button onClick={() => setIsDeleteModalOpen(true)} disabled={!selectedItem} className={`min-h-11 px-3.5 py-1.5 rounded-lg text-sm font-bold transition justify-center inline-flex items-center ${selectedItem ? 'bg-red-600 hover:bg-red-700 text-white cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}>
             Eliminar
           </button>
 
-          <div className="h-5 w-px bg-gray-200 mx-1"></div>
+          <div className="mx-1 hidden h-7 w-px bg-line sm:block" aria-hidden="true"></div>
           
           <button 
             onClick={handleOpenLoan} 
             disabled={selectedItem?.category !== 'Herramientas'} 
-            className={`min-h-11 px-3.5 py-1.5 rounded-lg text-sm font-bold transition ${selectedItem?.category === 'Herramientas' ? 'bg-orange-600 hover:bg-orange-700 text-white cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}
+            className={`min-h-11 px-3.5 py-1.5 rounded-lg text-sm font-bold transition justify-center inline-flex items-center ${selectedItem?.category === 'Herramientas' ? 'bg-orange-600 hover:bg-orange-700 text-white cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}
           >
             Prestar
           </button>
@@ -523,7 +523,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
           <button 
             onClick={handleOpenConsume} 
             disabled={selectedItem?.category !== 'Materiales'} 
-            className={`min-h-11 px-3.5 py-1.5 rounded-lg text-sm font-bold transition ${selectedItem?.category === 'Materiales' ? 'bg-orange-600 hover:bg-orange-700 text-white cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}
+            className={`min-h-11 px-3.5 py-1.5 rounded-lg text-sm font-bold transition justify-center inline-flex items-center ${selectedItem?.category === 'Materiales' ? 'bg-orange-600 hover:bg-orange-700 text-white cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}
           >
             Consumir
           </button>
@@ -547,7 +547,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
         </div>
         
         <div className="flex-1 overflow-auto min-h-0" onContextMenu={(e) => handleContextMenu(e)}>
-          <table className="w-full min-w-[760px] text-left border-collapse table-fixed">
+          <table className="ui-rtable w-full text-left border-collapse sm:min-w-[760px] sm:table-fixed">
             <thead className="bg-slate-100 sticky top-0 z-10 border-b border-gray-200">
               <tr>
                 <th className="p-2.5 text-xs font-extrabold text-slate-600 uppercase w-[13%]">Código / Ref</th>
@@ -569,7 +569,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
                   const hasAlert = isLowStock || isLowLife || isMachineStopped;
 
                   let rowClass = "border-b cursor-pointer transition-colors ";
-                  if (selectedItemId === item.id) rowClass += "bg-slate-100 border-gray-200 border-l-4 border-l-slate-900";
+                  if (selectedItemId === item.id) rowClass += "bg-orange-50 border-orange-200 border-l-4 border-l-orange-500";
                   else if (hasAlert) rowClass += "bg-red-50/70 hover:bg-red-50 border-red-100 border-l-4 border-l-red-600";
                   else rowClass += "hover:bg-slate-50 border-gray-100 border-l-4 border-l-transparent";
 
@@ -584,11 +584,11 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
                       onContextMenu={(e) => handleContextMenu(e, item.id)}
                       className={rowClass}
                     >
-                      <td className="p-2.5 text-xs font-bold text-slate-900 truncate" title={item.code}>{item.code}</td>
-                      <td className="p-2.5 text-xs text-slate-700 uppercase font-medium truncate" title={item.description}>{item.description}</td>
-                      <td className="p-2.5 text-xs text-slate-600 truncate">{item.category}</td>
-                      <td className={`p-2.5 text-xs font-bold truncate ${hasAlert ? 'text-red-700' : 'text-slate-800'}`}>{item.displayQuantity}</td>
-                      <td className="p-2.5 text-xs text-slate-500">
+                      <td data-label="Código" className="p-2.5 text-xs font-bold text-slate-900 truncate" title={item.code}>{item.code}</td>
+                      <td data-label="Descripción" data-wide className="p-2.5 text-xs text-slate-700 uppercase font-medium truncate" title={item.description}>{item.description}</td>
+                      <td data-label="Categoría" className="p-2.5 text-xs text-slate-600 truncate">{item.category}</td>
+                      <td data-label="Cantidad / estado" className={`p-2.5 text-xs font-bold truncate ${hasAlert ? 'text-red-700' : 'text-slate-800'}`}>{item.displayQuantity}</td>
+                      <td data-label="Detalle / vida útil" data-wide className="p-2.5 text-xs text-slate-500">
                         <div className="flex items-center gap-2 flex-wrap">
                           {item.category !== 'Máquinas' && (
                             <span className="text-xs font-medium text-slate-500">Mín: {item.minStock}</span>
@@ -703,7 +703,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
           </button>
         </div>
         <div className="flex-1 overflow-auto min-h-0" onContextMenu={(e) => handleLoanContextMenu(e)}>
-          <table className="w-full min-w-[640px] text-left border-collapse">
+          <table className="ui-rtable w-full text-left border-collapse sm:min-w-[640px]">
             <thead className="bg-slate-100 sticky top-0 border-b border-gray-200">
               <tr>
                 <th className="p-2 px-4 text-xs font-extrabold text-slate-600 uppercase">Código</th>
@@ -721,7 +721,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
                   const isLoanSelected = selectedLoanId === loan.id;
                   const outLife = loanLifeMap[loan.id] ?? 100;
                   let loanRowClass = "border-b border-gray-100 cursor-pointer transition-colors ";
-                  if (isLoanSelected) loanRowClass += "bg-slate-100 border-l-4 border-l-slate-900";
+                  if (isLoanSelected) loanRowClass += "bg-orange-50 border-l-4 border-l-orange-500";
                   else loanRowClass += "hover:bg-slate-50 border-l-4 border-l-transparent";
 
                   return (
@@ -735,11 +735,11 @@ export const InventarioView = ({ onAlertsLoaded, userName = '' }: InventarioView
                       onContextMenu={(e) => handleLoanContextMenu(e, loan.id)}
                       className={loanRowClass}
                     >
-                      <td className="p-2 px-4 text-xs font-bold text-slate-900">{loan.code}</td>
-                      <td className="p-2 px-4 text-xs text-slate-700 uppercase">{loan.toolName}</td>
-                      <td className="p-2 px-4 text-xs text-slate-800 font-bold">{loan.operator}</td>
-                      <td className="p-2 px-4 text-xs font-extrabold text-slate-700">{outLife}%</td>
-                      <td className="p-2 px-4 text-xs text-slate-700 font-medium text-right">{loan.quantity}</td>
+                      <td data-label="Código" className="p-2 px-4 text-xs font-bold text-slate-900">{loan.code}</td>
+                      <td data-label="Descripción" data-wide className="p-2 px-4 text-xs text-slate-700 uppercase">{loan.toolName}</td>
+                      <td data-label="Operador" className="p-2 px-4 text-xs text-slate-800 font-bold">{loan.operator}</td>
+                      <td data-label="Vida al salir" className="p-2 px-4 text-xs font-extrabold text-slate-700">{outLife}%</td>
+                      <td data-label="Cantidad" className="p-2 px-4 text-xs text-slate-700 font-medium text-right">{loan.quantity}</td>
                     </tr>
                   );
                 })

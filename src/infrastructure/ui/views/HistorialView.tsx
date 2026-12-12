@@ -187,8 +187,8 @@ export const HistorialView: React.FC = () => {
 
       {/* TABLA DE REGISTROS */}
       <div className="rounded-2xl border border-line bg-white shadow-sm overflow-hidden">
-        <div className="overflow-x-auto max-h-[calc(100vh-290px)]">
-          <table className="w-full min-w-[760px] text-left border-collapse">
+        <div className="overflow-x-auto sm:max-h-[calc(100vh-290px)]">
+          <table className="ui-rtable w-full text-left border-collapse sm:min-w-[760px]">
             <thead className="bg-slate-100 border-b border-gray-200 sticky top-0 z-10">
               <tr className="text-xs font-extrabold text-slate-600 uppercase tracking-wider">
                 <th className="py-2.5 px-3 w-36">Fecha y Hora</th>
@@ -217,19 +217,19 @@ export const HistorialView: React.FC = () => {
                     key={log.id}
                     className="odd:bg-white even:bg-slate-50/70 hover:bg-slate-100/70 transition-colors"
                   >
-                    <td className="py-2 px-3 font-mono text-xs text-slate-600 whitespace-nowrap">
+                    <td data-label="Fecha y hora" className="py-2 px-3 font-mono text-xs text-slate-600 whitespace-nowrap">
                       {formatDateTime(log.timestamp)}
                     </td>
-                    <td className="py-2 px-3 font-bold text-slate-700 whitespace-nowrap">
+                    <td data-label="Módulo" className="py-2 px-3 font-bold text-slate-700 whitespace-nowrap">
                       {log.module}
                     </td>
-                    <td className="py-2 px-3 font-semibold text-slate-900 whitespace-nowrap">
+                    <td data-label="Acción" className="py-2 px-3 font-semibold text-slate-900 whitespace-nowrap">
                       {log.action}
                     </td>
-                    <td className="py-2 px-3 text-slate-800 whitespace-nowrap">
+                    <td data-label="Operador" className="py-2 px-3 text-slate-800 whitespace-nowrap">
                       {log.operator}
                     </td>
-                    <td className="py-2 px-3 text-slate-600">
+                    <td data-label="Detalle" data-wide className="py-2 px-3 text-slate-600">
                       {log.detail}
                     </td>
                   </tr>

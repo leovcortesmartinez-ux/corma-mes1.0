@@ -176,18 +176,18 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
         <div className="flex items-center gap-2">
           <span className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">Acciones de Control:</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
           <button 
             onClick={() => { if (selectedUser) handleOpenEdit(selectedUser); }} 
             disabled={!selectedUser} 
-            className={`min-h-11 px-3.5 py-1.5 rounded-lg text-sm font-bold transition ${selectedUser ? 'bg-white border border-line text-ink hover:bg-soft cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}
+            className={`min-h-11 px-3.5 py-1.5 rounded-lg text-sm font-bold transition justify-center inline-flex items-center ${selectedUser ? 'bg-white border border-line text-ink hover:bg-soft cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}
           >
             Editar Usuario
           </button>
           <button 
             onClick={() => setIsDeleteModalOpen(true)} 
             disabled={!selectedUser} 
-            className={`min-h-11 px-3.5 py-1.5 rounded-lg text-sm font-bold transition ${selectedUser ? 'bg-red-600 hover:bg-red-700 text-white cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}
+            className={`min-h-11 px-3.5 py-1.5 rounded-lg text-sm font-bold transition justify-center inline-flex items-center ${selectedUser ? 'bg-red-600 hover:bg-red-700 text-white cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}
           >
             Dar de Baja
           </button>
@@ -202,7 +202,7 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
         </div>
         
         <div className="flex-1 overflow-auto min-h-0">
-          <table className="w-full min-w-[560px] text-left border-collapse table-fixed">
+          <table className="ui-rtable w-full text-left border-collapse sm:min-w-[560px] sm:table-fixed">
             <thead className="bg-slate-100 sticky top-0 z-10 border-b border-gray-200">
               <tr>
                 <th className="p-3 text-xs font-extrabold text-slate-600 uppercase w-[20%]">ID Sistema</th>
@@ -218,7 +218,7 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
                 users.map((user) => {
                   const isSelected = selectedUserId === user.id;
                   let rowClass = "border-b cursor-pointer transition-colors ";
-                  if (isSelected) rowClass += "bg-slate-100 border-gray-200 border-l-4 border-l-slate-900";
+                  if (isSelected) rowClass += "bg-orange-50 border-orange-200 border-l-4 border-l-orange-500";
                   else rowClass += "hover:bg-slate-50 border-gray-100 border-l-4 border-l-transparent";
 
                   return (
@@ -232,9 +232,9 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
                       onContextMenu={(e) => handleContextMenu(e, user.id)}
                       className={rowClass}
                     >
-                      <td className="p-3 text-xs text-slate-500 font-mono truncate">{user.id}</td>
-                      <td className="p-3 text-xs font-bold text-slate-900 truncate">{user.name}</td>
-                      <td className="p-3 text-xs font-medium truncate">
+                      <td data-label="ID del sistema" data-wide className="max-sm:order-last p-3 text-xs text-slate-500 font-mono truncate">{user.id}</td>
+                      <td data-label="Nombre" className="p-3 text-xs font-bold text-slate-900 truncate">{user.name}</td>
+                      <td data-label="Rol" className="p-3 text-xs font-medium truncate">
                         <span className={`px-2 py-0.5 rounded border text-xs font-bold ${
                           user.role === 'Administrador'
                             ? 'bg-orange-600 text-white border-orange-600'
@@ -245,7 +245,7 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
                           {user.role}
                         </span>
                       </td>
-                      <td className="p-3 text-xs text-center">
+                      <td data-label="Estado" className="p-3 text-xs text-center">
                         <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold px-2.5 py-0.5 rounded-full">
                           Activa
                         </span>
