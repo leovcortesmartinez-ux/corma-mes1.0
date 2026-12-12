@@ -1116,55 +1116,36 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
       </div>
 
       {/* FILA 1: 4 TARJETAS KPI */}
-      <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-line bg-white p-5 shadow-sm">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <span className="text-sm font-bold text-muted">Piezas entregadas en el período</span>
-            <span className="grid size-10 place-items-center rounded-full bg-emerald-600/10 text-emerald-700" aria-hidden="true">
-              <PackageCheck className="size-5" strokeWidth={2} />
-            </span>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-4xl font-extrabold tracking-tight text-emerald-700">{kpis.piecesDelivered}</span>
-            <span className="text-sm font-medium text-muted">unid.</span>
-          </div>
-        </div>
-        <div className="rounded-2xl border border-line bg-white p-5 shadow-sm">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <span className="text-sm font-bold text-muted">Herramientas prestadas</span>
-            <span className="grid size-10 place-items-center rounded-full bg-orange-500/12 text-orange-700" aria-hidden="true">
-              <Wrench className="size-5" strokeWidth={2} />
-            </span>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-4xl font-extrabold tracking-tight text-ink">{kpis.loanedTools}</span>
-            <span className="text-sm font-medium text-muted">en mano</span>
-          </div>
-        </div>
-        <div className="rounded-2xl border border-line bg-white p-5 shadow-sm">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <span className="text-sm font-bold text-muted">Máquinas paradas</span>
-            <span className="grid size-10 place-items-center rounded-full bg-red-600/10 text-red-700" aria-hidden="true">
-              <OctagonX className="size-5" strokeWidth={2} />
-            </span>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-4xl font-extrabold tracking-tight text-red-600">{kpis.stoppedMachines}</span>
-            <span className="text-sm font-medium text-muted">inactivas</span>
-          </div>
-        </div>
-        <div className="rounded-2xl border border-line bg-white p-5 shadow-sm">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <span className="text-sm font-bold text-muted">Alertas de inventario</span>
-            <span className="grid size-10 place-items-center rounded-full bg-amber-500/15 text-amber-700" aria-hidden="true">
-              <TriangleAlert className="size-5" strokeWidth={2} />
-            </span>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-4xl font-extrabold tracking-tight text-amber-600">{kpis.lowStockAlerts}</span>
-            <span className="text-sm font-medium text-muted">bajo mínimo</span>
-          </div>
-        </div>
+      {/* Indicadores: cuadrícula 2x2 compacta en teléfono, tarjetas completas desde tableta */}
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
+        {[
+          { label: 'Piezas entregadas en el período', short: 'Entregadas', value: kpis.piecesDelivered, unit: 'unid.', icon: PackageCheck, iconTone: 'bg-emerald-600/10 text-emerald-700', valueTone: 'text-emerald-700' },
+          { label: 'Herramientas prestadas', short: 'Prestadas', value: kpis.loanedTools, unit: 'en mano', icon: Wrench, iconTone: 'bg-orange-500/12 text-orange-700', valueTone: 'text-ink' },
+          { label: 'Máquinas paradas', short: 'Máq. paradas', value: kpis.stoppedMachines, unit: 'inactivas', icon: OctagonX, iconTone: 'bg-red-600/10 text-red-700', valueTone: 'text-red-600' },
+          { label: 'Alertas de inventario', short: 'Alertas', value: kpis.lowStockAlerts, unit: 'bajo mínimo', icon: TriangleAlert, iconTone: 'bg-amber-500/15 text-amber-700', valueTone: 'text-amber-600' }
+        ].map(kpi => {
+          const KpiIcon = kpi.icon;
+          return (
+            <div
+              key={kpi.label}
+              className="rounded-xl border border-line bg-white p-3 shadow-sm sm:rounded-2xl sm:p-5"
+              title={`${kpi.label}: ${kpi.value} ${kpi.unit}`}
+            >
+              <div className="flex items-center justify-between gap-2 sm:mb-3 sm:gap-3">
+                <span className="hidden text-sm font-bold text-muted sm:inline">{kpi.label}</span>
+                <span className={`grid size-9 shrink-0 place-items-center rounded-full sm:size-10 ${kpi.iconTone}`} aria-hidden="true">
+                  <KpiIcon className="size-[18px] sm:size-5" strokeWidth={2} />
+                </span>
+                <span className={`text-[28px] font-extrabold leading-none tracking-tight sm:hidden ${kpi.valueTone}`}>{kpi.value}</span>
+              </div>
+              <div className="mt-1.5 truncate text-xs font-bold text-muted sm:hidden">{kpi.short}</div>
+              <div className="hidden items-baseline gap-2 sm:flex">
+                <span className={`text-4xl font-extrabold tracking-tight ${kpi.valueTone}`}>{kpi.value}</span>
+                <span className="text-sm font-medium text-muted">{kpi.unit}</span>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {/* FILA 2: DISTRIBUCIÓN DEL KANBAN + TOP 5 OPERADORES */}

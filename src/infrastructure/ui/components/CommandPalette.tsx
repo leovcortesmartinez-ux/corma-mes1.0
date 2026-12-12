@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
-import { ClipboardList, CornerDownLeft, Package, Search, UserRound, Wrench, type LucideProps } from 'lucide-react';
+import { ClipboardList, CornerDownLeft, Package, Search, UserRound, Wrench, X, type LucideProps } from 'lucide-react';
 import type { WorkOrder } from '../../../domain/entities/WorkOrder';
 import type { InventoryItem } from '../../../domain/entities/InventoryItem';
 import type { User } from '../../../domain/entities/User';
@@ -199,14 +199,14 @@ export const CommandPalette = ({
 
   return (
     <div
-      className="no-print fixed inset-0 z-[250] flex items-start justify-center bg-[#1C1714]/45 p-0 backdrop-blur-xs animate-fadeIn sm:p-4 sm:pt-[12vh]"
+      className="no-print fixed inset-0 z-[250] flex items-start justify-center bg-[#1C1714]/25 px-3 pt-[72px] animate-fadeIn sm:bg-[#1C1714]/45 sm:p-4 sm:pt-[12vh] sm:backdrop-blur-xs"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Búsqueda rápida"
-        className="flex h-full w-full flex-col overflow-hidden bg-white shadow-lg animate-scaleUp sm:h-auto sm:max-h-[70vh] sm:max-w-xl sm:rounded-2xl"
+        className="flex max-h-[62vh] w-full flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-lg animate-scaleUp sm:max-h-[70vh] sm:max-w-xl sm:border-0"
         onClick={e => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
@@ -222,12 +222,20 @@ export const CommandPalette = ({
             aria-activedescendant={entries[activeIndex] ? `palette-${entries[activeIndex].key}` : undefined}
             className="min-h-14 flex-1 bg-transparent text-base font-semibold outline-none placeholder:text-slate-400"
           />
-          <button type="button" onClick={onClose} className="ui-btn-ghost min-h-9 px-2.5 text-xs">
+          <button type="button" onClick={onClose} className="ui-btn-ghost hidden min-h-9 px-2.5 text-xs sm:inline-flex">
             Esc
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar búsqueda"
+            className="grid size-10 shrink-0 place-items-center rounded-lg text-muted hover:bg-soft sm:hidden"
+          >
+            <X className="size-5" strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
-        <ul id="palette-results" ref={listRef} role="listbox" className="flex-1 overflow-y-auto p-2 sm:max-h-[52vh]">
+        <ul id="palette-results" ref={listRef} role="listbox" className="min-h-0 flex-1 overflow-y-auto p-2 sm:max-h-[52vh]">
           {loadError && (
             <li className="mx-2 my-1 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{loadError}</li>
           )}
