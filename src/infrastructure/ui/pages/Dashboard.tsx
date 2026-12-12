@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from 'react';
 import {
   LayoutDashboard,
   SquareKanban,
@@ -9,12 +9,20 @@ import {
   LogOut,
   Menu,
   X,
+  Search,
   type LucideProps
 } from 'lucide-react';
 import { User } from '../../../domain/entities/User';
 import cormaLogo from '../../../Images/CORMA_logo2.png';
 import { FirestoreInventoryRepository } from '../../../adapters/repositories/FirestoreInventoryRepository';
 import { FirestoreWorkOrderRepository } from '../../../adapters/repositories/FirestoreWorkOrderRepository';
+import type { WorkOrder } from '../../../domain/entities/WorkOrder';
+import { CommandPalette } from '../components/CommandPalette';
+import { WorkOrderTraveler } from '../components/WorkOrderTraveler';
+import { ConnectionBanner } from '../components/ConnectionBanner';
+import { ViewErrorBoundary } from '../components/ViewErrorBoundary';
+import { ToastBanner, type ToastData } from '../components/ToastBanner';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 
 // Cada pestaña se descarga solo cuando el usuario la abre (code splitting).
 const DashboardOverview = lazy(() =>
@@ -68,6 +76,52 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
 
   const [activeOrdersCount, setActiveOrdersCount] = useState(0);
   const [inventoryAlertsCount, setInventoryAlertsCount] = useState(0);
+
+  // Paleta de comandos, hoja de viajero y recarga de vistas
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [travelerOrder, setTravelerOrder] = useState<WorkOrder | null>(null);
+  const [inventorySearch, setInventorySearch] = useState('');
+  const [viewKey, setViewKey] = useState(0);
+  const [shellToast, setShellToast] = useState<ToastData | null>(null);
+  const isOnline = useOnlineStatus();
+
+  // Ctrl + K (o Cmd + K) abre la búsqueda rápida desde cualquier pantalla
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen(open => !open);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Enlace del código QR de la hoja de viajero: ?ot=<id> abre la orden
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const orderId = params.get('ot');
+    if (!orderId) return;
+    params.delete('ot');
+    const rest = params.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
+    workOrderRepository
+      .findById(orderId)
+      .then(order => {
+        if (order) setTravelerOrder(order);
+        else {
+          setShellToast({ message: `No se encontró la orden ${orderId}.`, type: 'error' });
+          window.setTimeout(() => setShellToast(null), 4000);
+        }
+      })
+      .catch(() => {
+        setShellToast({ message: `No se pudo abrir la orden ${orderId}. Revisa la conexión.`, type: 'error' });
+        window.setTimeout(() => setShellToast(null), 4000);
+      });
+  }, []);
+
+  const reloadView = useCallback(() => setViewKey(k => k + 1), []);
+  const closeTraveler = useCallback(() => setTravelerOrder(null), []);
 
   // Cargar contadores iniciales de Producción e Inventario al iniciar sesión
   useEffect(() => {
@@ -153,6 +207,32 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
 
   const totalBadges = visibleMenu.reduce((sum, item) => sum + (item.badge ?? 0), 0);
 
+  const canSee = (tab: TabId) => visibleMenu.some(item => item.id === tab);
+  const paletteViews = visibleMenu.map(({ id, label, icon }) => ({ id, label, icon }));
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+  const shortcutLabel = isMac ? '⌘K' : 'Ctrl K';
+
+  const searchButton = (
+    <button
+      type="button"
+      onClick={() => { setPaletteOpen(true); setMenuOpen(false); }}
+      className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-line bg-soft/70 px-3.5 text-left text-sm font-semibold text-muted transition hover:border-orange-300 hover:bg-white"
+    >
+      <Search className="size-[18px] shrink-0" strokeWidth={2} aria-hidden="true" />
+      <span className="flex-1">Buscar…</span>
+      <kbd className="hidden rounded-md border border-line bg-white px-1.5 py-0.5 font-sans text-[11px] font-bold text-muted lg:inline">
+        {shortcutLabel}
+      </kbd>
+    </button>
+  );
+
+  const connectionDot = (
+    <div className="flex items-center gap-2 px-2 text-xs font-bold text-muted" role="status">
+      <span className={`size-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'}`} aria-hidden="true" />
+      {isOnline ? 'En línea' : 'Sin conexión'}
+    </div>
+  );
+
   // Cierra el menú desplegable con la tecla Escape
   useEffect(() => {
     if (!menuOpen) return;
@@ -168,7 +248,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
       <button
         key={item.id}
         type="button"
-        onClick={() => { setActiveTab(item.id); setMenuOpen(false); }}
+        onClick={() => { setActiveTab(item.id); setMenuOpen(false); if (item.id === 'INVENTARIO') setInventorySearch(''); }}
         aria-current={isActive ? 'page' : undefined}
         className={`group flex items-center gap-3 rounded-lg border text-left font-sans transition duration-200 ease-out-expo min-h-[52px] w-full px-4 text-base ${
           isActive
@@ -199,11 +279,14 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
           </div>
         </div>
 
-        <nav aria-label="Menú principal" className="flex flex-col gap-1.5">
+        {searchButton}
+
+        <nav aria-label="Menú principal" className="-mt-3 flex flex-col gap-1.5">
           {visibleMenu.map(item => navButton(item))}
         </nav>
 
         <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
+          {connectionDot}
           <div className="flex items-center gap-3 px-2">
             <span className="ui-avatar size-10 bg-orange-500/15 text-sm text-orange-700">{initials}</span>
             <div className="min-w-0 leading-tight">
@@ -244,6 +327,14 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
             <current.icon className="size-5 shrink-0 text-orange-700" strokeWidth={2} aria-hidden="true" />
             <span className="truncate text-base font-extrabold">{current.label}</span>
           </div>
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="Buscar"
+            className="grid size-11 place-items-center rounded-lg border border-line bg-white text-ink hover:bg-soft"
+          >
+            <Search className="size-5" strokeWidth={2} aria-hidden="true" />
+          </button>
           <img src={cormaLogo} alt="CORMA" className="h-auto w-9 object-contain" />
         </div>
 
@@ -277,10 +368,12 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
                 <X className="size-5" strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <nav aria-label="Menú principal" className="flex flex-col gap-1.5">
+            {searchButton}
+            <nav aria-label="Menú principal" className="-mt-3 flex flex-col gap-1.5">
               {visibleMenu.map(item => navButton(item))}
             </nav>
             <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
+              {connectionDot}
               <div className="flex items-center gap-3 px-2">
                 <span className="ui-avatar size-10 bg-orange-500/15 text-sm text-orange-700">{initials}</span>
                 <div className="min-w-0 leading-tight">
@@ -314,13 +407,15 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
 
         {/* ÁREA DE TRABAJO DINÁMICA */}
         <main className="mx-auto w-full max-w-[1640px] px-4 pb-28 sm:px-8 sm:pb-8">
+          <ViewErrorBoundary key={`${activeTab}-${viewKey}`} onRetry={reloadView}>
           <Suspense fallback={<ViewSkeleton />}>
             {activeTab === 'DASHBOARD' && (
-              <DashboardOverview onNavigateToHistorial={() => setActiveTab('HISTORIAL')} />
+              <DashboardOverview key={viewKey} onNavigateToHistorial={() => setActiveTab('HISTORIAL')} />
             )}
 
             {activeTab === 'PRODUCCION' && (
               <KanbanBoard
+                key={viewKey}
                 onOrdersLoaded={(count) => setActiveOrdersCount(count)}
                 userRole={user.role}
                 userName={user.name}
@@ -329,19 +424,42 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
 
             {activeTab === 'INVENTARIO' && (
               <InventarioView
+                key={`${viewKey}-${inventorySearch}`}
+                initialSearch={inventorySearch}
                 onAlertsLoaded={(count) => setInventoryAlertsCount(count)}
                 userName={user.name}
               />
             )}
 
-            {activeTab === 'CONTROL' && <ControlView userName={user.name} />}
+            {activeTab === 'CONTROL' && <ControlView key={viewKey} userName={user.name} />}
 
-            {activeTab === 'RH' && <RHView userName={user.name} />}
+            {activeTab === 'RH' && <RHView key={viewKey} userName={user.name} />}
 
-            {activeTab === 'HISTORIAL' && <HistorialView />}
+            {activeTab === 'HISTORIAL' && <HistorialView key={viewKey} />}
           </Suspense>
+          </ViewErrorBoundary>
         </main>
       </div>
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        views={paletteViews}
+        canSeeInventory={canSee('INVENTARIO')}
+        canSeePeople={canSee('RH') || canSee('CONTROL')}
+        onNavigate={id => setActiveTab(id as TabId)}
+        onOpenOrder={order => setTravelerOrder(order)}
+        onOpenInventory={code => {
+          setInventorySearch(code);
+          setActiveTab('INVENTARIO');
+        }}
+        onOpenPerson={() => setActiveTab(canSee('RH') ? 'RH' : 'CONTROL')}
+      />
+
+      {travelerOrder && <WorkOrderTraveler order={travelerOrder} onClose={closeTraveler} />}
+
+      <ToastBanner toast={shellToast} />
+      <ConnectionBanner onReconnect={reloadView} />
     </div>
   );
 };
