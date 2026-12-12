@@ -6,7 +6,26 @@ import { FirestoreInventoryRepository } from '../../../adapters/repositories/Fir
 import { CreateWorkOrderUseCase } from '../../../application/use-cases/CreateWorkOrderUseCase';
 import { FirestoreUserRepository } from '../../../adapters/repositories/FirestoreUserRepository';
 import { logSystemEvent } from '../../services/systemLogger';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Pencil, Trash2, TriangleAlert, UserRound } from 'lucide-react';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardList, Inbox, Pencil, Plus, Printer, RefreshCw, Trash2, TriangleAlert, UserRound } from 'lucide-react';
+import { ToastBanner } from '../components/ToastBanner';
+import { SkeletonCards, LoadingLabel } from '../components/Skeleton';
+import { EmptyState } from '../components/EmptyState';
+import { HoldToConfirmButton } from '../components/HoldToConfirmButton';
+import { WorkOrderTraveler } from '../components/WorkOrderTraveler';
+import { useSubmitLock } from '../hooks/useSubmitLock';
+import { describeFirestoreError } from '../../services/firestoreErrors';
+
+// Nombre de la acción real de cada etapa (botones de tableta)
+const NEXT_ACTION: Record<string, string> = {
+  'Pendiente': 'Asignar',
+  'Asignado': 'Iniciar maquinado',
+  'Trabajando': 'Enviar a inspección'
+};
+const PREV_STAGE: Record<string, string> = {
+  'Asignado': 'Pendiente',
+  'Trabajando': 'Asignado',
+  'Inspección': 'Trabajando'
+};
 
 // Color de la etapa en el encabezado de cada columna (solo visual)
 const COLUMN_DOT: Record<string, string> = {
@@ -48,6 +67,10 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   const [toolWearEntries, setToolWearEntries] = useState<ToolWearEntry[]>([]);
 
   const [toast, setToast] = useState<{ message: string; type: 'error' | 'success' } | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [travelerOrder, setTravelerOrder] = useState<WorkOrder | null>(null);
+  const { isSubmitting, runLocked } = useSubmitLock();
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
 
   const showToast = (message: string, type: 'error' | 'success' = 'error') => {
@@ -89,6 +112,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   };
 
   const loadOrders = async () => {
+    setLoadError(null);
     try {
       const [orders, users, invItems] = await Promise.all([
         workOrderRepository.getAll(),
@@ -115,7 +139,15 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       if (onOrdersLoaded) onOrdersLoaded(urgentCount);
     } catch (error) {
       console.error("Error al cargar órdenes:", error);
+      setLoadError(describeFirestoreError(error));
+    } finally {
+      setIsLoading(false);
     }
+  };
+
+  const retryLoad = () => {
+    setIsLoading(true);
+    loadOrders();
   };
 
   useEffect(() => {
@@ -148,7 +180,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   const isAssignedToMe = selectedOrder?.assignedOperators.includes(userName);
   const canActOnOrder = userRole === 'Administrador' || (userRole === 'Operador' && isAssignedToMe);
 
-  const handleAdvancePhase = async () => {
+  const handleAdvancePhase = () => runLocked(async () => {
     if (!selectedOrder) return;
     try {
       if (selectedOrder.status === 'Pendiente') selectedOrder.assign();
@@ -162,13 +194,14 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         userName,
         `avanzó de fase (${selectedOrder.status.toLowerCase()}) el trabajo: ${selectedOrder.partName}`
       );
-      loadOrders();
+      showToast(`"${selectedOrder.partName}" pasó a ${selectedOrder.status}.`, 'success');
+      await loadOrders();
     } catch (error: any) {
       showToast(`Error: ${error.message}`, 'error');
     }
-  };
+  });
 
-  const handleRevertPhase = async () => {
+  const handleRevertPhase = () => runLocked(async () => {
     if (!selectedOrder) return;
     try {
       selectedOrder.revert();
@@ -179,11 +212,12 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         userName,
         `se regresó a la fase anterior (${selectedOrder.status.toLowerCase()}) el trabajo: ${selectedOrder.partName}`
       );
-      loadOrders();
+      showToast(`"${selectedOrder.partName}" regresó a ${selectedOrder.status}.`, 'success');
+      await loadOrders();
     } catch (error: any) {
       showToast(`Error: ${error.message}`, 'error');
     }
-  };
+  });
 
   const closeFinishModal = () => {
     setIsClosingFinish(true);
@@ -230,7 +264,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
     setToolWearEntries(prev => prev.filter((_, idx) => idx !== index));
   };
 
-  const confirmFinishOrder = async () => {
+  const confirmFinishOrder = () => runLocked(async () => {
     if (!selectedOrder) return;
     try {
       const finishedPartName = selectedOrder.partName;
@@ -285,7 +319,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
     } catch (error: any) {
       showToast(`Error: ${error.message}`, 'error');
     }
-  };
+  });
 
   const handleOpenEdit = () => {
     if (!selectedOrder) return;
@@ -308,7 +342,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
     setIsDeleteModalOpen(true);
   };
 
-  const confirmDelete = async () => {
+  const confirmDelete = () => runLocked(async () => {
     if (!selectedId) return;
     try {
       const orderToDelete = workOrders.find(wo => wo.id === selectedId);
@@ -323,14 +357,15 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       setSelectedId(null);
       setIsDeleteModalOpen(false);
       loadOrders();
-      showToast('Trabajo eliminado.', 'success');
+      showToast(`Trabajo "${orderToDelete?.partName || selectedId}" eliminado.`, 'success');
     } catch (error: any) {
       showToast(`Error al eliminar: ${error.message}`, 'error');
     }
-  };
+  });
 
-  const handleSubmitForm = async (e: React.FormEvent) => {
+  const handleSubmitForm = (e: React.FormEvent) => {
     e.preventDefault();
+    return runLocked(async () => {
     try {
       if (editingId) {
         const existing = workOrders.find(wo => wo.id === editingId);
@@ -385,6 +420,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
     } catch (error: any) {
       showToast(`Error: ${error.message}`, 'error');
     }
+    });
   };
 
   const getOrderScore = (wo: WorkOrder): number => {
@@ -408,6 +444,13 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   const activeOrders = workOrders
     .filter(wo => wo.status !== 'Terminada')
     .sort((a, b) => getOrderScore(b) - getOrderScore(a));
+
+  const openNewOrder = () => {
+    setEditingId(null); 
+    setPartName(''); setClient(''); setDescription(''); setDueDate(''); setPriority('Baja'); setAssignedOperators([]);
+    setMaterialType(''); setQuantity(1); setCustomerPhone(''); setCustomerEmail('');
+    setIsModalOpen(true);
+  };
 
   const handleContextMenu = (e: React.MouseEvent, id?: string) => {
     e.preventDefault();
@@ -457,6 +500,13 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                 </button>
               )}
 
+              <button 
+                className="min-h-11 w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 flex items-center gap-2 transition cursor-pointer" 
+                onClick={() => { setContextMenu(null); setTravelerOrder(selectedOrder ?? null); }}
+              >
+                Hoja de viajero
+              </button>
+
               {selectedOrder.status === 'Inspección' && canActOnOrder && (
                 <button 
                   className="w-full text-left px-4 py-2 text-sm text-emerald-700 font-semibold hover:bg-emerald-50 flex items-center gap-2 transition cursor-pointer" 
@@ -483,13 +533,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       )}
       
       {/* NOTIFICACIÓN TOAST */}
-      {toast && (
-        <div className={`fixed top-6 left-1/2 transform -translate-x-1/2 z-[100] px-5 py-3 rounded-lg shadow-xl font-bold flex items-center gap-2.5 animate-fadeIn transition-all duration-300 border ${
-          toast.type === 'error' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-        }`}>
-          <span className="text-sm">{toast.message}</span>
-        </div>
-      )}
+      <ToastBanner toast={toast} />
 
       {/* BARRA DE ACCIONES SUPERIOR */}
       <div 
@@ -498,38 +542,40 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       >
         <span className="col-span-2 mr-1 text-sm font-extrabold text-muted">Acciones</span>
         
-        <button 
-          onClick={handleRevertPhase}
-          disabled={!selectedOrder || selectedOrder.status === 'Pendiente' || !canActOnOrder}
-          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 text-[15px] font-bold transition-all sm:px-4 ${
+        <HoldToConfirmButton
+          onConfirm={handleRevertPhase}
+          disabled={!selectedOrder || selectedOrder.status === 'Pendiente' || !canActOnOrder || isSubmitting}
+          progressClassName="bg-slate-400/30"
+          className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border px-3 text-[15px] font-bold transition-all sm:px-4 ${
             selectedOrder && selectedOrder.status !== 'Pendiente' && canActOnOrder
               ? 'bg-white border-line text-ink hover:bg-soft cursor-pointer' 
               : 'bg-soft border-line text-muted/60 cursor-not-allowed'
           }`}
-          title="Retroceder fase"
+          title="Regresar a la etapa anterior (en tableta: mantén presionado)"
         >
           <ChevronLeft className="size-[18px]" strokeWidth={2} aria-hidden="true" />
-          Anterior
-        </button>
+          {selectedOrder && PREV_STAGE[selectedOrder.status] ? `Regresar a ${PREV_STAGE[selectedOrder.status]}` : 'Anterior'}
+        </HoldToConfirmButton>
 
-        <button 
-          onClick={handleAdvancePhase}
-          disabled={!selectedOrder || selectedOrder.status === 'Inspección' || selectedOrder.status === 'Terminada' || !canActOnOrder}
-          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 text-[15px] font-bold transition-all sm:px-4 ${
+        <HoldToConfirmButton
+          onConfirm={handleAdvancePhase}
+          disabled={!selectedOrder || selectedOrder.status === 'Inspección' || selectedOrder.status === 'Terminada' || !canActOnOrder || isSubmitting}
+          progressClassName="bg-white/30"
+          className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border px-3 text-[15px] font-bold transition-all sm:px-4 ${
             selectedOrder && selectedOrder.status !== 'Inspección' && selectedOrder.status !== 'Terminada' && canActOnOrder
-              ? 'bg-white border-line text-ink hover:bg-soft cursor-pointer' 
+              ? 'bg-ink border-ink text-white hover:brightness-125 cursor-pointer' 
               : 'bg-soft border-line text-muted/60 cursor-not-allowed'
           }`}
-          title="Avanzar fase"
+          title="Avanzar a la siguiente etapa (en tableta: mantén presionado)"
         >
-          Siguiente
+          {isSubmitting ? 'Guardando…' : selectedOrder && NEXT_ACTION[selectedOrder.status] ? NEXT_ACTION[selectedOrder.status] : 'Siguiente'}
           <ChevronRight className="size-[18px]" strokeWidth={2} aria-hidden="true" />
-        </button>
+        </HoldToConfirmButton>
 
         <button 
           onClick={handleFinishClick}
-          disabled={!selectedOrder || selectedOrder.status !== 'Inspección' || !canActOnOrder}
-          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 text-[15px] font-bold transition-all sm:px-4 ${
+          disabled={!selectedOrder || selectedOrder.status !== 'Inspección' || !canActOnOrder || isSubmitting}
+          className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border px-3 text-[15px] font-bold transition-all sm:px-4 ${
             selectedOrder && selectedOrder.status === 'Inspección' && canActOnOrder
               ? 'bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700 cursor-pointer' 
               : 'bg-soft border-line text-muted/60 cursor-not-allowed'
@@ -537,6 +583,20 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         >
           <Check className="size-[18px]" strokeWidth={2} aria-hidden="true" />
           Terminar trabajo
+        </button>
+
+        <button 
+          onClick={() => setTravelerOrder(selectedOrder ?? null)}
+          disabled={!selectedOrder}
+          className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border px-3 text-[15px] font-bold transition-all sm:px-4 ${
+            selectedOrder 
+              ? 'bg-white border-line text-ink hover:bg-soft cursor-pointer' 
+              : 'bg-soft border-line text-muted/60 cursor-not-allowed'
+          }`}
+          title="Ver e imprimir la hoja de viajero"
+        >
+          <Printer className="size-[18px]" strokeWidth={2} aria-hidden="true" />
+          Hoja de viajero
         </button>
 
         {userRole === 'Administrador' && (
@@ -576,8 +636,45 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           <span className="break-all font-extrabold text-ink">
             {selectedOrder ? selectedOrder.partName : 'Ninguno'}
           </span>
+          {selectedOrder && canActOnOrder && (
+            <span className="ml-auto hidden shrink-0 text-xs font-semibold text-muted [@media(pointer:coarse)]:inline">
+              Mantén presionado para mover de etapa
+            </span>
+          )}
         </div>
       </div>
+
+      {/* ERROR DE CARGA */}
+      {loadError && (
+        <div className="ui-card mb-4" onClick={e => e.stopPropagation()}>
+          <EmptyState
+            icon={TriangleAlert}
+            tone="error"
+            compact
+            title="No se pudieron cargar las órdenes"
+            description={loadError}
+            actions={[{ label: 'Reintentar', icon: RefreshCw, onClick: retryLoad }]}
+          />
+        </div>
+      )}
+
+      {/* SIN ÓRDENES ACTIVAS */}
+      {!isLoading && !loadError && activeOrders.length === 0 && (
+        <div className="ui-card mb-4" onClick={e => e.stopPropagation()}>
+          <EmptyState
+            icon={ClipboardList}
+            title="No hay órdenes activas en producción"
+            description={
+              userRole === 'Administrador'
+                ? 'Crea la primera orden de trabajo para empezar a darle seguimiento en el tablero.'
+                : 'Cuando el administrador registre o te asigne un trabajo, aparecerá aquí.'
+            }
+            actions={userRole === 'Administrador' ? [{ label: 'Crear orden de trabajo', icon: Plus, onClick: openNewOrder }] : []}
+          />
+        </div>
+      )}
+
+      {isLoading && <LoadingLabel text="Cargando órdenes de producción" />}
 
       {/* TABLERO KANBAN */}
       <div 
@@ -599,6 +696,13 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
               </div>
               
               <div className="flex-1 space-y-3 overflow-y-auto pr-0.5">
+                {isLoading && <SkeletonCards count={col === 'Pendiente' ? 3 : 2} />}
+                {!isLoading && count === 0 && activeOrders.length > 0 && (
+                  <div className="flex flex-col items-center gap-1.5 rounded-xl border-2 border-dashed border-[#D9CEC5] px-3 py-6 text-center text-muted">
+                    <Inbox className="size-5" strokeWidth={1.9} aria-hidden="true" />
+                    <span className="text-[13px] font-semibold">Sin órdenes en esta etapa</span>
+                  </div>
+                )}
                 {activeOrders.filter(wo => wo.status === col).map(wo => {
                   const isSelected = selectedId === wo.id;
                   const isDelayed = wo.dueDate && wo.dueDate < todayStr;
@@ -670,12 +774,8 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       {/* BOTÓN FLOTANTE NUEVO TRABAJO */}
       {userRole === 'Administrador' && (
         <button 
-          onClick={() => {
-            setEditingId(null); 
-            setPartName(''); setClient(''); setDescription(''); setDueDate(''); setPriority('Baja'); setAssignedOperators([]);
-            setMaterialType(''); setQuantity(1); setCustomerPhone(''); setCustomerEmail('');
-            setIsModalOpen(true);
-          }}
+          onClick={openNewOrder}
+          aria-label="Crear nuevo trabajo"
           className="fixed bottom-5 right-5 sm:bottom-8 sm:right-8 bg-orange-600 hover:bg-orange-700 text-white w-16 h-16 rounded-full shadow-[0_12px_28px_rgb(238_106_31/0.35)] transition-all duration-200 hover:scale-105 active:scale-95 z-50 cursor-pointer flex items-center justify-center group"
           title="Crear Nuevo Trabajo"
         >
@@ -767,8 +867,8 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                 <button type="button" onClick={closeModal} className="min-h-11 px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-lg transition cursor-pointer">
                   Cancelar
                 </button>
-                <button type="submit" className="min-h-11 px-6 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm rounded-lg shadow transition cursor-pointer">
-                  {editingId ? 'Actualizar Trabajo' : 'Guardar Trabajo'}
+                <button type="submit" disabled={isSubmitting} className="min-h-11 px-6 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm rounded-lg shadow transition cursor-pointer disabled:opacity-60 disabled:cursor-wait">
+                  {isSubmitting ? 'Guardando…' : editingId ? 'Actualizar Trabajo' : 'Guardar Trabajo'}
                 </button>
               </div>
             </form>
@@ -804,9 +904,10 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                 onClick={async () => {
                   await confirmDelete();
                 }} 
-                className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg shadow transition cursor-pointer text-xs"
+                disabled={isSubmitting}
+                className="flex-1 min-h-11 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg shadow transition cursor-pointer text-sm disabled:opacity-60 disabled:cursor-wait"
               >
-                Sí, Eliminar
+                {isSubmitting ? 'Eliminando…' : 'Sí, Eliminar'}
               </button>
             </div>
           </div>
@@ -937,13 +1038,18 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
               <button 
                 type="button" 
                 onClick={confirmFinishOrder} 
-                className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg shadow transition cursor-pointer text-xs"
+                disabled={isSubmitting}
+                className="flex-1 min-h-11 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg shadow transition cursor-pointer text-sm disabled:opacity-60 disabled:cursor-wait"
               >
-                Sí, Terminar
+                {isSubmitting ? 'Guardando…' : 'Sí, Terminar'}
               </button>
             </div>
           </div>
         </div>
+      )}
+
+      {travelerOrder && (
+        <WorkOrderTraveler order={travelerOrder} onClose={() => setTravelerOrder(null)} />
       )}
 
     </div>

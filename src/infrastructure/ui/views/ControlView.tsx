@@ -2,6 +2,10 @@ import { useState, useEffect } from 'react';
 import { User } from '../../../domain/entities/User';
 import { FirestoreUserRepository } from '../../../adapters/repositories/FirestoreUserRepository';
 import { logSystemEvent } from '../../services/systemLogger';
+import { RefreshCw, UserPlus } from 'lucide-react';
+import { ToastBanner } from '../components/ToastBanner';
+import { SkeletonRows } from '../components/Skeleton';
+import { EmptyState } from '../components/EmptyState';
 
 const userRepository = new FirestoreUserRepository();
 
@@ -163,13 +167,7 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
     <div className="flex flex-col lg:h-[calc(100vh-150px)] relative select-none pb-1" onClick={handleGlobalClick}>
       
       {/* NOTIFICACIÓN TOAST */}
-      {toast && (
-        <div className={`fixed top-6 left-1/2 transform -translate-x-1/2 z-[100] px-5 py-3 rounded-lg shadow-xl font-bold flex items-center gap-2.5 animate-fadeIn transition-all duration-300 border ${
-          toast.type === 'error' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-        }`}>
-          <span className="text-sm">{toast.message}</span>
-        </div>
-      )}
+      <ToastBanner toast={toast} />
 
       {/* BARRA SUPERIOR DE ACCIONES */}
       <div className="rounded-2xl border border-line bg-white p-4 shadow-sm flex-wrap gap-3 mb-4 flex justify-between items-center shrink-0" onClick={e => e.stopPropagation()}>
@@ -198,7 +196,12 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
       <div className="rounded-2xl border border-line bg-white shadow-sm flex-1 flex flex-col overflow-hidden" onContextMenu={(e) => handleContextMenu(e)}>
         <div className="p-3 border-b border-gray-200 bg-slate-50 flex justify-between items-center shrink-0">
           <h2 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Cuentas Registradas en el Sistema</h2>
-          {isLoading && <span className="text-xs text-slate-600 font-bold">Cargando usuarios...</span>}
+          {isLoading && (
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted font-bold" role="status">
+              <RefreshCw className="size-3.5 animate-spin" strokeWidth={2.2} aria-hidden="true" />
+              {users.length > 0 ? 'Actualizando' : 'Cargando cuentas'}
+            </span>
+          )}
         </div>
         
         <div className="flex-1 overflow-auto min-h-0">
@@ -212,8 +215,18 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
               </tr>
             </thead>
             <tbody>
-              {users.length === 0 && !isLoading ? (
-                <tr><td colSpan={4} className="p-6 text-center text-slate-400 text-xs font-medium">No hay cuentas registradas.</td></tr>
+              {isLoading && users.length === 0 ? (
+                <SkeletonRows rows={5} cols={4} />
+              ) : users.length === 0 ? (
+                <tr><td colSpan={4}>
+                  <EmptyState
+                    icon={UserPlus}
+                    compact
+                    title="No hay cuentas registradas"
+                    description="Crea las cuentas de administradores, operadores y RH para que puedan entrar al sistema."
+                    actions={[{ label: 'Crear cuenta', icon: UserPlus, onClick: handleOpenCreate }]}
+                  />
+                </td></tr>
               ) : (
                 users.map((user) => {
                   const isSelected = selectedUserId === user.id;

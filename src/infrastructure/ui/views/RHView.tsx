@@ -2,6 +2,10 @@ import { useState, useEffect } from 'react';
 import { db } from '../../../infrastructure/database/firebase';
 import { collection, getDocs, doc, updateDoc, setDoc, deleteDoc } from 'firebase/firestore';
 import { logSystemEvent } from '../../services/systemLogger';
+import { RefreshCw, Users } from 'lucide-react';
+import { ToastBanner } from '../components/ToastBanner';
+import { SkeletonCards, LoadingLabel } from '../components/Skeleton';
+import { EmptyState } from '../components/EmptyState';
 
 interface EmployeeHR {
   id: string;
@@ -575,15 +579,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
   return (
     <div className="flex flex-col lg:h-[calc(100vh-150px)] relative select-none pb-1">
       {/* NOTIFICACIÓN TOAST */}
-      {toast && (
-        <div
-          className={`fixed top-6 left-1/2 transform -translate-x-1/2 z-[200] px-5 py-3 rounded-lg shadow-xl font-bold flex items-center gap-2.5 animate-fadeIn transition-all duration-300 border ${
-            toast.type === 'error' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-          }`}
-        >
-          <span className="text-sm">{toast.message}</span>
-        </div>
-      )}
+      <ToastBanner toast={toast} />
 
 
       <div className="flex-1 flex flex-col gap-6 lg:flex-row lg:overflow-hidden">
@@ -591,12 +587,30 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
         <div className="flex-1 flex flex-col min-w-0">
           <div className="flex justify-between items-center mb-3">
             <h3 className="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Control de Turnos y Personal</h3>
-            {isLoading && <span className="text-xs text-slate-600 font-bold">Cargando BD...</span>}
+            {isLoading && employees.length > 0 && (
+              <span className="inline-flex items-center gap-1.5 text-xs text-muted font-bold" role="status">
+                <RefreshCw className="size-3.5 animate-spin" strokeWidth={2.2} aria-hidden="true" />
+                Actualizando
+              </span>
+            )}
           </div>
 
           <div className="flex-1 overflow-auto space-y-3.5 pr-2">
+            {isLoading && employees.length === 0 && (
+              <>
+                <LoadingLabel text="Cargando personal" />
+                <SkeletonCards count={4} />
+              </>
+            )}
             {employees.length === 0 && !isLoading && (
-              <p className="text-xs text-slate-500 text-center py-10">No hay usuarios registrados.</p>
+              <div className="ui-card">
+                <EmptyState
+                  icon={Users}
+                  compact
+                  title="No hay personal registrado"
+                  description="Las cuentas se crean en la pestaña Control; aquí aparecerán con sus turnos y vacaciones."
+                />
+              </div>
             )}
 
             {employees.map(emp => {
