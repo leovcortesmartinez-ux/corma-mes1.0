@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 export const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -71,3 +71,27 @@ export const GrowBar = ({ percent, className = '' }: { percent: number; classNam
   const ready = useMountedFlag();
   return <div className={`ui-grow h-full ${className}`} style={{ width: `${ready ? percent : 0}%` }} />;
 };
+
+/**
+ * Contenido plegable en teléfono con animación (filas de cuadrícula 1fr ↔ 0fr).
+ * Desde tableta no envuelve nada (display: contents) y se ve siempre.
+ */
+export const MobileCollapse = ({
+  open,
+  className = '',
+  children
+}: {
+  open: boolean;
+  className?: string;
+  children: ReactNode;
+}) => (
+  <div
+    className={`grid transition-[grid-template-rows,opacity] duration-500 ease-out-expo motion-reduce:transition-none sm:contents ${
+      open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] max-sm:pointer-events-none max-sm:opacity-0'
+    }`}
+  >
+    <div className="min-h-0 overflow-hidden sm:contents">
+      <div className={`sm:contents ${className}`}>{children}</div>
+    </div>
+  </div>
+);

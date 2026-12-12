@@ -12,7 +12,7 @@ import { EmptyState } from '../components/EmptyState';
 import { useSubmitLock } from '../hooks/useSubmitLock';
 import { describeFirestoreError } from '../../services/firestoreErrors';
 import { useCommandIntent } from '../commandIntents';
-import { GrowBar, revealDelay } from '../components/Motion';
+import { GrowBar, MobileCollapse, revealDelay } from '../components/Motion';
 
 const inventoryRepository = new FirestoreInventoryRepository();
 const loanRepository = new FirestoreLoanRepository();
@@ -103,13 +103,38 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
     if (selectedItemId) setControlsOpen(true);
   }, [selectedItemId]);
 
-  // En teléfono, al bajar por la lista la barra se pliega sola (sigue flotando arriba)
+  // En teléfono la barra se encoge al bajar por la lista y vuelve a salir al subir
+  // (sigue flotando arriba). Tras cada cambio se ignoran unos instantes los
+  // eventos de scroll que provoca la propia animación, para que no rebote.
   useEffect(() => {
     if (selectedItemId) return;
+    let lastTop: number | null = null;
+    let lockedUntil = 0;
     const onScroll = (e: Event) => {
+      if (!window.matchMedia('(max-width: 639.98px)').matches) return;
       const el = e.target as HTMLElement | Document;
       const top = el instanceof HTMLElement ? el.scrollTop : window.scrollY;
-      if (top > 160 && window.matchMedia('(max-width: 639.98px)').matches) setControlsOpen(false);
+      const now = performance.now();
+      if (lastTop === null || now < lockedUntil) {
+        lastTop = top;
+        return;
+      }
+      const delta = top - lastTop;
+      if (delta > 8 && top > 160) {
+        setControlsOpen(open => {
+          if (open) lockedUntil = now + 650;
+          return false;
+        });
+        lastTop = top;
+      } else if (delta < -40 || top < 40) {
+        setControlsOpen(open => {
+          if (!open) lockedUntil = now + 650;
+          return true;
+        });
+        lastTop = top;
+      } else if (Math.abs(delta) > 40) {
+        lastTop = top;
+      }
     };
     document.addEventListener('scroll', onScroll, { capture: true, passive: true });
     return () => document.removeEventListener('scroll', onScroll, { capture: true });
@@ -574,7 +599,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
       <ToastBanner toast={toast} />
 
       {/* BARRA SUPERIOR DE CONTROLES */}
-      <div className="rounded-2xl border border-line bg-white p-4 shadow-sm flex-wrap gap-3 flex flex-wrap justify-between items-center gap-4 shrink-0 max-lg:sticky max-lg:top-[66px] max-lg:z-[25] max-lg:shadow-md max-sm:p-3">
+      <div className={`rounded-2xl border border-line bg-white p-4 shadow-sm flex-wrap gap-3 flex flex-wrap justify-between items-center gap-4 shrink-0 max-lg:sticky max-lg:top-[66px] max-lg:z-[25] max-lg:shadow-md max-sm:gap-0 max-sm:p-3 transition-[margin,border-radius,padding] duration-500 ease-out-expo motion-reduce:transition-none ${controlsOpen ? '' : 'max-sm:mx-5 max-sm:rounded-[26px] max-sm:py-1.5'}`}>
         <button
           type="button"
           onClick={() => setControlsOpen(open => !open)}
@@ -587,7 +612,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
           </span>
           <ChevronDown className={`size-5 shrink-0 text-muted transition-transform ${controlsOpen ? 'rotate-180' : ''}`} strokeWidth={2} aria-hidden="true" />
         </button>
-        <div className={`contents ${controlsOpen ? '' : 'max-sm:hidden'}`}>
+        <MobileCollapse open={controlsOpen} className="flex flex-col gap-4 pt-3">
         <div className="flex w-full flex-1 flex-wrap items-center gap-3 sm:w-auto sm:min-w-[300px]">
           <div className="flex items-center gap-2 flex-1 max-w-md">
             <label className="text-xs font-bold text-slate-700 uppercase">Buscar:</label>
@@ -630,7 +655,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
             Consumir
           </button>
         </div>
-        </div>
+        </MobileCollapse>
       </div>
 
       {/* TABLA PRINCIPAL DE INVENTARIO */}
