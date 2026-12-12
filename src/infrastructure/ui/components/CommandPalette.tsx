@@ -1,16 +1,40 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
-import { ClipboardList, CornerDownLeft, Package, Search, UserRound, Wrench, X, type LucideProps } from 'lucide-react';
+import {
+  CalendarClock,
+  CalendarPlus,
+  ClipboardList,
+  ClipboardPlus,
+  CornerDownLeft,
+  FileDown,
+  IdCard,
+  Package,
+  PackageMinus,
+  PackagePlus,
+  Search,
+  Undo2,
+  UserPen,
+  UserPlus,
+  UserRound,
+  UserX,
+  Wrench,
+  X,
+  type LucideProps
+} from 'lucide-react';
 import type { WorkOrder } from '../../../domain/entities/WorkOrder';
 import type { InventoryItem } from '../../../domain/entities/InventoryItem';
 import type { User } from '../../../domain/entities/User';
+import type { ActiveLoan } from '../../../domain/entities/ActiveLoan';
 import { FirestoreWorkOrderRepository } from '../../../adapters/repositories/FirestoreWorkOrderRepository';
 import { FirestoreInventoryRepository } from '../../../adapters/repositories/FirestoreInventoryRepository';
 import { FirestoreUserRepository } from '../../../adapters/repositories/FirestoreUserRepository';
+import { FirestoreLoanRepository } from '../../../adapters/repositories/FirestoreLoanRepository';
+import type { CommandIntent } from '../commandIntents';
 import { describeFirestoreError } from '../../services/firestoreErrors';
 
 const workOrderRepository = new FirestoreWorkOrderRepository();
 const inventoryRepository = new FirestoreInventoryRepository();
 const userRepository = new FirestoreUserRepository();
+const loanRepository = new FirestoreLoanRepository();
 
 export interface PaletteView {
   id: string;
@@ -24,6 +48,10 @@ interface CommandPaletteProps {
   views: PaletteView[];
   canSeeInventory: boolean;
   canSeePeople: boolean;
+  /** Pestañas que el rol puede abrir: define qué acciones se ofrecen */
+  allowedViews: string[];
+  isAdmin: boolean;
+  onRunIntent: (intent: CommandIntent) => void;
   onNavigate: (viewId: string) => void;
   onOpenOrder: (order: WorkOrder) => void;
   onOpenInventory: (searchTerm: string) => void;
@@ -38,6 +66,8 @@ interface PaletteEntry {
   icon: ComponentType<LucideProps>;
   haystack: string;
   run: () => void;
+  /** Si existe, elegir la opción no cierra: cambia la búsqueda para escoger el registro */
+  refine?: string;
 }
 
 const normalize = (text: string) =>
@@ -58,6 +88,9 @@ export const CommandPalette = ({
   views,
   canSeeInventory,
   canSeePeople,
+  allowedViews,
+  isAdmin,
+  onRunIntent,
   onNavigate,
   onOpenOrder,
   onOpenInventory,
@@ -68,6 +101,7 @@ export const CommandPalette = ({
   const [orders, setOrders] = useState<WorkOrder[]>([]);
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [people, setPeople] = useState<User[]>([]);
+  const [loans, setLoans] = useState<ActiveLoan[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -86,13 +120,15 @@ export const CommandPalette = ({
     Promise.all([
       workOrderRepository.getAll(),
       canSeeInventory ? inventoryRepository.getAll() : Promise.resolve([] as InventoryItem[]),
-      canSeePeople ? userRepository.getAll() : Promise.resolve([] as User[])
+      canSeePeople ? userRepository.getAll() : Promise.resolve([] as User[]),
+      canSeeInventory ? loanRepository.getAll() : Promise.resolve([] as ActiveLoan[])
     ])
-      .then(([o, i, p]) => {
+      .then(([o, i, p, l]) => {
         if (cancelled) return;
         setOrders(o);
         setItems(i);
         setPeople(p);
+        setLoans(l);
       })
       .catch(error => {
         if (!cancelled) setLoadError(describeFirestoreError(error));
@@ -114,6 +150,87 @@ export const CommandPalette = ({
       haystack: normalize(`${v.label} vista pantalla ir`),
       run: () => onNavigate(v.id)
     }));
+
+    // Acciones generales por pestaña (solo las que el rol puede usar)
+    const can = (view: string) => allowedViews.includes(view);
+    const action = (
+      key: string,
+      label: string,
+      icon: PaletteEntry['icon'],
+      words: string,
+      hint: string,
+      run: () => void,
+      refine?: string
+    ): PaletteEntry => ({ key: `action-${key}`, group: 'Acciones', label, hint, icon, haystack: normalize(`${label} ${words}`), run, refine });
+    const noop = () => undefined;
+
+    const actionEntries: PaletteEntry[] = [
+      ...(can('DASHBOARD')
+        ? [action('pdf', 'Exportar reporte PDF', FileDown, 'descargar imprimir informe panel metricas', 'Panel', () => onRunIntent({ view: 'DASHBOARD', action: 'exportPdf' }))]
+        : []),
+      ...(can('PRODUCCION') && isAdmin
+        ? [action('new-order', 'Crear orden de trabajo', ClipboardPlus, 'nueva ot produccion trabajo registrar', 'Producción', () => onRunIntent({ view: 'PRODUCCION', action: 'newOrder' }))]
+        : []),
+      ...(can('INVENTARIO')
+        ? [
+            action('loan', 'Prestar herramienta', Wrench, 'prestamo salida check-out entregar', 'Inventario · elige la herramienta', noop, 'prestar '),
+            action('consume', 'Consumir material', PackageMinus, 'consumo descontar usar salida', 'Inventario · elige el material', noop, 'consumir '),
+            action('return', 'Devolver préstamo', Undo2, 'devolucion regresar check-in herramienta', 'Inventario · elige el préstamo', noop, 'devolver '),
+            action('add-item', 'Registrar artículo en inventario', PackagePlus, 'nuevo alta agregar herramienta material maquina', 'Inventario', () => onRunIntent({ view: 'INVENTARIO', action: 'addItem' }))
+          ]
+        : []),
+      ...(can('CONTROL')
+        ? [
+            action('new-account', 'Crear cuenta de usuario', UserPlus, 'nueva alta registrar usuario acceso', 'Control', () => onRunIntent({ view: 'CONTROL', action: 'createAccount' })),
+            action('edit-account', 'Editar una cuenta', UserPen, 'cambiar contraseña rol usuario', 'Control · elige la cuenta', noop, 'editar cuenta '),
+            action('drop-account', 'Dar de baja una cuenta', UserX, 'eliminar borrar quitar acceso usuario', 'Control · elige la cuenta', noop, 'dar de baja ')
+          ]
+        : []),
+      ...(can('RH')
+        ? [
+            action('absence', 'Programar ausencia o vacaciones', CalendarPlus, 'permiso incapacidad falta descanso', 'RH', () => onRunIntent({ view: 'RH', action: 'scheduleAbsence' })),
+            action('records', 'Ver expediente de empleado', IdCard, 'datos personales ficha empleado', 'RH · elige a la persona', noop, 'expediente '),
+            action('absence-history', 'Ver historial de ausencias', CalendarClock, 'faltas vacaciones permisos', 'RH · elige a la persona', noop, 'historial de ausencias ')
+          ]
+        : [])
+    ];
+
+    // Acciones sobre un registro concreto: aparecen al escribir
+    const quick = (
+      key: string,
+      label: string,
+      hint: string,
+      icon: PaletteEntry['icon'],
+      words: string,
+      run: () => void
+    ): PaletteEntry => ({ key: `quick-${key}`, group: 'Acciones rápidas', label, hint, icon, haystack: normalize(`${words} ${label} ${hint}`), run });
+
+    const quickEntries: PaletteEntry[] = [
+      ...(can('INVENTARIO')
+        ? [
+            ...items
+              .filter(it => it.category === 'Herramientas' && it.quantity > 0 && it.unitLives.length > 0)
+              .map(it => quick(`loan-${it.id}`, `Prestar ${it.description}`, `${it.code} · ${it.displayQuantity}`, Wrench, 'prestar prestamo salida check-out herramienta', () => onRunIntent({ view: 'INVENTARIO', action: 'loan', itemId: it.id }))),
+            ...items
+              .filter(it => it.category === 'Materiales' && it.quantity > 0)
+              .map(it => quick(`consume-${it.id}`, `Consumir ${it.description}`, `${it.code} · ${it.displayQuantity}`, PackageMinus, 'consumir consumo descontar usar material', () => onRunIntent({ view: 'INVENTARIO', action: 'consume', itemId: it.id }))),
+            ...loans.map(l => quick(`return-${l.id}`, `Devolver ${l.toolName}`, `${l.code} · prestado a ${l.operator}`, Undo2, 'devolver devolucion regresar check-in prestamo', () => onRunIntent({ view: 'INVENTARIO', action: 'return', loanId: l.id })))
+          ]
+        : []),
+      ...(can('CONTROL')
+        ? people.flatMap(p => [
+            quick(`edit-${p.id}`, `Editar cuenta de ${p.name}`, `Control · ${p.role}`, UserPen, 'editar cuenta usuario contraseña rol', () => onRunIntent({ view: 'CONTROL', action: 'editAccount', userId: p.id })),
+            quick(`drop-${p.id}`, `Dar de baja la cuenta de ${p.name}`, `Control · ${p.role} · pide confirmación`, UserX, 'dar de baja eliminar borrar quitar cuenta usuario', () => onRunIntent({ view: 'CONTROL', action: 'deactivateAccount', userId: p.id }))
+          ])
+        : []),
+      ...(can('RH')
+        ? people.flatMap(p => [
+            quick(`absence-${p.id}`, `Programar ausencia de ${p.name}`, 'RH · vacaciones, permiso o incapacidad', CalendarPlus, 'programar ausencia vacaciones permiso incapacidad falta', () => onRunIntent({ view: 'RH', action: 'scheduleAbsence', employeeId: p.id })),
+            quick(`records-${p.id}`, `Expediente de ${p.name}`, 'RH · datos del empleado', IdCard, 'expediente ver datos personales ficha empleado', () => onRunIntent({ view: 'RH', action: 'expediente', employeeId: p.id })),
+            quick(`history-${p.id}`, `Historial de ausencias de ${p.name}`, 'RH · faltas, vacaciones y permisos', CalendarClock, 'historial ausencias faltas vacaciones permisos', () => onRunIntent({ view: 'RH', action: 'absenceHistory', employeeId: p.id }))
+          ])
+        : [])
+    ];
 
     const orderEntries: PaletteEntry[] = [...orders]
       .sort((a, b) => Number(a.status === 'Terminada') - Number(b.status === 'Terminada'))
@@ -150,15 +267,20 @@ export const CommandPalette = ({
     const tokens = normalize(query).split(/\s+/).filter(Boolean);
     const matches = (e: PaletteEntry) => tokens.every(t => e.haystack.includes(t));
 
-    const groups = [viewEntries, orderEntries, itemEntries, peopleEntries].map(list => {
+    const typed = normalize(query).trimStart();
+    // Al refinar ("prestar …") se oculta la acción general que ya se eligió
+    const visibleActions = actionEntries.filter(e => !e.refine || !typed.startsWith(normalize(e.refine).trim()));
+
+    const groups = [viewEntries, visibleActions, quickEntries, orderEntries, itemEntries, peopleEntries].map(list => {
       if (tokens.length === 0) {
-        // Sin texto: vistas y las órdenes activas más recientes
-        return list === viewEntries ? list : list === orderEntries ? list.slice(0, 4) : [];
+        // Sin texto: vistas, acciones y las órdenes activas más recientes
+        if (list === viewEntries || list === visibleActions) return list;
+        return list === orderEntries ? list.slice(0, 4) : [];
       }
       return list.filter(matches).slice(0, MAX_PER_GROUP);
     });
     return groups.flat();
-  }, [query, views, orders, items, people, onNavigate, onOpenOrder, onOpenInventory, onOpenPerson]);
+  }, [query, views, orders, items, people, loans, allowedViews, isAdmin, onRunIntent, onNavigate, onOpenOrder, onOpenInventory, onOpenPerson]);
 
   useEffect(() => {
     setActiveIndex(0);
@@ -175,6 +297,11 @@ export const CommandPalette = ({
 
   const choose = (entry: PaletteEntry | undefined) => {
     if (!entry) return;
+    if (entry.refine) {
+      setQuery(entry.refine);
+      inputRef.current?.focus();
+      return;
+    }
     onClose();
     entry.run();
   };
@@ -216,7 +343,7 @@ export const CommandPalette = ({
             ref={inputRef}
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Buscar orden, herramienta, persona o vista…"
+            placeholder="Busca o escribe una acción: prestar, PDF, ausencia…"
             aria-label="Buscar"
             aria-controls="palette-results"
             aria-activedescendant={entries[activeIndex] ? `palette-${entries[activeIndex].key}` : undefined}
@@ -290,7 +417,7 @@ export const CommandPalette = ({
           <span>↑ ↓ moverse</span>
           <span>Enter abrir</span>
           <span>Esc cerrar</span>
-          <span className="ml-auto">Órdenes abren su hoja de viajero</span>
+          <span className="ml-auto">Prueba: “prestar”, “exportar”, “expediente”</span>
         </div>
       </div>
     </div>

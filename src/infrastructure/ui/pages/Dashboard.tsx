@@ -25,6 +25,7 @@ import { ConnectionBanner } from '../components/ConnectionBanner';
 import { ViewErrorBoundary } from '../components/ViewErrorBoundary';
 import { ToastBanner, type ToastData } from '../components/ToastBanner';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { dispatchCommandIntent, type CommandIntent } from '../commandIntents';
 
 // Cada pestaña se descarga solo cuando el usuario la abre (code splitting).
 const DashboardOverview = lazy(() =>
@@ -143,6 +144,12 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
   }, []);
 
   const reloadView = useCallback(() => setViewKey(k => k + 1), []);
+
+  // Acción elegida en Ctrl + K: abre la pestaña y la vista abre su modal
+  const runIntent = useCallback((intent: CommandIntent) => {
+    setActiveTab(intent.view);
+    dispatchCommandIntent(intent);
+  }, []);
   const closeTraveler = useCallback(() => setTravelerOrder(null), []);
 
   // Cargar contadores iniciales de Producción e Inventario al iniciar sesión
@@ -519,6 +526,9 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
         views={paletteViews}
         canSeeInventory={canSee('INVENTARIO')}
         canSeePeople={canSee('RH') || canSee('CONTROL')}
+        allowedViews={visibleMenu.map(item => item.id)}
+        isAdmin={user.role === 'Administrador'}
+        onRunIntent={runIntent}
         onNavigate={id => setActiveTab(id as TabId)}
         onOpenOrder={order => setTravelerOrder(order)}
         onOpenInventory={code => {

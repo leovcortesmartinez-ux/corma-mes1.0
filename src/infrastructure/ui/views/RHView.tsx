@@ -6,6 +6,7 @@ import { RefreshCw, Users } from 'lucide-react';
 import { ToastBanner } from '../components/ToastBanner';
 import { SkeletonCards, LoadingLabel } from '../components/Skeleton';
 import { EmptyState } from '../components/EmptyState';
+import { useCommandIntent } from '../commandIntents';
 
 interface EmployeeHR {
   id: string;
@@ -456,6 +457,28 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
     setActiveHistoryEmp(emp);
     setIsHistoryModalOpen(true);
   };
+
+  // Ctrl + K → programar ausencia, abrir expediente o historial de ausencias
+  useCommandIntent(
+    'RH',
+    intent => {
+      if (intent.action === 'scheduleAbsence') {
+        handleOpenNewSchedule();
+        if (intent.employeeId && employees.some(e => e.id === intent.employeeId)) {
+          setFormOperator(intent.employeeId);
+        }
+        return;
+      }
+      const emp = employees.find(e => e.id === intent.employeeId);
+      if (!emp) {
+        showToast('No se encontró a esa persona en el personal.', 'error');
+        return;
+      }
+      if (intent.action === 'expediente') handleOpenExpediente(emp);
+      else handleOpenHistory(emp);
+    },
+    !isLoading
+  );
 
   const handleExpedienteChange = (field: keyof EmployeeHR, value: string) => {
     if (activeExpediente) {

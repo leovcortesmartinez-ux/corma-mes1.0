@@ -6,6 +6,7 @@ import { RefreshCw, UserPlus } from 'lucide-react';
 import { ToastBanner } from '../components/ToastBanner';
 import { SkeletonRows } from '../components/Skeleton';
 import { EmptyState } from '../components/EmptyState';
+import { useCommandIntent } from '../commandIntents';
 
 const userRepository = new FirestoreUserRepository();
 
@@ -162,6 +163,27 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
   };
 
   const selectedUser = users.find(u => u.id === selectedUserId);
+
+  // Ctrl + K → crear, editar o dar de baja una cuenta (siempre pasa por el modal de confirmación)
+  useCommandIntent(
+    'CONTROL',
+    intent => {
+      setContextMenu(null);
+      if (intent.action === 'createAccount') {
+        handleOpenCreate();
+        return;
+      }
+      const target = users.find(u => u.id === intent.userId);
+      if (!target) {
+        showToast('No se encontró esa cuenta. Puede que ya se haya dado de baja.', 'error');
+        return;
+      }
+      setSelectedUserId(target.id);
+      if (intent.action === 'editAccount') handleOpenEdit(target);
+      else setIsDeleteModalOpen(true);
+    },
+    !isLoading
+  );
 
   return (
     <div className="flex flex-col lg:h-[calc(100vh-150px)] relative select-none pb-1" onClick={handleGlobalClick}>

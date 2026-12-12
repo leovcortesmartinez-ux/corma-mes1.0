@@ -13,6 +13,7 @@ import type { User } from '../../../domain/entities/User';
 import type { SystemLogEntry } from '../../services/systemLogger';
 
 import { describeFirestoreError } from '../../services/firestoreErrors';
+import { useCommandIntent } from '../commandIntents';
 
 const workOrderRepository = new FirestoreWorkOrderRepository();
 const inventoryRepository = new FirestoreInventoryRepository();
@@ -181,6 +182,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
     }));
     setIsPdfModalOpen(true);
   };
+
+  // Ctrl + K → "Exportar reporte PDF"
+  useCommandIntent('DASHBOARD', handleOpenPdfModal);
 
   const computeOperatorMetrics = (logsSource: SystemLogEntry[]): OperatorMetric[] => {
     const operatorsList = users.filter(u => u.role === 'Operador');
