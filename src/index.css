@@ -301,6 +301,16 @@
   .traveler-table {
     min-width: 0 !important;
   }
+  .traveler-sheet > section {
+    margin-top: 0.85rem !important;
+  }
+  .traveler-sheet > footer {
+    margin-top: 0.85rem !important;
+  }
+  .traveler-table th,
+  .traveler-table td {
+    height: 1.75rem;
+  }
   .traveler-field,
   .traveler-table tr {
     break-inside: avoid;

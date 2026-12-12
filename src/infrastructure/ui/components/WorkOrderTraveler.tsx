@@ -74,10 +74,10 @@ export const WorkOrderTraveler = ({ order, onClose }: WorkOrderTravelerProps) =>
         className="no-print mx-auto mb-3 flex max-w-[816px] flex-wrap items-center gap-2 rounded-xl bg-white p-2.5 shadow-lg"
         onClick={e => e.stopPropagation()}
       >
-        <p className="min-w-0 flex-1 px-2 text-sm font-extrabold">
+        <p className="hidden min-w-0 flex-1 px-2 text-sm font-extrabold sm:block">
           Hoja de viajero · <span className="font-mono">{order.id}</span>
         </p>
-        <button type="button" onClick={() => window.print()} className="ui-btn-brand">
+        <button type="button" onClick={() => window.print()} className="ui-btn-brand flex-1 sm:flex-none">
           <Printer className="size-[18px]" strokeWidth={2} aria-hidden="true" />
           Imprimir o guardar PDF
         </button>
