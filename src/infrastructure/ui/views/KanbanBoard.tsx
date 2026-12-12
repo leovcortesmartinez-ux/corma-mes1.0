@@ -30,7 +30,7 @@ import { WorkOrderTraveler } from '../components/WorkOrderTraveler';
 import { useSubmitLock } from '../hooks/useSubmitLock';
 import { describeFirestoreError } from '../../services/firestoreErrors';
 import { useCommandIntent } from '../commandIntents';
-import { revealDelay } from '../components/Motion';
+import { FloatingBarSlot, MobileCollapse, revealDelay } from '../components/Motion';
 
 // Nombre de la acción real de cada etapa (botones de tableta)
 const NEXT_ACTION: Record<string, string> = {
@@ -770,8 +770,9 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
 
       {/* BARRA DE ACCIONES SUPERIOR */}
  {/* En teléfono se queda flotando arriba al bajar y se puede plegar */}
+      <FloatingBarSlot open={actionsOpen} reserveOpen={false} className="mb-5 max-sm:sticky max-sm:top-[66px] max-sm:z-[25]">
       <div 
-        className="ui-card mb-5 grid grid-cols-2 gap-2 p-3.5 max-sm:sticky max-sm:top-[66px] max-sm:z-[25] max-sm:shadow-md sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 sm:p-4 sm:px-5" 
+        className={`ui-card grid grid-cols-2 gap-2 p-3.5 max-sm:shadow-md sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 sm:p-4 sm:px-5 transition-[margin,border-radius,padding] duration-500 ease-out-expo motion-reduce:transition-none ${actionsOpen ? '' : 'max-sm:mx-5 max-sm:gap-0 max-sm:rounded-[26px] max-sm:py-1.5'}`} 
         onClick={e => e.stopPropagation()}
       >
         <button
@@ -788,7 +789,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         </button>
         <span className="mr-1 hidden text-sm font-extrabold text-muted sm:inline">Acciones</span>
 
-        <div className={`contents ${actionsOpen ? '' : 'max-sm:hidden'}`}>
+        <MobileCollapse open={actionsOpen} outerClassName="col-span-2" className="grid grid-cols-2 gap-2 pt-1">
         
         <HoldToConfirmButton
           onConfirm={handleRevertPhase}
@@ -879,7 +880,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           </>
         )}
 
-        </div>
+        </MobileCollapse>
 
         <div className="col-span-2 mt-1.5 hidden w-full items-center gap-2 overflow-hidden border-t border-line pt-3 text-sm sm:flex">
           <span className="shrink-0 font-semibold text-muted">Seleccionado:</span>
@@ -893,6 +894,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           )}
         </div>
       </div>
+      </FloatingBarSlot>
 
       {/* ERROR DE CARGA */}
       {loadError && (

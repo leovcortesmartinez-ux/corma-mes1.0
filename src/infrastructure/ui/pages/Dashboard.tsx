@@ -352,7 +352,8 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-canvas font-sans text-ink">
+    <div className="flex h-screen overflow-hidden bg-canvas font-sans text-ink supports-[height:100dvh]:h-dvh">
+      {/* 100dvh = alto visible real: en iPhone 100vh incluye la zona de la barra del navegador y la página se desplazaba entera */}
       {/* MENÚ LATERAL (escritorio y tableta horizontal), colapsable a solo íconos */}
       <aside
         className={`z-10 hidden shrink-0 flex-col gap-7 border-r border-line bg-white py-6 transition-[width] duration-300 ease-out-expo lg:flex ${
@@ -536,7 +537,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
         <main className="mx-auto w-full max-w-[1640px] px-4 pb-28 sm:px-8 sm:pb-8">
           <ViewErrorBoundary key={`${activeTab}-${viewKey}`} onRetry={reloadView}>
           {/* Cada sección entra con un desvanecido suave (solo opacidad: no afecta a sus ventanas) */}
-          <div key={activeTab} className="animate-fadeIn motion-reduce:animate-none">
+          <div key={activeTab} className="ui-fade">
           <Suspense fallback={<ViewSkeleton />}>
             {activeTab === 'DASHBOARD' && (
               <DashboardOverview key={viewKey} onNavigateToHistorial={() => setActiveTab('HISTORIAL')} />
