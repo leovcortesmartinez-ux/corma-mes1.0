@@ -12,6 +12,7 @@ import { EmptyState } from '../components/EmptyState';
 import { useSubmitLock } from '../hooks/useSubmitLock';
 import { describeFirestoreError } from '../../services/firestoreErrors';
 import { useCommandIntent } from '../commandIntents';
+import { GrowBar, revealDelay } from '../components/Motion';
 
 const inventoryRepository = new FirestoreInventoryRepository();
 const loanRepository = new FirestoreLoanRepository();
@@ -708,14 +709,14 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
                   )}
                 </td></tr>
               ) : (
-                filteredInventory.map((item) => {
+                filteredInventory.map((item, index) => {
                   const units = item.unitLives ?? [];
                   const isLowStock = item.category !== 'Máquinas' && item.quantity <= item.minStock;
                   const isLowLife = item.category === 'Herramientas' && units.some(v => v <= 20);
                   const isMachineStopped = item.category === 'Máquinas' && item.status === 'PARADA';
                   const hasAlert = isLowStock || isLowLife || isMachineStopped;
 
-                  let rowClass = "border-b cursor-pointer transition-colors ";
+                  let rowClass = "ui-reveal border-b cursor-pointer transition-colors ";
                   if (selectedItemId === item.id) rowClass += "bg-orange-50 border-orange-200 border-l-4 border-l-orange-500";
                   else if (hasAlert) rowClass += "bg-red-50/70 hover:bg-red-50 border-red-100 border-l-4 border-l-red-600";
                   else rowClass += "hover:bg-slate-50 border-gray-100 border-l-4 border-l-transparent";
@@ -723,6 +724,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
                   return (
                     <tr 
                       key={item.id} 
+                      style={revealDelay(index, 25)}
                       onClick={() => { 
                         setSelectedItemId(item.id); 
                         setSelectedLoanId(null);
@@ -757,10 +759,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
                                 title={`Promedio de ${units.length} ${units.length === 1 ? 'unidad' : 'unidades'}: ${avgLife}%`}
                               >
                                 <div className="w-16 h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                                  <div
-                                    className={`h-full transition-all duration-300 ${avgBarColor}`}
-                                    style={{ width: `${avgLife}%` }}
-                                  />
+                                  <GrowBar percent={avgLife} className={avgBarColor} />
                                 </div>
                                 <span
                                   className={`text-xs font-extrabold ${
@@ -885,16 +884,17 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
                   />
                 </td></tr>
               ) : (
-                loans.map(loan => {
+                loans.map((loan, index) => {
                   const isLoanSelected = selectedLoanId === loan.id;
                   const outLife = loanLifeMap[loan.id] ?? 100;
-                  let loanRowClass = "border-b border-gray-100 cursor-pointer transition-colors ";
+                  let loanRowClass = "ui-reveal border-b border-gray-100 cursor-pointer transition-colors ";
                   if (isLoanSelected) loanRowClass += "bg-orange-50 border-l-4 border-l-orange-500";
                   else loanRowClass += "hover:bg-slate-50 border-l-4 border-l-transparent";
 
                   return (
                     <tr 
                       key={loan.id} 
+                      style={revealDelay(index, 30)}
                       onClick={() => {
                         setSelectedLoanId(loan.id);
                         setSelectedItemId(null);

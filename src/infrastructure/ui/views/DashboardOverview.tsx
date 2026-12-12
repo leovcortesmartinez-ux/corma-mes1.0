@@ -14,6 +14,7 @@ import type { SystemLogEntry } from '../../services/systemLogger';
 
 import { describeFirestoreError } from '../../services/firestoreErrors';
 import { useCommandIntent } from '../commandIntents';
+import { CountUp, revealDelay, useMountedFlag } from '../components/Motion';
 
 const workOrderRepository = new FirestoreWorkOrderRepository();
 const inventoryRepository = new FirestoreInventoryRepository();
@@ -77,6 +78,9 @@ const escapeHtml = (unsafe: string): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
 
+// Circunferencia de la máscara que dibuja el pastel (r = 47)
+const PIE_SWEEP_CIRC = 2 * Math.PI * 47;
+
 export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigateToHistorial }) => {
   const now = new Date();
   const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth());
@@ -88,6 +92,12 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
   const [users, setUsers] = useState<User[]>([]);
   const [periodLogs, setPeriodLogs] = useState<SystemLogEntry[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  // Animaciones de entrada: se repiten solo cuando termina una carga
+  const [revealKey, setRevealKey] = useState(0);
+  useEffect(() => {
+    if (!isLoading) setRevealKey(k => k + 1);
+  }, [isLoading]);
+  const barsReady = useMountedFlag(revealKey) && !isLoading;
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [isPdfModalOpen, setIsPdfModalOpen] = useState<boolean>(false);
@@ -1127,12 +1137,13 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           { label: 'Herramientas prestadas', short: 'Prestadas', value: kpis.loanedTools, unit: 'en mano', icon: Wrench, iconTone: 'bg-orange-500/12 text-orange-700', valueTone: 'text-ink' },
           { label: 'Máquinas paradas', short: 'Máq. paradas', value: kpis.stoppedMachines, unit: 'inactivas', icon: OctagonX, iconTone: 'bg-red-600/10 text-red-700', valueTone: 'text-red-600' },
           { label: 'Alertas de inventario', short: 'Alertas', value: kpis.lowStockAlerts, unit: 'bajo mínimo', icon: TriangleAlert, iconTone: 'bg-amber-500/15 text-amber-700', valueTone: 'text-amber-600' }
-        ].map(kpi => {
+        ].map((kpi, index) => {
           const KpiIcon = kpi.icon;
           return (
             <div
               key={kpi.label}
-              className="rounded-xl border border-line bg-white p-3 shadow-sm sm:rounded-2xl sm:p-5"
+              style={revealDelay(index, 60)}
+              className="ui-reveal rounded-xl border border-line bg-white p-3 shadow-sm sm:rounded-2xl sm:p-5"
               title={`${kpi.label}: ${kpi.value} ${kpi.unit}`}
             >
               <div className="flex items-center justify-between gap-2 sm:mb-3 sm:gap-3">
@@ -1140,11 +1151,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                 <span className={`grid size-9 shrink-0 place-items-center rounded-full sm:size-10 ${kpi.iconTone}`} aria-hidden="true">
                   <KpiIcon className="size-[18px] sm:size-5" strokeWidth={2} />
                 </span>
-                <span className={`text-[28px] font-extrabold leading-none tracking-tight sm:hidden ${kpi.valueTone}`}>{kpi.value}</span>
+                <span className={`text-[28px] font-extrabold leading-none tracking-tight sm:hidden ${kpi.valueTone}`}><CountUp value={kpi.value} /></span>
               </div>
               <div className="mt-1.5 truncate text-xs font-bold text-muted sm:hidden">{kpi.short}</div>
               <div className="hidden items-baseline gap-2 sm:flex">
-                <span className={`text-4xl font-extrabold tracking-tight ${kpi.valueTone}`}>{kpi.value}</span>
+                <span className={`text-4xl font-extrabold tracking-tight ${kpi.valueTone}`}><CountUp value={kpi.value} /></span>
                 <span className="text-sm font-medium text-muted">{kpi.unit}</span>
               </div>
             </div>
@@ -1154,12 +1165,29 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
 
       {/* FILA 2: DISTRIBUCIÓN DEL KANBAN + TOP 5 OPERADORES */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-5 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col justify-between relative">
+        <div style={revealDelay(2, 60)} className="ui-reveal lg:col-span-5 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col justify-between relative">
           <h2 className="text-base font-extrabold text-ink mb-2">Distribución del Kanban</h2>
 
           <div className="flex-1 flex flex-col items-center justify-center relative my-1">
-            <svg viewBox="0 0 220 220" className="w-52 h-52 overflow-visible">
-              {renderPieSlices()}
+            {/* Se dibuja en sentido del reloj con una máscara que barre el círculo */}
+            <svg key={revealKey} viewBox="0 0 220 220" className="w-52 h-52 overflow-visible">
+              <defs>
+                <mask id="kanban-pie-sweep">
+                  <circle
+                    cx={110}
+                    cy={110}
+                    r={47}
+                    fill="none"
+                    stroke="#ffffff"
+                    strokeWidth={96}
+                    strokeDasharray={PIE_SWEEP_CIRC}
+                    transform="rotate(-45 110 110)"
+                    className="ui-pie-sweep"
+                    style={{ '--pie-circ': PIE_SWEEP_CIRC } as React.CSSProperties}
+                  />
+                </mask>
+              </defs>
+              <g mask="url(#kanban-pie-sweep)">{renderPieSlices()}</g>
             </svg>
 
             {(hoveredSlice || kanbanDistribution.slices.length === 1) && (
@@ -1202,7 +1230,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           </div>
         </div>
 
-        <div className="lg:col-span-7 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col">
+        <div style={revealDelay(3, 60)} className="ui-reveal lg:col-span-7 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col">
           <h2 className="text-base font-extrabold text-ink mb-4">Top 5 Operadores (Eficiencia %)</h2>
 
           <div className="flex-1 flex flex-col justify-end pt-4">
@@ -1226,18 +1254,19 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                 </div>
               ) : (
                 <div className="w-full h-full grid grid-flow-col auto-cols-fr gap-4 items-end z-10 px-4">
-                  {top5Operators.map(op => (
+                  {top5Operators.map((op, index) => (
                     <div key={op.id} className="h-full flex flex-col justify-end items-center relative group">
                       <div className="absolute inset-y-0 w-px bg-gray-100 -z-10" />
 
                       <span className="text-xs font-extrabold text-slate-800 mb-1">
-                        {op.efficiency}%
+                        <CountUp value={op.efficiency} suffix="%" />
                       </span>
 
                       <div
-                        className="w-12 max-w-[70%] bg-slate-800 group-hover:bg-orange-600 rounded-t transition-colors duration-300"
+                        className="ui-grow w-12 max-w-[70%] bg-slate-800 group-hover:bg-orange-600 rounded-t"
                         style={{
-                          height: op.efficiency > 0 ? `${op.efficiency}%` : '2px'
+                          ...revealDelay(index, 80),
+                          height: !barsReady ? '0%' : op.efficiency > 0 ? `${op.efficiency}%` : '2px'
                         }}
                         title={`${op.name}: ${op.efficiency}% eficiencia`}
                       />
@@ -1256,7 +1285,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
 
       {/* FILA 3: TABLA DE POSICIONES + MOVIMIENTOS DEL PERÍODO */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-8 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col">
+        <div style={revealDelay(4, 60)} className="ui-reveal lg:col-span-8 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col">
           <h2 className="text-base font-extrabold text-ink mb-4">Tabla de posiciones del Período</h2>
 
           <div className="space-y-2.5 flex-1">
@@ -1265,10 +1294,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                 No hay operadores registrados para evaluar en este período.
               </p>
             ) : (
-              operatorMetrics.map(op => (
+              operatorMetrics.map((op, index) => (
                 <div
-                  key={op.id}
-                  className="border border-gray-200 rounded-lg px-5 py-3.5 bg-white hover:bg-slate-50 transition flex justify-between items-center gap-4"
+                  key={`${op.id}-${revealKey}`}
+                  style={revealDelay(index)}
+                  className="ui-reveal border border-gray-200 rounded-lg px-5 py-3.5 bg-white hover:bg-slate-50 transition flex justify-between items-center gap-4"
                 >
                   <div className="min-w-0">
                     <h3 className="text-sm font-extrabold text-slate-900 truncate">{op.name}</h3>
@@ -1278,7 +1308,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                   </div>
 
                   <span className="text-lg font-extrabold text-slate-900 shrink-0">
-                    {op.efficiency}%
+                    <CountUp value={op.efficiency} suffix="%" />
                   </span>
                 </div>
               ))
@@ -1286,7 +1316,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           </div>
         </div>
 
-        <div className="lg:col-span-4 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col justify-between">
+        <div style={revealDelay(5, 60)} className="ui-reveal lg:col-span-4 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col justify-between">
           <div>
             <h2 className="text-base font-extrabold text-ink mb-3">Movimientos del Período</h2>
 
@@ -1296,10 +1326,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                   Sin movimientos registrados en {MONTHS[selectedMonth]} {selectedYear}.
                 </p>
               ) : (
-                periodLogs.slice(0, 20).map(log => (
+                periodLogs.slice(0, 20).map((log, index) => (
                   <div
-                    key={log.id}
-                    className="border border-gray-200 rounded-md p-2.5 bg-slate-50/60 hover:bg-slate-50 transition"
+                    key={`${log.id}-${revealKey}`}
+                    style={revealDelay(index, 30)}
+                    className="ui-reveal border border-gray-200 rounded-md p-2.5 bg-slate-50/60 hover:bg-slate-50 transition"
                   >
                     <span className="block text-xs font-extrabold text-slate-700 uppercase tracking-wide">
                       {log.action}

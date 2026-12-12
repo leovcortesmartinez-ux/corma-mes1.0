@@ -7,6 +7,7 @@ import { ToastBanner } from '../components/ToastBanner';
 import { SkeletonRows } from '../components/Skeleton';
 import { EmptyState } from '../components/EmptyState';
 import { useCommandIntent } from '../commandIntents';
+import { revealDelay } from '../components/Motion';
 
 const userRepository = new FirestoreUserRepository();
 
@@ -250,15 +251,16 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
                   />
                 </td></tr>
               ) : (
-                users.map((user) => {
+                users.map((user, index) => {
                   const isSelected = selectedUserId === user.id;
-                  let rowClass = "border-b cursor-pointer transition-colors ";
+                  let rowClass = "ui-reveal border-b cursor-pointer transition-colors ";
                   if (isSelected) rowClass += "bg-orange-50 border-orange-200 border-l-4 border-l-orange-500";
                   else rowClass += "hover:bg-slate-50 border-gray-100 border-l-4 border-l-transparent";
 
                   return (
                     <tr 
                       key={user.id} 
+                      style={revealDelay(index, 30)}
                       onClick={(e) => { 
                         e.stopPropagation();
                         setSelectedUserId(user.id); 

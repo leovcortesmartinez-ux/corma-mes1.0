@@ -535,6 +535,8 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
         {/* ÁREA DE TRABAJO DINÁMICA */}
         <main className="mx-auto w-full max-w-[1640px] px-4 pb-28 sm:px-8 sm:pb-8">
           <ViewErrorBoundary key={`${activeTab}-${viewKey}`} onRetry={reloadView}>
+          {/* Cada sección entra con un desvanecido suave (solo opacidad: no afecta a sus ventanas) */}
+          <div key={activeTab} className="animate-fadeIn motion-reduce:animate-none">
           <Suspense fallback={<ViewSkeleton />}>
             {activeTab === 'DASHBOARD' && (
               <DashboardOverview key={viewKey} onNavigateToHistorial={() => setActiveTab('HISTORIAL')} />
@@ -564,6 +566,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
 
             {activeTab === 'HISTORIAL' && <HistorialView key={viewKey} />}
           </Suspense>
+          </div>
           </ViewErrorBoundary>
         </main>
       </div>

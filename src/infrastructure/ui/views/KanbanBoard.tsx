@@ -30,6 +30,7 @@ import { WorkOrderTraveler } from '../components/WorkOrderTraveler';
 import { useSubmitLock } from '../hooks/useSubmitLock';
 import { describeFirestoreError } from '../../services/firestoreErrors';
 import { useCommandIntent } from '../commandIntents';
+import { revealDelay } from '../components/Motion';
 
 // Nombre de la acción real de cada etapa (botones de tableta)
 const NEXT_ACTION: Record<string, string> = {
@@ -975,10 +976,12 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                     </span>
                   </div>
                 )}
-                {columnOrders.map(wo => (
-                  <DraggableCard key={wo.id} id={wo.id} disabled={!canActOn(wo) || isSubmitting}>
-                    {renderCard(wo)}
-                  </DraggableCard>
+                {columnOrders.map((wo, index) => (
+                  <div key={wo.id} className="ui-reveal" style={revealDelay(index, 60)}>
+                    <DraggableCard id={wo.id} disabled={!canActOn(wo) || isSubmitting}>
+                      {renderCard(wo)}
+                    </DraggableCard>
+                  </div>
                 ))}
               </div>
             </DroppableColumn>
