@@ -42,9 +42,11 @@ export const ACTION_SHORTCUTS: ActionShortcut[] = [
   { key: 'return', letter: 'd', view: 'INVENTARIO', refine: 'devolver ' },
   { key: 'add-item', letter: 'r', view: 'INVENTARIO', intent: { view: 'INVENTARIO', action: 'addItem' } },
   { key: 'new-account', letter: 'u', view: 'CONTROL', intent: { view: 'CONTROL', action: 'createAccount' } },
+  { key: 'edit-account', letter: 'm', view: 'CONTROL', refine: 'editar cuenta ' },
   { key: 'drop-account', letter: 'b', view: 'CONTROL', refine: 'dar de baja ' },
   { key: 'absence', letter: 'a', view: 'RH', intent: { view: 'RH', action: 'scheduleAbsence' } },
-  { key: 'records', letter: 'x', view: 'RH', refine: 'expediente ' }
+  { key: 'records', letter: 'x', view: 'RH', refine: 'expediente ' },
+  { key: 'absence-history', letter: 'h', view: 'RH', refine: 'historial de ausencias ' }
 ];
 
 export const isMacPlatform = () =>

@@ -25,6 +25,7 @@ import { ConnectionBanner } from '../components/ConnectionBanner';
 import { ViewErrorBoundary } from '../components/ViewErrorBoundary';
 import { ToastBanner, type ToastData } from '../components/ToastBanner';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { useEscapeClosesModals } from '../hooks/useEscapeClosesModals';
 import { dispatchCommandIntent, type CommandIntent } from '../commandIntents';
 import { ACTION_SHORTCUTS, VIEW_SHORTCUTS, digitFromEvent, isMacPlatform, isTypingOrModalOpen, viewShortcutLabel } from '../shortcuts';
 
@@ -89,6 +90,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
   const [viewKey, setViewKey] = useState(0);
   const [shellToast, setShellToast] = useState<ToastData | null>(null);
   const isOnline = useOnlineStatus();
+  useEscapeClosesModals();
 
   // Barra lateral colapsable en escritorio (se recuerda en este equipo)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
@@ -465,6 +467,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
         {/* MENÚ DESPLEGABLE (tableta vertical y teléfono) */}
         <div
           className={`fixed inset-0 z-50 lg:hidden ${menuOpen ? '' : 'pointer-events-none'}`}
+          data-esc-ignore
           aria-hidden={!menuOpen}
         >
           <div
