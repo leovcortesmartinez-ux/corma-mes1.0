@@ -11,6 +11,8 @@ import { SkeletonRows, LoadingLabel } from '../components/Skeleton';
 import { EmptyState } from '../components/EmptyState';
 import { useSubmitLock } from '../hooks/useSubmitLock';
 import { describeFirestoreError } from '../../services/firestoreErrors';
+import { useCommandIntent } from '../commandIntents';
+import { GrowBar, revealDelay } from '../components/Motion';
 
 const inventoryRepository = new FirestoreInventoryRepository();
 const loanRepository = new FirestoreLoanRepository();
@@ -359,10 +361,12 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
     setFormMachineStatus('OPERATIVA');
   };
 
-  const handleOpenLoan = () => {
-    if (!selectedItem) { showToast('Selecciona una herramienta.', 'error'); return; }
-    if (selectedItem.category !== 'Herramientas') { showToast('Solo las herramientas se pueden prestar.', 'error'); return; }
-    if (selectedItem.quantity <= 0 || selectedItem.unitLives.length === 0) {
+  const handleOpenLoan = () => openLoanFor(selectedItem);
+
+  const openLoanFor = (item: InventoryItem | undefined) => {
+    if (!item) { showToast('Selecciona una herramienta.', 'error'); return; }
+    if (item.category !== 'Herramientas') { showToast('Solo las herramientas se pueden prestar.', 'error'); return; }
+    if (item.quantity <= 0 || item.unitLives.length === 0) {
       showToast('No hay unidades disponibles en stock.', 'error');
       return;
     }
@@ -402,10 +406,12 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
     } catch (error: any) { showToast(`Error: ${error.message}`, 'error'); }
   };
 
-  const handleOpenConsume = () => {
-    if (!selectedItem) { showToast('Selecciona un material.', 'error'); return; }
-    if (selectedItem.category !== 'Materiales') { showToast('Solo los materiales se pueden consumir.', 'error'); return; }
-    if (selectedItem.quantity <= 0) { showToast('No hay stock disponible.', 'error'); return; }
+  const handleOpenConsume = () => openConsumeFor(selectedItem);
+
+  const openConsumeFor = (item: InventoryItem | undefined) => {
+    if (!item) { showToast('Selecciona un material.', 'error'); return; }
+    if (item.category !== 'Materiales') { showToast('Solo los materiales se pueden consumir.', 'error'); return; }
+    if (item.quantity <= 0) { showToast('No hay stock disponible.', 'error'); return; }
     setConsumeQuantity(1); setConsumeProject(''); setIsConsumeModalOpen(true);
   };
 
@@ -430,11 +436,11 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
     } catch (error: any) { showToast(`Error: ${error.message}`, 'error'); }
   };
 
-  const handleOpenReturn = () => {
+  const handleOpenReturn = () => openReturnFor(selectedLoanId);
+
+  const openReturnFor = (loanId: string | null) => {
     if (loans.length === 0) { showToast('No hay préstamos activos.', 'error'); return; }
-    if (!selectedLoanId) {
-      setSelectedLoanId(loans[0].id);
-    }
+    setSelectedLoanId(loanId && loans.some(l => l.id === loanId) ? loanId : loans[0].id);
     setReturnStatus('ok');
     setReturnWear(1);
     setReturnComments('');
@@ -493,6 +499,40 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
   };
 
   // Bloqueo de doble envío: un doble toque no puede registrar dos veces
+  // Ctrl + K → prestar, consumir, devolver o registrar. Solo abre el modal de
+  // siempre; el guardado (stock, vida útil y bitácora) sigue siendo el mismo.
+  useCommandIntent(
+    'INVENTARIO',
+    intent => {
+      setContextMenu(null);
+      setLoanContextMenu(null);
+      if (intent.action === 'addItem') {
+        resetForm();
+        setIsAddModalOpen(true);
+        return;
+      }
+      if (intent.action === 'return') {
+        if (!loans.some(l => l.id === intent.loanId)) {
+          showToast('Ese préstamo ya no está activo.', 'error');
+          return;
+        }
+        openReturnFor(intent.loanId);
+        return;
+      }
+      const item = inventory.find(i => i.id === intent.itemId);
+      if (!item) {
+        showToast('No se encontró ese artículo en el inventario.', 'error');
+        return;
+      }
+      setSelectedItemId(item.id);
+      setFilterCategory('Todos');
+      setSearchTerm(item.code);
+      if (intent.action === 'loan') openLoanFor(item);
+      else openConsumeFor(item);
+    },
+    !isLoading
+  );
+
   const handleAddItem = (e: React.FormEvent) => {
     e.preventDefault();
     return runLocked(() => handleAddItemImpl(e));
@@ -669,14 +709,14 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
                   )}
                 </td></tr>
               ) : (
-                filteredInventory.map((item) => {
+                filteredInventory.map((item, index) => {
                   const units = item.unitLives ?? [];
                   const isLowStock = item.category !== 'Máquinas' && item.quantity <= item.minStock;
                   const isLowLife = item.category === 'Herramientas' && units.some(v => v <= 20);
                   const isMachineStopped = item.category === 'Máquinas' && item.status === 'PARADA';
                   const hasAlert = isLowStock || isLowLife || isMachineStopped;
 
-                  let rowClass = "border-b cursor-pointer transition-colors ";
+                  let rowClass = "ui-reveal border-b cursor-pointer transition-colors ";
                   if (selectedItemId === item.id) rowClass += "bg-orange-50 border-orange-200 border-l-4 border-l-orange-500";
                   else if (hasAlert) rowClass += "bg-red-50/70 hover:bg-red-50 border-red-100 border-l-4 border-l-red-600";
                   else rowClass += "hover:bg-slate-50 border-gray-100 border-l-4 border-l-transparent";
@@ -684,6 +724,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
                   return (
                     <tr 
                       key={item.id} 
+                      style={revealDelay(index, 25)}
                       onClick={() => { 
                         setSelectedItemId(item.id); 
                         setSelectedLoanId(null);
@@ -718,10 +759,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
                                 title={`Promedio de ${units.length} ${units.length === 1 ? 'unidad' : 'unidades'}: ${avgLife}%`}
                               >
                                 <div className="w-16 h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                                  <div
-                                    className={`h-full transition-all duration-300 ${avgBarColor}`}
-                                    style={{ width: `${avgLife}%` }}
-                                  />
+                                  <GrowBar percent={avgLife} className={avgBarColor} />
                                 </div>
                                 <span
                                   className={`text-xs font-extrabold ${
@@ -846,16 +884,17 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
                   />
                 </td></tr>
               ) : (
-                loans.map(loan => {
+                loans.map((loan, index) => {
                   const isLoanSelected = selectedLoanId === loan.id;
                   const outLife = loanLifeMap[loan.id] ?? 100;
-                  let loanRowClass = "border-b border-gray-100 cursor-pointer transition-colors ";
+                  let loanRowClass = "ui-reveal border-b border-gray-100 cursor-pointer transition-colors ";
                   if (isLoanSelected) loanRowClass += "bg-orange-50 border-l-4 border-l-orange-500";
                   else loanRowClass += "hover:bg-slate-50 border-l-4 border-l-transparent";
 
                   return (
                     <tr 
                       key={loan.id} 
+                      style={revealDelay(index, 30)}
                       onClick={() => {
                         setSelectedLoanId(loan.id);
                         setSelectedItemId(null);

@@ -6,6 +6,8 @@ import { RefreshCw, Users } from 'lucide-react';
 import { ToastBanner } from '../components/ToastBanner';
 import { SkeletonCards, LoadingLabel } from '../components/Skeleton';
 import { EmptyState } from '../components/EmptyState';
+import { useCommandIntent } from '../commandIntents';
+import { revealDelay } from '../components/Motion';
 
 interface EmployeeHR {
   id: string;
@@ -457,6 +459,28 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
     setIsHistoryModalOpen(true);
   };
 
+  // Ctrl + K → programar ausencia, abrir expediente o historial de ausencias
+  useCommandIntent(
+    'RH',
+    intent => {
+      if (intent.action === 'scheduleAbsence') {
+        handleOpenNewSchedule();
+        if (intent.employeeId && employees.some(e => e.id === intent.employeeId)) {
+          setFormOperator(intent.employeeId);
+        }
+        return;
+      }
+      const emp = employees.find(e => e.id === intent.employeeId);
+      if (!emp) {
+        showToast('No se encontró a esa persona en el personal.', 'error');
+        return;
+      }
+      if (intent.action === 'expediente') handleOpenExpediente(emp);
+      else handleOpenHistory(emp);
+    },
+    !isLoading
+  );
+
   const handleExpedienteChange = (field: keyof EmployeeHR, value: string) => {
     if (activeExpediente) {
       setActiveExpediente({ ...activeExpediente, [field]: value });
@@ -613,13 +637,13 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
               </div>
             )}
 
-            {employees.map(emp => {
+            {employees.map((emp, index) => {
               const stats = calculateSeniorityAndVacations(emp.hireDate);
               const available = Math.max(0, stats.totalDays - emp.vacationsTaken);
               const bdayInfo = getBirthdayInfo(emp.birthDate);
 
               return (
-                <div key={emp.id} className="rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-5">
+                <div key={emp.id} style={revealDelay(index, 60)} className="ui-reveal rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-5">
                   <div className="mb-1 flex flex-col-reverse items-start justify-between gap-2 sm:flex-row">
                     <div>
                       <div className="flex items-center gap-2.5 flex-wrap">
@@ -816,7 +840,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
               {scheduledAbsences.length === 0 ? (
                 <p className="text-xs text-slate-400 italic">No hay ausencias pendientes por confirmar.</p>
               ) : (
-                scheduledAbsences.map(abs => {
+                scheduledAbsences.map((abs, index) => {
                   const empName = employees.find(e => e.id === abs.employeeId)?.name || 'Operador';
                   const borderAndText =
                     abs.type === 'Vacaciones'
@@ -828,7 +852,8 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                   return (
                     <div
                       key={abs.id}
-                      className={`bg-white border border-gray-200 border-l-4 p-3 rounded-lg shadow-2xs flex justify-between items-center gap-2 ${borderAndText}`}
+                      style={revealDelay(index, 40)}
+                      className={`ui-reveal bg-white border border-gray-200 border-l-4 p-3 rounded-lg shadow-2xs flex justify-between items-center gap-2 ${borderAndText}`}
                     >
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-extrabold text-slate-900 truncate">{empName}</p>

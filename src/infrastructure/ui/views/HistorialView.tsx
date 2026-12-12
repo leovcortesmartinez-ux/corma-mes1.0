@@ -6,6 +6,7 @@ import { History, RefreshCw, TriangleAlert } from 'lucide-react';
 import { SkeletonRows } from '../components/Skeleton';
 import { EmptyState } from '../components/EmptyState';
 import { describeFirestoreError } from '../../services/firestoreErrors';
+import { revealDelay } from '../components/Motion';
 
 const MONTHS = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -242,10 +243,11 @@ export const HistorialView: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                filteredAndSortedLogs.map(log => (
+                filteredAndSortedLogs.map((log, index) => (
                   <tr
                     key={log.id}
-                    className="odd:bg-white even:bg-slate-50/70 hover:bg-slate-100/70 transition-colors"
+                    style={revealDelay(index, 20)}
+                    className="ui-reveal odd:bg-white even:bg-slate-50/70 hover:bg-slate-100/70 transition-colors"
                   >
                     <td data-label="Fecha y hora" className="py-2 px-3 font-mono text-xs text-slate-600 whitespace-nowrap">
                       {formatDateTime(log.timestamp)}

@@ -29,6 +29,8 @@ import { HoldToConfirmButton } from '../components/HoldToConfirmButton';
 import { WorkOrderTraveler } from '../components/WorkOrderTraveler';
 import { useSubmitLock } from '../hooks/useSubmitLock';
 import { describeFirestoreError } from '../../services/firestoreErrors';
+import { useCommandIntent } from '../commandIntents';
+import { revealDelay } from '../components/Motion';
 
 // Nombre de la acción real de cada etapa (botones de tableta)
 const NEXT_ACTION: Record<string, string> = {
@@ -51,6 +53,7 @@ const COLUMN_DOT: Record<string, string> = {
 };
 
 const STAGES = ['Pendiente', 'Asignado', 'Trabajando', 'Inspección'] as const;
+type Stage = typeof STAGES[number];
 
 // La columna destino es la que está bajo el dedo/puntero; si no hay ninguna, la que más se cruza
 const collisionDetection: CollisionDetection = args => {
@@ -79,7 +82,8 @@ const DraggableCard = ({ id, disabled, children }: { id: string; disabled: boole
 /** Columna que recibe tarjetas; se resalta cuando una tarjeta pasa encima. */
 const DroppableColumn = ({ id, className, children }: { id: string; className: string; children: ReactNode }) => {
   const { setNodeRef, isOver, active } = useDroppable({ id });
-  const highlight = active && isOver ? 'ring-2 ring-orange-500 ring-offset-2 ring-offset-canvas bg-orange-100/70' : '';
+  // Borde por dentro (inset): el contenedor con scroll horizontal no lo recorta
+  const highlight = active && isOver ? 'ring-2 ring-inset ring-orange-500 bg-orange-100/70' : '';
   return (
     <div ref={setNodeRef} className={`${className} ${highlight}`}>
       {children}
@@ -124,6 +128,8 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   const [travelerOrder, setTravelerOrder] = useState<WorkOrder | null>(null);
   const { isSubmitting, runLocked } = useSubmitLock();
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  // Columna que se muestra mientras se guarda un movimiento por arrastre
+  const [optimisticStatus, setOptimisticStatus] = useState<Record<string, Stage>>({});
   // Teléfono: barra de acciones plegable y columnas plegables
   const [actionsOpen, setActionsOpen] = useState(false);
   const [collapsedColumns, setCollapsedColumns] = useState<Record<string, boolean>>({});
@@ -247,12 +253,15 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
 
   // Un paso adelante: misma transición de dominio, mismo guardado y misma bitácora
   // que el botón Siguiente (las métricas de operador cuentan un AVANZAR por paso).
-  const stepForward = async (order: WorkOrder) => {
+  const applyForward = (order: WorkOrder) => {
     if (order.status === 'Pendiente') order.assign();
     else if (order.status === 'Asignado') order.startMachining();
     else if (order.status === 'Trabajando') order.sendToInspection();
     else throw new Error('Para cerrar una orden en Inspección usa "Terminar trabajo".');
+  };
 
+  const stepForward = async (order: WorkOrder) => {
+    applyForward(order);
     await workOrderRepository.save(order);
     await logSystemEvent(
       'KANBAN',
@@ -299,30 +308,53 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   const canActOn = (order: WorkOrder) =>
     userRole === 'Administrador' || (userRole === 'Operador' && order.assignedOperators.includes(userName));
 
-  // Arrastrar y soltar: mueve la orden etapa por etapa con stepForward/stepBack
-  const moveOrderToStage = (order: WorkOrder, target: string) => runLocked(async () => {
-    const targetIndex = STAGES.indexOf(target as typeof STAGES[number]);
-    const fromIndex = STAGES.indexOf(order.status as typeof STAGES[number]);
+  // Arrastrar y soltar: la tarjeta aparece de inmediato en la columna destino
+  // (actualización optimista). El paso por las etapas intermedias se aplica solo
+  // en los datos con las mismas reglas de dominio (BR-02), se guarda la orden en
+  // UNA sola escritura y se registra un AVANZAR/RETROCEDER por etapa en la
+  // bitácora, igual que con los botones, para no alterar las métricas.
+  const moveOrderToStage = (order: WorkOrder, target: Stage) => runLocked(async () => {
+    const targetIndex = STAGES.indexOf(target);
+    const fromIndex = STAGES.indexOf(order.status as Stage);
     if (targetIndex < 0 || fromIndex < 0 || targetIndex === fromIndex) return;
     if (!canActOn(order)) {
       showToast('Solo el administrador o el operador asignado pueden mover esta orden.', 'error');
       return;
     }
+
+    // Copia de trabajo: el estado en pantalla no se toca hasta confirmar
+    const draft = Object.assign(Object.create(Object.getPrototypeOf(order)), order, {
+      assignedOperators: [...order.assignedOperators]
+    }) as WorkOrder;
+    const steps: { action: 'AVANZAR' | 'RETROCEDER'; detail: string }[] = [];
+
+    setSelectedId(order.id);
+    setOptimisticStatus(prev => ({ ...prev, [order.id]: target }));
     try {
-      setSelectedId(order.id);
-      while (STAGES.indexOf(order.status as typeof STAGES[number]) < targetIndex) {
-        await stepForward(order);
-        setWorkOrders(prev => [...prev]); // refleja cada paso de inmediato
+      while (STAGES.indexOf(draft.status as Stage) < targetIndex) {
+        applyForward(draft);
+        steps.push({ action: 'AVANZAR', detail: `avanzó de fase (${draft.status.toLowerCase()}) el trabajo: ${draft.partName}` });
       }
-      while (STAGES.indexOf(order.status as typeof STAGES[number]) > targetIndex) {
-        await stepBack(order);
-        setWorkOrders(prev => [...prev]);
+      while (STAGES.indexOf(draft.status as Stage) > targetIndex) {
+        draft.revert();
+        steps.push({ action: 'RETROCEDER', detail: `se regresó a la fase anterior (${draft.status.toLowerCase()}) el trabajo: ${draft.partName}` });
       }
-      showToast(`"${order.partName}" se movió a ${order.status}.`, 'success');
+
+      await workOrderRepository.save(draft);
+      for (const step of steps) {
+        await logSystemEvent('KANBAN', step.action, userName, step.detail);
+      }
+      setWorkOrders(prev => prev.map(wo => (wo.id === draft.id ? draft : wo)));
+      showToast(`"${draft.partName}" se movió a ${draft.status}.`, 'success');
     } catch (error: any) {
       showToast(`Error: ${error.message}`, 'error');
     } finally {
       await loadOrders();
+      setOptimisticStatus(prev => {
+        const next = { ...prev };
+        delete next[order.id];
+        return next;
+      });
     }
   });
 
@@ -337,7 +369,8 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
     const order = workOrders.find(wo => wo.id === event.active.id);
     const target = event.over?.id;
     if (!order || !target || target === order.status) return;
-    moveOrderToStage(order, String(target));
+    if (!STAGES.includes(target as Stage)) return;
+    moveOrderToStage(order, target as Stage);
   };
 
   const closeFinishModal = () => {
@@ -572,6 +605,15 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
     setMaterialType(''); setQuantity(1); setCustomerPhone(''); setCustomerEmail('');
     setIsModalOpen(true);
   };
+
+  // Ctrl + K → "Crear orden de trabajo"
+  useCommandIntent('PRODUCCION', () => {
+    if (userRole !== 'Administrador') {
+      showToast('Solo el administrador puede crear órdenes de trabajo.', 'error');
+      return;
+    }
+    openNewOrder();
+  });
 
   const handleContextMenu = (e: React.MouseEvent, id?: string) => {
     e.preventDefault();
@@ -891,7 +933,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         onContextMenu={(e) => handleContextMenu(e)}
       >
         {columns.map(col => {
-          const columnOrders = activeOrders.filter(wo => wo.status === col);
+          const columnOrders = activeOrders.filter(wo => (optimisticStatus[wo.id] ?? wo.status) === col);
           const count = columnOrders.length;
           const isCollapsed = !!collapsedColumns[col];
 
@@ -923,7 +965,8 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                 />
               </button>
               
-              <div className={`flex-1 space-y-3 overflow-y-auto pr-0.5 ${isCollapsed ? 'max-sm:hidden' : ''}`}>
+              {/* -mx/-my + px/py: margen interno para que el borde y el halo de la tarjeta seleccionada no se corten */}
+              <div className={`-mx-1.5 -mb-1.5 flex-1 space-y-3 overflow-y-auto px-1.5 pb-1.5 pt-0.5 ${isCollapsed ? 'max-sm:hidden' : ''}`}>
                 {isLoading && <SkeletonCards count={col === 'Pendiente' ? 3 : 2} />}
                 {!isLoading && count === 0 && activeOrders.length > 0 && (
                   <div className="flex flex-col items-center gap-1.5 rounded-xl border-2 border-dashed border-[#D9CEC5] px-3 py-6 text-center text-muted">
@@ -933,10 +976,12 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                     </span>
                   </div>
                 )}
-                {columnOrders.map(wo => (
-                  <DraggableCard key={wo.id} id={wo.id} disabled={!canActOn(wo) || isSubmitting}>
-                    {renderCard(wo)}
-                  </DraggableCard>
+                {columnOrders.map((wo, index) => (
+                  <div key={wo.id} className="ui-reveal" style={revealDelay(index, 60)}>
+                    <DraggableCard id={wo.id} disabled={!canActOn(wo) || isSubmitting}>
+                      {renderCard(wo)}
+                    </DraggableCard>
+                  </div>
                 ))}
               </div>
             </DroppableColumn>

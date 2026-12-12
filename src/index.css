@@ -320,3 +320,38 @@
     print-color-adjust: exact;
   }
 }
+
+/* ── Animaciones de entrada (al terminar de cargar) ─────────────────── */
+@keyframes uiReveal {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes uiPieSweep {
+  from { stroke-dashoffset: var(--pie-circ); }
+  to { stroke-dashoffset: 0; }
+}
+@layer components {
+  /* Aparición suave; --reveal-delay escalona listas y tarjetas */
+  .ui-reveal {
+    animation: uiReveal 0.45s var(--ease-out-expo) backwards;
+    animation-delay: var(--reveal-delay, 0ms);
+  }
+  /* Barras que crecen desde cero hasta su valor */
+  .ui-grow {
+    transition: height 0.9s var(--ease-out-expo), width 0.9s var(--ease-out-expo);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+  /* Máscara del pastel: se dibuja en sentido del reloj */
+  .ui-pie-sweep {
+    animation: uiPieSweep 0.9s var(--ease-out-expo) backwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-reveal,
+  .ui-pie-sweep {
+    animation: none;
+  }
+  .ui-grow {
+    transition: none;
+  }
+}
