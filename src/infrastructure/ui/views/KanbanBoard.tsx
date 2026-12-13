@@ -21,6 +21,8 @@ import { FirestoreInventoryRepository } from '../../../adapters/repositories/Fir
 import { CreateWorkOrderUseCase } from '../../../application/use-cases/CreateWorkOrderUseCase';
 import { FirestoreUserRepository } from '../../../adapters/repositories/FirestoreUserRepository';
 import { logSystemEvent } from '../../services/systemLogger';
+import { finishWorkOrder } from '../../services/inventoryOperations';
+import { FirestoreLoanRepository } from '../../../adapters/repositories/FirestoreLoanRepository';
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Inbox, Pencil, Plus, Printer, RefreshCw, Trash2, TriangleAlert, UserRound } from 'lucide-react';
 import { ToastBanner } from '../components/ToastBanner';
 import { SkeletonCards, LoadingLabel } from '../components/Skeleton';
@@ -94,6 +96,7 @@ const DroppableColumn = ({ id, className, children }: { id: string; className: s
 const userRepository = new FirestoreUserRepository();
 const workOrderRepository = new FirestoreWorkOrderRepository();
 const inventoryRepository = new FirestoreInventoryRepository();
+const loanRepository = new FirestoreLoanRepository();
 const createWorkOrderUseCase = new CreateWorkOrderUseCase(workOrderRepository);
 
 interface KanbanBoardProps {
@@ -110,6 +113,8 @@ interface ToolWearEntry {
 export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' }: KanbanBoardProps) => {
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [availableTools, setAvailableTools] = useState<InventoryItem[]>([]);
+  // Préstamos activos por herramienta: no cuentan como faltante en la alerta de stock
+  const [loanedByToolId, setLoanedByToolId] = useState<Record<string, number>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isClosingModal, setIsClosingModal] = useState(false);
@@ -185,14 +190,24 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   const loadOrders = async () => {
     setLoadError(null);
     try {
-      const [orders, users, invItems] = await Promise.all([
+      const [orders, users, invItems, activeLoans] = await Promise.all([
         workOrderRepository.getAll(),
         userRepository.getAll(),
-        inventoryRepository.getAll()
+        inventoryRepository.getAll(),
+        loanRepository.getAll()
       ]);
       
       setWorkOrders(orders);
-      setAvailableTools(invItems.filter(item => item.category === 'Herramientas'));
+      const tools = invItems.filter(item => item.category === 'Herramientas');
+      setAvailableTools(tools);
+      setLoanedByToolId(
+        Object.fromEntries(
+          tools.map(t => [
+            t.id,
+            activeLoans.filter(l => l.code.toLowerCase() === t.code.toLowerCase()).length
+          ])
+        )
+      );
       
       const operatorsOnly = users
         .filter(u => u.role === 'Operador')
@@ -421,42 +436,43 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   const confirmFinishOrder = () => runLocked(async () => {
     if (!selectedOrder) return;
     try {
-      const finishedPartName = selectedOrder.partName;
-      const finishedClient = selectedOrder.client;
-
-      selectedOrder.finish();
-      await workOrderRepository.save(selectedOrder);
+      // Transacción: cierra la orden, descuenta desgaste y suma las piezas del mes a la vez.
+      // Si otra persona ya la cerró, falla en lugar de contar doble.
+      const finished = await finishWorkOrder({
+        orderId: selectedOrder.id,
+        wear: toolWearEntries,
+        operator: userName,
+        loanedUnitsHints: loanedByToolId
+      });
 
       const wearSummaryParts: string[] = [];
-      for (const entry of toolWearEntries) {
-        if (entry.wearPercent <= 0) continue;
-        const tool = availableTools.find(t => t.id === entry.toolId);
-        if (!tool) continue;
-
-        const wearResult = tool.applyWear(entry.wearPercent);
-        await inventoryRepository.save(tool);
-
-        const statusDetail = wearResult.discarded
+      for (const w of finished.wear) {
+        const statusDetail = w.discarded
           ? 'Unidad llegó a 0% (dada de baja del stock)'
-          : `Restante: ${wearResult.remainingLife}%`;
+          : `Restante: ${w.remainingLife}%`;
 
         await logSystemEvent(
           'HERRAMIENTAS',
           'DESGASTE HERRAMIENTA',
           userName,
-          `${tool.code} - ${tool.description} (-${entry.wearPercent}% vida útil | ${statusDetail}) en O.T. ${finishedPartName}`
+          `${w.code} - ${w.description} (-${w.wearPercent}% vida útil | ${statusDetail}) en O.T. ${finished.partName}`
         );
 
-        wearSummaryParts.push(`${tool.code}: ${wearResult.discarded ? '0% (baja)' : `${wearResult.remainingLife}%`}`);
+        wearSummaryParts.push(`${w.code}: ${w.discarded ? '0% (baja)' : `${w.remainingLife}%`}`);
       }
 
       await logSystemEvent(
         'KANBAN',
         'TERMINAR TRABAJO',
         userName,
-        `marcó como terminado el trabajo: ${finishedPartName} (Cliente: ${finishedClient})${
+        `marcó como terminado el trabajo: ${finished.partName} (Cliente: ${finished.client})${
           wearSummaryParts.length > 0 ? ` | Desgaste: ${wearSummaryParts.join(', ')}` : ''
-        }`
+        }`,
+        {
+          workOrderId: finished.id,
+          quantity: finished.quantity,
+          operators: finished.assignedOperators
+        }
       );
 
       setSelectedId(null);

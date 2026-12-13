@@ -19,7 +19,7 @@ export class FirestoreWorkOrderRepository implements IWorkOrderRepository {
       dueDate: workOrder.dueDate,
       priority: workOrder.priority,
       assignedOperators: workOrder.assignedOperators
-    });
+    }, { merge: true }); // merge: conserva campos de métricas (finishedAt, loanedUnits, alertas, paros)
   }
 
   public async findById(id: string): Promise<WorkOrder | null> {

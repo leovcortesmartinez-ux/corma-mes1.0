@@ -5,6 +5,15 @@ import { FirestoreInventoryRepository } from '../../../adapters/repositories/Fir
 import { FirestoreLoanRepository } from '../../../adapters/repositories/FirestoreLoanRepository';
 import { FirestoreUserRepository } from '../../../adapters/repositories/FirestoreUserRepository';
 import { logSystemEvent } from '../../services/systemLogger';
+import {
+  checkinTool,
+  checkoutTool,
+  consumeMaterial,
+  createInventoryItem,
+  deleteInventoryItem,
+  isBelowMinimum,
+  updateInventoryItem
+} from '../../services/inventoryOperations';
 import { ArrowLeftRight, ChevronDown, PackagePlus, PackageSearch, RefreshCw, TriangleAlert } from 'lucide-react';
 import { ToastBanner } from '../components/ToastBanner';
 import { SkeletonRows, LoadingLabel } from '../components/Skeleton';
@@ -140,8 +149,19 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
     return () => document.removeEventListener('scroll', onScroll, { capture: true });
   }, [selectedItemId]);
 
+  // Unidades prestadas por código: siguen siendo de la planta, no cuentan como faltante
+  const loanedCountByCode = (code: string) =>
+    loans.filter(l => l.code.toLowerCase() === code.toLowerCase()).length;
+  const isLowStockItem = (item: InventoryItem) =>
+    isBelowMinimum({
+      category: item.category,
+      quantity: item.quantity,
+      minStock: item.minStock,
+      loanedUnits: loanedCountByCode(item.code)
+    });
+
   const alertCount = inventory.filter(item => 
-    (item.category !== 'Máquinas' && item.quantity <= item.minStock) || 
+    isLowStockItem(item) || 
     (item.category === 'Herramientas' && item.unitLives.some(v => v <= 20)) ||
     (item.category === 'Máquinas' && item.status === 'PARADA')
   ).length;
@@ -271,7 +291,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
         100,
         initialUnitLives
       );
-      await inventoryRepository.save(newItem);
+      await createInventoryItem(newItem, userName);
 
       const extraInfo = formCategory === 'Máquinas'
         ? `Estado: ${formMachineStatus}`
@@ -335,7 +355,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
         cleanedUnitLives && cleanedUnitLives.length > 0 ? Math.max(...cleanedUnitLives) : 100,
         cleanedUnitLives
       );
-      await inventoryRepository.save(updatedItem);
+      await updateInventoryItem(updatedItem, userName, loanedCountByCode(selectedItem.code));
 
       const extraInfo = formCategory === 'Máquinas'
         ? `Estado: ${formMachineStatus}`
@@ -364,7 +384,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
       const deletedDesc = selectedItem.description;
       const deletedCategory = selectedItem.category;
 
-      await inventoryRepository.delete(selectedItem.id);
+      await deleteInventoryItem(selectedItem.id);
       await logSystemEvent(
         'INVENTARIO',
         'ELIMINAR REGISTRO',
@@ -404,19 +424,15 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
     e.preventDefault();
     if (!selectedItem) return;
     try {
-      const loanedLife = selectedItem.checkoutUnit(selectedUnitIndex);
-      const loanId = `loan-${Date.now()}`;
-      const newLoan = new ActiveLoan(
-        loanId,
-        selectedItem.code,
-        selectedItem.description,
-        loanOperator,
-        1,
-        loanNotes
-      );
-
-      await loanRepository.save(newLoan, loanedLife);
-      await inventoryRepository.save(selectedItem);
+      // Transacción: saca la unidad del stock fresco y crea el préstamo a la vez
+      const { loanedLife } = await checkoutTool({
+        itemId: selectedItem.id,
+        preferredLife: selectedItem.unitLives[selectedUnitIndex] ?? selectedItem.unitLives[0],
+        loanId: `loan-${Date.now()}`,
+        operator: loanOperator,
+        notes: loanNotes,
+        loanedUnitsHint: loanedCountByCode(selectedItem.code)
+      });
 
       await logSystemEvent(
         'HERRAMIENTAS',
@@ -445,8 +461,13 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
     if (!selectedItem) return;
     if (consumeQuantity > selectedItem.quantity) { showToast('La cantidad excede el stock actual.', 'error'); return; }
     try {
-      selectedItem.quantity -= consumeQuantity;
-      await inventoryRepository.save(selectedItem);
+      // Transacción: valida contra el stock del servidor (sin negativos ni dobles descuentos)
+      await consumeMaterial({
+        itemId: selectedItem.id,
+        quantity: consumeQuantity,
+        operator: consumeOperator || userName,
+        workOrder: consumeProject || undefined
+      });
 
       await logSystemEvent(
         'INVENTARIO',
@@ -478,19 +499,23 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
     if (!loanToReturn) return;
     try {
       const originalItem = inventory.find(item => item.code.toLowerCase() === loanToReturn.code.toLowerCase());
-      const previousUnitLife = loanLifeMap[loanToReturn.id] ?? 100;
       const clampedWear = Math.max(0, Math.min(100, Number(returnWear) || 0));
       let wearLogText = '';
       let wasDiscarded = false;
 
-      if (originalItem) {
-        const result = originalItem.checkinUnit(
-          previousUnitLife,
-          clampedWear,
-          returnStatus === 'rota'
-        );
+      // Transacción: borra el préstamo y regresa la unidad al stock a la vez.
+      // Si el préstamo ya se devolvió (doble clic u otro equipo), no se duplica.
+      const result = await checkinTool({
+        loanId: loanToReturn.id,
+        itemIdHint: originalItem?.id,
+        isBroken: returnStatus === 'rota',
+        wearPercent: clampedWear,
+        operator: loanToReturn.operator || userName,
+        loanedUnitsHint: loanedCountByCode(loanToReturn.code)
+      });
+
+      if (result.found) {
         wasDiscarded = result.discarded;
-        await inventoryRepository.save(originalItem);
 
         if (result.discarded) {
           wearLogText =
@@ -502,7 +527,6 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
         }
       }
 
-      await loanRepository.delete(loanToReturn.id);
 
       await logSystemEvent(
         'HERRAMIENTAS',
@@ -738,7 +762,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
               ) : (
                 filteredInventory.map((item, index) => {
                   const units = item.unitLives ?? [];
-                  const isLowStock = item.category !== 'Máquinas' && item.quantity <= item.minStock;
+                  const isLowStock = isLowStockItem(item);
                   const isLowLife = item.category === 'Herramientas' && units.some(v => v <= 20);
                   const isMachineStopped = item.category === 'Máquinas' && item.status === 'PARADA';
                   const hasAlert = isLowStock || isLowLife || isMachineStopped;

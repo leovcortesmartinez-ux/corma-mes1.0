@@ -1,7 +1,7 @@
-import { useState, useEffect, useMemo } from 'react';
-import { FileDown, OctagonX, PackageCheck, RefreshCw, TriangleAlert, Wrench } from 'lucide-react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { CalendarClock, FileDown, OctagonX, PackageCheck, RefreshCw, TriangleAlert, Wrench } from 'lucide-react';
 import { db } from '../../../infrastructure/database/firebase';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { FirestoreWorkOrderRepository } from '../../../adapters/repositories/FirestoreWorkOrderRepository';
 import { FirestoreInventoryRepository } from '../../../adapters/repositories/FirestoreInventoryRepository';
 import { FirestoreLoanRepository } from '../../../adapters/repositories/FirestoreLoanRepository';
@@ -11,6 +11,15 @@ import type { InventoryItem } from '../../../domain/entities/InventoryItem';
 import type { ActiveLoan } from '../../../domain/entities/ActiveLoan';
 import type { User } from '../../../domain/entities/User';
 import type { SystemLogEntry } from '../../services/systemLogger';
+import { isBelowMinimum } from '../../services/inventoryOperations';
+import {
+  METRICS_COLLECTION,
+  monthEnd,
+  monthKeyOf,
+  monthStart,
+  overlapMinutes,
+  type MonthlyMetrics
+} from '../../services/periodMetrics';
 
 import { describeFirestoreError } from '../../services/firestoreErrors';
 import { useCommandIntent } from '../commandIntents';
@@ -81,6 +90,151 @@ const escapeHtml = (unsafe: string): string =>
 // Circunferencia de la máscara que dibuja el pastel (r = 47)
 const PIE_SWEEP_CIRC = 2 * Math.PI * 47;
 
+const isFinishLog = (l: SystemLogEntry) => l.module === 'KANBAN' && l.action === 'TERMINAR TRABAJO';
+
+/**
+ * Orden a la que se refiere un registro "TERMINAR TRABAJO".
+ * Los registros nuevos guardan el id; los anteriores solo traen el texto
+ * "trabajo: <pieza> (Cliente: ...)", así que se busca el nombre exacto.
+ */
+const findFinishedOrder = (log: SystemLogEntry, orders: WorkOrder[]): WorkOrder | undefined => {
+  if (log.workOrderId) return orders.find(wo => wo.id === log.workOrderId);
+  const detail = log.detail.toLowerCase();
+  return orders.find(
+    wo => wo.status === 'Terminada' && detail.includes(`trabajo: ${wo.partName.toLowerCase()} (`)
+  );
+};
+
+/** Piezas que entregó un registro de orden terminada. */
+const piecesOfFinishLog = (log: SystemLogEntry, orders: WorkOrder[]): number => {
+  if (typeof log.quantity === 'number') return log.quantity;
+  const order = findFinishedOrder(log, orders);
+  return order ? Number(order.quantity || 1) : 1;
+};
+
+const sumPieces = (logs: SystemLogEntry[], orders: WorkOrder[]) =>
+  logs.filter(isFinishLog).reduce((sum, log) => sum + piecesOfFinishLog(log, orders), 0);
+
+/**
+ * Piezas de un mes: si los contadores del mes cubren todas las órdenes cerradas
+ * (se guardan en la misma transacción que el cierre) se usan; si no, se suman los registros.
+ */
+const piecesForMonth = (
+  monthlyDoc: MonthlyMetrics | null | undefined,
+  monthLogs: SystemLogEntry[],
+  orders: WorkOrder[]
+): number => {
+  const finishCount = monthLogs.filter(isFinishLog).length;
+  if (
+    monthlyDoc &&
+    typeof monthlyDoc.piezasEntregadas === 'number' &&
+    (monthlyDoc.ordenesTerminadas ?? 0) >= finishCount
+  ) {
+    return monthlyDoc.piezasEntregadas;
+  }
+  return sumPieces(monthLogs, orders);
+};
+
+const formatHours = (minutes: number): string => {
+  if (minutes <= 0) return '0 h';
+  if (minutes < 60) return `${minutes} min`;
+  const hours = minutes / 60;
+  return `${hours < 10 ? hours.toFixed(1) : Math.round(hours)} h`;
+};
+
+/** Suma los contadores de varios meses (para el PDF por rango). */
+const mergeMonthly = (list: MonthlyMetrics[]): MonthlyMetrics => {
+  const out: MonthlyMetrics = {
+    year: 0, month: 0, piezasEntregadas: 0, ordenesTerminadas: 0, prestamos: 0, devoluciones: 0,
+    herramientasRotas: 0, parosMaquina: 0, minutosParados: 0, alertasStock: 0,
+    consumoPorArticulo: {}, alertasPorArticulo: {}, parosPorMaquina: {}
+  };
+  const num = (v: unknown) => (typeof v === 'number' ? v : 0);
+  for (const m of list) {
+    out.piezasEntregadas! += num(m.piezasEntregadas);
+    out.ordenesTerminadas! += num(m.ordenesTerminadas);
+    out.prestamos! += num(m.prestamos);
+    out.devoluciones! += num(m.devoluciones);
+    out.herramientasRotas! += num(m.herramientasRotas);
+    out.parosMaquina! += num(m.parosMaquina);
+    out.minutosParados! += num(m.minutosParados);
+    out.alertasStock! += num(m.alertasStock);
+    for (const [id, c] of Object.entries(m.consumoPorArticulo ?? {})) {
+      const prev = out.consumoPorArticulo![id];
+      out.consumoPorArticulo![id] = {
+        ...c,
+        cantidad: num(prev?.cantidad) + num(c.cantidad),
+        movimientos: num(prev?.movimientos) + num(c.movimientos)
+      };
+    }
+    for (const [id, c] of Object.entries(m.alertasPorArticulo ?? {})) {
+      const prev = out.alertasPorArticulo![id];
+      out.alertasPorArticulo![id] = { ...c, alertas: num(prev?.alertas) + num(c.alertas) };
+    }
+    for (const [id, c] of Object.entries(m.parosPorMaquina ?? {})) {
+      const prev = out.parosPorMaquina![id];
+      out.parosPorMaquina![id] = {
+        ...c,
+        paros: num(prev?.paros) + num(c.paros),
+        minutos: num(prev?.minutos) + num(c.minutos)
+      };
+    }
+  }
+  return out;
+};
+
+interface MachineDowntimeRow {
+  id: string;
+  label: string;
+  paros: number;
+  minutos: number;
+  ongoing: boolean;
+}
+
+/**
+ * Paros por máquina en un periodo: lo guardado en los contadores del mes más,
+ * para las máquinas que siguen paradas hoy, los minutos que van dentro del periodo.
+ */
+const machineDowntimeFor = (
+  monthlyList: MonthlyMetrics[],
+  inventory: InventoryItem[],
+  from: number,
+  to: number,
+  months: { year: number; month: number }[]
+): MachineDowntimeRow[] => {
+  const merged = mergeMonthly(monthlyList);
+  const rows = new Map<string, MachineDowntimeRow>();
+  for (const [id, c] of Object.entries(merged.parosPorMaquina ?? {})) {
+    rows.set(id, {
+      id,
+      label: `${c.code ?? ''} ${c.description ?? ''}`.trim() || id,
+      paros: c.paros ?? 0,
+      minutos: c.minutos ?? 0,
+      ongoing: false
+    });
+  }
+  const now = Date.now();
+  for (const item of inventory) {
+    const since = item.stoppedSince;
+    if (item.category !== 'Máquinas' || item.status !== 'PARADA' || typeof since !== 'number') continue;
+    if (since >= to) continue;
+    const extra = months.reduce(
+      (sum, m) => sum + overlapMinutes(since, Math.min(now, to), m.year, m.month),
+      0
+    );
+    if (extra <= 0 && since < from) continue;
+    const prev = rows.get(item.id);
+    rows.set(item.id, {
+      id: item.id,
+      label: prev?.label ?? `${item.code} ${item.description}`.trim(),
+      paros: prev?.paros ?? 0,
+      minutos: (prev?.minutos ?? 0) + Math.max(0, extra),
+      ongoing: true
+    });
+  }
+  return [...rows.values()].sort((a, b) => b.minutos - a.minutos || b.paros - a.paros);
+};
+
 export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigateToHistorial }) => {
   const now = new Date();
   const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth());
@@ -91,14 +245,23 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
   const [loans, setLoans] = useState<ActiveLoan[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [periodLogs, setPeriodLogs] = useState<SystemLogEntry[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  // Contadores del mes elegido (metrics_monthly/AAAA-MM); null si ese mes no tiene registro
+  const [monthly, setMonthly] = useState<MonthlyMetrics | null>(null);
+  const [isBaseLoading, setIsBaseLoading] = useState<boolean>(true);
+  const [isPeriodLoading, setIsPeriodLoading] = useState<boolean>(true);
+  const isLoading = isBaseLoading || isPeriodLoading;
+  // Evita que una respuesta lenta de un mes anterior pise la del mes elegido
+  const periodRequestRef = useRef(0);
   // Animaciones de entrada: se repiten solo cuando termina una carga
   const [revealKey, setRevealKey] = useState(0);
   useEffect(() => {
     if (!isLoading) setRevealKey(k => k + 1);
   }, [isLoading]);
   const barsReady = useMountedFlag(revealKey) && !isLoading;
-  const [loadError, setLoadError] = useState<string | null>(null);
+  // Cada carga lleva su propio error para que una no borre el aviso de la otra
+  const [baseError, setBaseError] = useState<string | null>(null);
+  const [periodError, setPeriodError] = useState<string | null>(null);
+  const loadError = baseError ?? periodError;
 
   const [isPdfModalOpen, setIsPdfModalOpen] = useState<boolean>(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
@@ -124,32 +287,61 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
     color: string;
   } | null>(null);
 
+  // Solo periodos que ya ocurrieron: no hay métricas del futuro
   const availableYears = useMemo(() => {
     const currentYear = new Date().getFullYear();
     const years: number[] = [];
-    for (let y = currentYear - 2; y <= currentYear + 2; y++) {
+    for (let y = currentYear - 2; y <= currentYear; y++) {
       years.push(y);
     }
     return years;
   }, []);
 
-  const loadDashboardData = async () => {
-    setIsLoading(true);
-    setLoadError(null);
+  const isCurrentPeriod =
+    selectedMonth === now.getMonth() && selectedYear === now.getFullYear();
+  const isFutureMonth = (year: number, month: number) =>
+    year * 12 + month > now.getFullYear() * 12 + now.getMonth();
+
+  // Estado general (órdenes, inventario, préstamos, usuarios): se lee una vez,
+  // no depende del mes elegido.
+  const loadBaseData = async () => {
+    setIsBaseLoading(true);
+    setBaseError(null);
+    try {
+      const [ordersData, inventoryData, loansData, usersData] = await Promise.all([
+        workOrderRepository.getAll(),
+        inventoryRepository.getAll(),
+        loanRepository.getAll(),
+        userRepository.getAll()
+      ]);
+      setWorkOrders(ordersData);
+      setInventory(inventoryData);
+      setLoans(loansData);
+      setUsers(usersData);
+    } catch (error) {
+      console.error('Error al cargar métricas del panel:', error);
+      setBaseError(describeFirestoreError(error));
+    } finally {
+      setIsBaseLoading(false);
+    }
+  };
+
+  // Datos del periodo: movimientos del mes + contadores del mes (1 lectura)
+  const loadPeriodData = async () => {
+    const requestId = ++periodRequestRef.current;
+    setIsPeriodLoading(true);
+    setPeriodError(null);
     try {
       const logsQuery = query(
         collection(db, 'system_logs'),
         where('year', '==', selectedYear),
         where('month', '==', selectedMonth)
       );
-
-      const [ordersData, inventoryData, loansData, usersData, logsSnap] = await Promise.all([
-        workOrderRepository.getAll(),
-        inventoryRepository.getAll(),
-        loanRepository.getAll(),
-        userRepository.getAll(),
-        getDocs(logsQuery)
+      const [logsSnap, monthlySnap] = await Promise.all([
+        getDocs(logsQuery),
+        getDoc(doc(db, METRICS_COLLECTION, monthKeyOf(selectedYear, selectedMonth)))
       ]);
+      if (requestId !== periodRequestRef.current) return;
 
       const logsData: SystemLogEntry[] = logsSnap.docs
         .map(d => ({
@@ -158,21 +350,25 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
         }))
         .sort((a, b) => b.timestamp - a.timestamp);
 
-      setWorkOrders(ordersData);
-      setInventory(inventoryData);
-      setLoans(loansData);
-      setUsers(usersData);
       setPeriodLogs(logsData);
+      setMonthly(monthlySnap.exists() ? (monthlySnap.data() as MonthlyMetrics) : null);
     } catch (error) {
-      console.error('Error al cargar métricas del panel:', error);
-      setLoadError(describeFirestoreError(error));
+      if (requestId !== periodRequestRef.current) return;
+      console.error('Error al cargar métricas del periodo:', error);
+      setPeriodError(describeFirestoreError(error));
     } finally {
-      setIsLoading(false);
+      if (requestId === periodRequestRef.current) setIsPeriodLoading(false);
     }
   };
 
+  const loadDashboardData = () => Promise.all([loadBaseData(), loadPeriodData()]);
+
   useEffect(() => {
-    loadDashboardData();
+    loadBaseData();
+  }, []);
+
+  useEffect(() => {
+    loadPeriodData();
   }, [selectedMonth, selectedYear]);
 
   const handleResetCurrentMonth = () => {
@@ -210,18 +406,13 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
             l.operator.trim().toLowerCase() === nameLower
         ).length;
 
-        const terminados = logsSource.filter(
-          l =>
-            l.module === 'KANBAN' &&
-            l.action === 'TERMINAR TRABAJO' &&
-            (l.operator.trim().toLowerCase() === nameLower ||
-              workOrders.some(
-                wo =>
-                  wo.status === 'Terminada' &&
-                  wo.assignedOperators.some(a => a.trim().toLowerCase() === nameLower) &&
-                  l.detail.toLowerCase().includes(wo.partName.toLowerCase())
-              ))
-        ).length;
+        // Cuenta para quien la cerró y para los operadores asignados a ESA orden
+        const terminados = logsSource.filter(l => {
+          if (!isFinishLog(l)) return false;
+          if (l.operator.trim().toLowerCase() === nameLower) return true;
+          const assigned = l.operators ?? findFinishedOrder(l, workOrders)?.assignedOperators ?? [];
+          return assigned.some(a => a.trim().toLowerCase() === nameLower);
+        }).length;
 
         const herramientasOk = logsSource.filter(
           l =>
@@ -275,47 +466,85 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
       );
   };
 
+  const loanedCountByCode = (code: string) =>
+    loans.filter(l => l.code.toLowerCase() === code.toLowerCase()).length;
+
+  // Alerta real: en herramientas, las unidades prestadas cuentan como stock
+  const liveLowStock = useMemo(
+    () =>
+      inventory.filter(item =>
+        isBelowMinimum({
+          category: item.category,
+          quantity: item.quantity,
+          minStock: item.minStock,
+          loanedUnits: loanedCountByCode(item.code)
+        })
+      ),
+    [inventory, loans]
+  );
+
+  const liveStoppedMachines = useMemo(
+    () => inventory.filter(item => item.category === 'Máquinas' && item.status === 'PARADA'),
+    [inventory]
+  );
+
   const kpis = useMemo(() => {
-    const finishLogs = periodLogs.filter(
-      l => l.module === 'KANBAN' && l.action === 'TERMINAR TRABAJO'
-    );
-
-    let piecesDelivered = 0;
-    if (finishLogs.length > 0) {
-      finishLogs.forEach(log => {
-        const matchedOrder = workOrders.find(
-          wo =>
-            wo.status === 'Terminada' &&
-            log.detail.toLowerCase().includes(wo.partName.toLowerCase())
-        );
-        piecesDelivered += matchedOrder ? Number(matchedOrder.quantity || 1) : 1;
-      });
-    } else {
-      const today = new Date();
-      if (selectedMonth === today.getMonth() && selectedYear === today.getFullYear()) {
-        piecesDelivered = workOrders
-          .filter(wo => wo.status === 'Terminada')
-          .reduce((sum, wo) => sum + Number(wo.quantity || 1), 0);
-      }
-    }
-
-    const loanedTools = loans.reduce((sum, loan) => sum + Number(loan.quantity || 1), 0);
-
-    const stoppedMachines = inventory.filter(
-      item => item.category === 'Máquinas' && item.status === 'PARADA'
-    ).length;
-
-    const lowStockAlerts = inventory.filter(
-      item => item.category !== 'Máquinas' && item.quantity <= item.minStock
-    ).length;
+    const piecesDelivered = piecesForMonth(monthly, periodLogs, workOrders);
 
     return {
       piecesDelivered,
-      loanedTools,
-      stoppedMachines,
-      lowStockAlerts
+      loanedTools: loans.reduce((sum, loan) => sum + Number(loan.quantity || 1), 0),
+      stoppedMachines: liveStoppedMachines.length,
+      lowStockAlerts: liveLowStock.length,
+      prestamos: monthly?.prestamos ?? 0,
+      devoluciones: monthly?.devoluciones ?? 0,
+      rotas: monthly?.herramientasRotas ?? 0,
+      paros: monthly?.parosMaquina ?? 0,
+      alertasMes: monthly?.alertasStock ?? 0
     };
-  }, [periodLogs, workOrders, loans, inventory, selectedMonth, selectedYear]);
+  }, [periodLogs, workOrders, loans, monthly, liveStoppedMachines, liveLowStock]);
+
+  // Detalle del periodo: paros por máquina, alertas por artículo y consumo por artículo
+  const periodDetail = useMemo(() => {
+    const from = monthStart(selectedYear, selectedMonth);
+    const to = monthEnd(selectedYear, selectedMonth);
+    const machines = machineDowntimeFor(
+      monthly ? [monthly] : [],
+      inventory,
+      from,
+      to,
+      [{ year: selectedYear, month: selectedMonth }]
+    );
+    const alerts = Object.entries(monthly?.alertasPorArticulo ?? {})
+      .map(([id, c]) => ({ id, label: `${c.code ?? ''} ${c.description ?? ''}`.trim(), count: c.alertas ?? 0 }))
+      .sort((a, b) => b.count - a.count);
+    const consumption = Object.entries(monthly?.consumoPorArticulo ?? {})
+      .map(([id, c]) => ({
+        id,
+        label: `${c.code ?? ''} ${c.description ?? ''}`.trim(),
+        cantidad: c.cantidad ?? 0,
+        unit: c.unit ?? '',
+        movimientos: c.movimientos ?? 0
+      }))
+      .sort((a, b) => b.cantidad - a.cantidad);
+    const downtimeMinutes = machines.reduce((sum, m) => sum + m.minutos, 0);
+    return { machines, alerts, consumption, downtimeMinutes };
+  }, [monthly, inventory, selectedMonth, selectedYear]);
+
+  // Piezas entregadas por semana del mes (gráfica para periodos cerrados)
+  const weeklyPieces = useMemo(() => {
+    const lastDay = new Date(selectedYear, selectedMonth + 1, 0).getDate();
+    const weeks = [1, 8, 15, 22, 29]
+      .filter(d => d <= lastDay)
+      .map(d => ({ label: `${d}–${Math.min(d + 6, lastDay)}`, from: d, value: 0 }));
+    periodLogs.filter(isFinishLog).forEach(log => {
+      const day = new Date(log.timestamp).getDate();
+      const week = [...weeks].reverse().find(w => day >= w.from);
+      if (week) week.value += piecesOfFinishLog(log, workOrders);
+    });
+    const max = Math.max(1, ...weeks.map(w => w.value));
+    return { weeks, max };
+  }, [periodLogs, workOrders, selectedMonth, selectedYear]);
 
   const kanbanDistribution = useMemo(() => {
     const activeOrders = workOrders.filter(wo => wo.status !== 'Terminada');
@@ -397,35 +626,43 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           .sort((a, b) => b.timestamp - a.timestamp);
       }
 
-      const finishLogs = rangeLogs.filter(
-        l => l.module === 'KANBAN' && l.action === 'TERMINAR TRABAJO'
-      );
-      let pdfPiecesDelivered = 0;
-      if (finishLogs.length > 0) {
-        finishLogs.forEach(log => {
-          const matchedOrder = workOrders.find(
-            wo =>
-              wo.status === 'Terminada' &&
-              log.detail.toLowerCase().includes(wo.partName.toLowerCase())
-          );
-          pdfPiecesDelivered += matchedOrder ? Number(matchedOrder.quantity || 1) : 1;
-        });
-      } else {
-        const today = new Date();
-        const currentSerial = today.getFullYear() * 12 + today.getMonth();
-        if (currentSerial >= startSerial && currentSerial <= endSerial) {
-          pdfPiecesDelivered = workOrders
-            .filter(wo => wo.status === 'Terminada')
-            .reduce((sum, wo) => sum + Number(wo.quantity || 1), 0);
-        }
+      // Contadores de cada mes del rango (1 lectura por mes)
+      const rangeMonths: { year: number; month: number }[] = [];
+      for (let serial = startSerial; serial <= endSerial; serial++) {
+        rangeMonths.push({ year: Math.floor(serial / 12), month: serial % 12 });
       }
+      const monthlySnaps = await Promise.all(
+        rangeMonths.map(m => getDoc(doc(db, METRICS_COLLECTION, monthKeyOf(m.year, m.month))))
+      );
+      const rangeMonthly = monthlySnaps
+        .filter(snap => snap.exists())
+        .map(snap => snap.data() as MonthlyMetrics);
+      const logsOfMonth = (m: { year: number; month: number }) =>
+        rangeLogs.filter(l => Number(l.year) === m.year && Number(l.month) === m.month);
+      const piecesByMonth = rangeMonths.map((m, idx) =>
+        piecesForMonth(
+          monthlySnaps[idx].exists() ? (monthlySnaps[idx].data() as MonthlyMetrics) : null,
+          logsOfMonth(m),
+          workOrders
+        )
+      );
+      const pdfPiecesDelivered = piecesByMonth.reduce((sum, n) => sum + n, 0);
+      const rangeTotals = mergeMonthly(rangeMonthly);
+      const hasRangeData = rangeMonthly.length > 0;
 
-      const stoppedMachinesList = inventory.filter(
-        item => item.category === 'Máquinas' && item.status === 'PARADA'
-      );
-      const lowStockList = inventory.filter(
-        item => item.category !== 'Máquinas' && item.quantity <= item.minStock
-      );
+      const rangeFrom = monthStart(pdfConfig.fromYear, pdfConfig.fromMonth);
+      const rangeTo = monthEnd(pdfConfig.toYear, pdfConfig.toMonth);
+      const today = new Date();
+      const currentSerial = today.getFullYear() * 12 + today.getMonth();
+      const includesToday = currentSerial >= startSerial && currentSerial <= endSerial;
+
+      const pdfMachines = machineDowntimeFor(rangeMonthly, inventory, rangeFrom, rangeTo, rangeMonths);
+      const pdfAlertItems = Object.values(rangeTotals.alertasPorArticulo ?? {})
+        .sort((a, b) => (b.alertas ?? 0) - (a.alertas ?? 0));
+      const pdfConsumption = Object.values(rangeTotals.consumoPorArticulo ?? {})
+        .sort((a, b) => (b.cantidad ?? 0) - (a.cantidad ?? 0));
+      const pdfDowntime = pdfMachines.reduce((sum, m) => sum + m.minutos, 0);
+      const noData = '<span class="kpi-unit">sin datos</span>';
 
       const pdfOperatorMetrics = computeOperatorMetrics(rangeLogs);
       const pdfTop5 = pdfOperatorMetrics.slice(0, 5);
@@ -530,6 +767,26 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           .join('');
 
         return `<svg width="100%" height="${height}" viewBox="0 0 ${width} ${height}">${gridLines}${bars}</svg>`;
+      };
+
+      // Barras horizontales de piezas por mes (rangos que no incluyen el mes actual)
+      const buildMonthlyPiecesHtml = () => {
+        const rows = rangeMonths.map((m, idx) => ({
+          label: `${MONTHS[m.month].slice(0, 3)} ${m.year}`,
+          value: piecesByMonth[idx]
+        }));
+        const max = Math.max(1, ...rows.map(r => r.value));
+        return rows
+          .map(
+            r => `<div style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:10.5px;">
+              <span style="width:64px;color:#475569;font-weight:700;">${escapeHtml(r.label)}</span>
+              <div style="flex:1;height:10px;background:#f1f5f9;border-radius:99px;overflow:hidden;">
+                <div style="width:${(r.value / max) * 100}%;height:100%;background:#059669;"></div>
+              </div>
+              <strong style="width:34px;text-align:right;">${r.value}</strong>
+            </div>`
+          )
+          .join('');
       };
 
       const rangeLabel =
@@ -751,32 +1008,47 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
         <div><span class="kpi-value" style="color:#059669;">${pdfPiecesDelivered}</span> <span class="kpi-unit">unid.</span></div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Herramientas Prestadas</div>
-        <div><span class="kpi-value" style="color:#0f172a;">${kpis.loanedTools}</span> <span class="kpi-unit">en mano</span></div>
+        <div class="kpi-label">Préstamos de Herramienta</div>
+        <div>${hasRangeData ? `<span class="kpi-value" style="color:#0f172a;">${rangeTotals.prestamos}</span> <span class="kpi-unit">en el período</span>` : noData}</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Máquinas Paradas</div>
-        <div><span class="kpi-value" style="color:#dc2626;">${stoppedMachinesList.length}</span> <span class="kpi-unit">inactivas</span></div>
+        <div class="kpi-label">Paros de Máquina</div>
+        <div>${hasRangeData || pdfMachines.length > 0 ? `<span class="kpi-value" style="color:#dc2626;">${rangeTotals.parosMaquina}</span> <span class="kpi-unit">${escapeHtml(formatHours(pdfDowntime))} paradas</span>` : noData}</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Alertas de Inventario</div>
-        <div><span class="kpi-value" style="color:#d97706;">${lowStockList.length}</span> <span class="kpi-unit">bajo mínimo</span></div>
+        <div class="kpi-label">Alertas de Stock</div>
+        <div>${hasRangeData ? `<span class="kpi-value" style="color:#d97706;">${rangeTotals.alertasStock}</span> <span class="kpi-unit">generadas</span>` : noData}</div>
       </div>
     </div>
     ${
-  stoppedMachinesList.length > 0 || lowStockList.length > 0
+  hasRangeData
+    ? `<div style="font-size:10.5px;color:#475569;margin-top:6px;">Devoluciones: <strong>${rangeTotals.devoluciones}</strong> · Herramientas rotas: <strong>${rangeTotals.herramientasRotas}</strong> · Órdenes terminadas: <strong>${rangeTotals.ordenesTerminadas}</strong></div>`
+    : `<div style="font-size:10.5px;color:#64748b;margin-top:6px;">Este período no tiene contadores registrados (se empezaron a guardar a partir de la actualización de métricas por período).</div>`
+}
+    ${
+  pdfMachines.length > 0 || pdfAlertItems.length > 0 || pdfConsumption.length > 0
     ? `<div class="alert-strip">
         ${
-          stoppedMachinesList.length > 0
-            ? `<div><strong>Máquinas detenidas:</strong> ${stoppedMachinesList.map(m => escapeHtml(getInventoryLabel(m))).join(', ')}</div>`
+          pdfMachines.length > 0
+            ? `<div><strong>Paros por máquina:</strong> ${pdfMachines.map(m => `${escapeHtml(m.label)} (${m.paros} paro${m.paros === 1 ? '' : 's'}, ${escapeHtml(formatHours(m.minutos))}${m.ongoing ? ', sigue parada' : ''})`).join(', ')}</div>`
             : ''
         }
         ${
-          lowStockList.length > 0
-            ? `<div><strong>Insumos bajo mínimo:</strong> ${lowStockList.map(i => `${escapeHtml(getInventoryLabel(i))} (${i.quantity}/${i.minStock})`).join(', ')}</div>`
+          pdfAlertItems.length > 0
+            ? `<div><strong>Alertas de stock por artículo:</strong> ${pdfAlertItems.map(a => `${escapeHtml(`${a.code} ${a.description}`.trim())} (${a.alertas})`).join(', ')}</div>`
+            : ''
+        }
+        ${
+          pdfConsumption.length > 0
+            ? `<div><strong>Consumo de material:</strong> ${pdfConsumption.slice(0, 10).map(c => `${escapeHtml(`${c.code} ${c.description}`.trim())}: ${c.cantidad} ${escapeHtml(c.unit ?? '')}`).join(', ')}</div>`
             : ''
         }
       </div>`
+    : ''
+}
+    ${
+  includesToday
+    ? `<div style="font-size:10.5px;color:#475569;margin-top:6px;"><strong>Estado al día de hoy:</strong> ${kpis.loanedTools} herramienta(s) en préstamo · ${liveStoppedMachines.length} máquina(s) parada(s)${liveStoppedMachines.length > 0 ? ` (${liveStoppedMachines.map(m => escapeHtml(getInventoryLabel(m))).join(', ')})` : ''} · ${liveLowStock.length} artículo(s) bajo mínimo${liveLowStock.length > 0 ? ` (${liveLowStock.map(i => `${escapeHtml(getInventoryLabel(i))} ${i.quantity}/${i.minStock}`).join(', ')})` : ''}</div>`
     : ''
 }
   </div>`
@@ -789,15 +1061,22 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
   <div class="section">
     <h2 class="section-title">2. Gráficas Visuales de Producción y Rendimiento</h2>
     <div class="charts-grid">
-      <div class="chart-card">
-        <h4>Distribución Actual del Kanban</h4>
+      ${
+        includesToday
+          ? `<div class="chart-card">
+        <h4>Distribución del Kanban (hoy)</h4>
         <div style="display:flex;align-items:center;gap:14px;">
           ${buildPieSvg()}
           <div style="display:flex;flex-direction:column;gap:6px;">
             ${pieLegendHtml}
           </div>
         </div>
-      </div>
+      </div>`
+          : `<div class="chart-card">
+        <h4>Piezas Entregadas por Mes</h4>
+        ${buildMonthlyPiecesHtml()}
+      </div>`
+      }
       <div class="chart-card">
         <h4>Top 5 Operadores (Eficiencia %)</h4>
         ${buildBarSvg()}
@@ -1092,7 +1371,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
             className="min-h-11 rounded-lg border border-line bg-white px-3.5 py-2 text-[15px] font-semibold text-ink outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 cursor-pointer"
           >
             {MONTHS.map((m, idx) => (
-              <option key={m} value={idx}>
+              <option key={m} value={idx} disabled={isFutureMonth(selectedYear, idx)}>
                 {m}
               </option>
             ))}
@@ -1100,7 +1379,12 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
 
           <select
             value={selectedYear}
-            onChange={e => setSelectedYear(Number(e.target.value))}
+            onChange={e => {
+              const year = Number(e.target.value);
+              setSelectedYear(year);
+              // Si el mes elegido aún no ocurre en ese año, se pasa al mes actual
+              if (isFutureMonth(year, selectedMonth)) setSelectedMonth(now.getMonth());
+            }}
             className="min-h-11 rounded-lg border border-line bg-white px-3.5 py-2 text-[15px] font-semibold text-ink outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 cursor-pointer"
           >
             {availableYears.map(yr => (
@@ -1129,35 +1413,68 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
         </div>
       </div>
 
+      {/* Aviso de periodo cerrado: las tarjetas y gráficas muestran lo que pasó en ese mes */}
+      {!isCurrentPeriod && (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-orange-200 bg-orange-50 px-3.5 py-2.5 text-sm font-semibold text-orange-900">
+          <CalendarClock className="size-[18px] shrink-0 text-orange-700" strokeWidth={2.2} aria-hidden="true" />
+          <span className="flex-1">
+            <strong>Periodo cerrado: {MONTHS[selectedMonth]} {selectedYear}.</strong>
+            <span className="hidden sm:inline"> Las cifras muestran lo que pasó en ese mes, no el estado de hoy.</span>
+          </span>
+          <button type="button" onClick={handleResetCurrentMonth} className="ui-btn-ghost min-h-10 border-orange-200 text-orange-900">
+            Volver al mes actual
+          </button>
+        </div>
+      )}
+
       {/* FILA 1: 4 TARJETAS KPI */}
       {/* Indicadores: cuadrícula 2x2 compacta en teléfono, tarjetas completas desde tableta */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
-        {[
-          { label: 'Piezas entregadas en el período', short: 'Entregadas', value: kpis.piecesDelivered, unit: 'unid.', icon: PackageCheck, iconTone: 'bg-emerald-600/10 text-emerald-700', valueTone: 'text-emerald-700' },
-          { label: 'Herramientas prestadas', short: 'Prestadas', value: kpis.loanedTools, unit: 'en mano', icon: Wrench, iconTone: 'bg-orange-500/12 text-orange-700', valueTone: 'text-ink' },
-          { label: 'Máquinas paradas', short: 'Máq. paradas', value: kpis.stoppedMachines, unit: 'inactivas', icon: OctagonX, iconTone: 'bg-red-600/10 text-red-700', valueTone: 'text-red-600' },
-          { label: 'Alertas de inventario', short: 'Alertas', value: kpis.lowStockAlerts, unit: 'bajo mínimo', icon: TriangleAlert, iconTone: 'bg-amber-500/15 text-amber-700', valueTone: 'text-amber-600' }
-        ].map((kpi, index) => {
+        {(() => {
+          // Mes actual: estado en vivo + acumulado del mes. Mes pasado: lo que pasó en ese mes.
+          const sinDatos = !monthly;
+          const paroText = `${formatHours(periodDetail.downtimeMinutes)} paradas`;
+          const finishedCount = monthly?.ordenesTerminadas ?? periodLogs.filter(isFinishLog).length;
+          const ordersText = `${finishedCount} ${finishedCount === 1 ? 'orden terminada' : 'órdenes terminadas'}`;
+          return isCurrentPeriod
+            ? [
+                { label: 'Piezas entregadas en el período', short: 'Entregadas', value: kpis.piecesDelivered as number | null, unit: 'unid.', sub: ordersText, icon: PackageCheck, iconTone: 'bg-emerald-600/10 text-emerald-700', valueTone: 'text-emerald-700' },
+                { label: 'Herramientas prestadas', short: 'Prestadas', value: kpis.loanedTools as number | null, unit: 'en mano', sub: `${kpis.prestamos} préstamo${kpis.prestamos === 1 ? '' : 's'} este mes`, icon: Wrench, iconTone: 'bg-orange-500/12 text-orange-700', valueTone: 'text-ink' },
+                { label: 'Máquinas paradas', short: 'Máq. paradas', value: kpis.stoppedMachines as number | null, unit: 'inactivas', sub: `${kpis.paros} paro${kpis.paros === 1 ? '' : 's'} este mes · ${paroText}`, icon: OctagonX, iconTone: 'bg-red-600/10 text-red-700', valueTone: 'text-red-600' },
+                { label: 'Alertas de inventario', short: 'Alertas', value: kpis.lowStockAlerts as number | null, unit: 'bajo mínimo', sub: `${kpis.alertasMes} alerta${kpis.alertasMes === 1 ? '' : 's'} generada${kpis.alertasMes === 1 ? '' : 's'} este mes`, icon: TriangleAlert, iconTone: 'bg-amber-500/15 text-amber-700', valueTone: 'text-amber-600' }
+              ]
+            : [
+                { label: 'Piezas entregadas en el período', short: 'Entregadas', value: kpis.piecesDelivered as number | null, unit: 'unid.', sub: ordersText, icon: PackageCheck, iconTone: 'bg-emerald-600/10 text-emerald-700', valueTone: 'text-emerald-700' },
+                { label: 'Préstamos en el mes', short: 'Préstamos', value: sinDatos ? null : kpis.prestamos, unit: 'préstamos', sub: sinDatos ? 'Sin datos de este periodo' : `${kpis.devoluciones} devueltas · ${kpis.rotas} rotas`, icon: Wrench, iconTone: 'bg-orange-500/12 text-orange-700', valueTone: 'text-ink' },
+                { label: 'Paros de máquina', short: 'Paros', value: sinDatos && periodDetail.machines.length === 0 ? null : kpis.paros, unit: 'paros', sub: sinDatos && periodDetail.machines.length === 0 ? 'Sin datos de este periodo' : paroText, icon: OctagonX, iconTone: 'bg-red-600/10 text-red-700', valueTone: 'text-red-600' },
+                { label: 'Alertas de stock en el mes', short: 'Alertas', value: sinDatos ? null : kpis.alertasMes, unit: 'alertas', sub: sinDatos ? 'Sin datos de este periodo' : `en ${periodDetail.alerts.length} artículo${periodDetail.alerts.length === 1 ? '' : 's'}`, icon: TriangleAlert, iconTone: 'bg-amber-500/15 text-amber-700', valueTone: 'text-amber-600' }
+              ];
+        })().map((kpi, index) => {
           const KpiIcon = kpi.icon;
           return (
             <div
               key={kpi.label}
               style={revealDelay(index, 60)}
               className="ui-reveal rounded-xl border border-line bg-white p-3 shadow-sm sm:rounded-2xl sm:p-5"
-              title={`${kpi.label}: ${kpi.value} ${kpi.unit}`}
+              title={`${kpi.label}: ${kpi.value ?? 'sin datos'} ${kpi.value === null ? '' : kpi.unit} · ${kpi.sub}`}
             >
               <div className="flex items-center justify-between gap-2 sm:mb-3 sm:gap-3">
                 <span className="hidden text-sm font-bold text-muted sm:inline">{kpi.label}</span>
                 <span className={`grid size-9 shrink-0 place-items-center rounded-full sm:size-10 ${kpi.iconTone}`} aria-hidden="true">
                   <KpiIcon className="size-[18px] sm:size-5" strokeWidth={2} />
                 </span>
-                <span className={`text-[28px] font-extrabold leading-none tracking-tight sm:hidden ${kpi.valueTone}`}><CountUp value={kpi.value} /></span>
+                <span className={`text-[28px] font-extrabold leading-none tracking-tight sm:hidden ${kpi.value === null ? 'text-muted' : kpi.valueTone}`}>
+                  {kpi.value === null ? '—' : <CountUp value={kpi.value} />}
+                </span>
               </div>
               <div className="mt-1.5 truncate text-xs font-bold text-muted sm:hidden">{kpi.short}</div>
               <div className="hidden items-baseline gap-2 sm:flex">
-                <span className={`text-4xl font-extrabold tracking-tight ${kpi.valueTone}`}><CountUp value={kpi.value} /></span>
-                <span className="text-sm font-medium text-muted">{kpi.unit}</span>
+                <span className={`text-4xl font-extrabold tracking-tight ${kpi.value === null ? 'text-muted' : kpi.valueTone}`}>
+                  {kpi.value === null ? '—' : <CountUp value={kpi.value} />}
+                </span>
+                {kpi.value !== null && <span className="text-sm font-medium text-muted">{kpi.unit}</span>}
               </div>
+              <div className="mt-1 truncate text-xs font-medium text-muted sm:mt-1.5 sm:text-[13px]">{kpi.sub}</div>
             </div>
           );
         })}
@@ -1165,6 +1482,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
 
       {/* FILA 2: DISTRIBUCIÓN DEL KANBAN + TOP 5 OPERADORES */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+{isCurrentPeriod ? (
         <div style={revealDelay(2, 60)} className="ui-reveal lg:col-span-5 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col justify-between relative">
           <h2 className="text-base font-extrabold text-ink mb-2">Distribución del Kanban</h2>
 
@@ -1229,6 +1547,34 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
             )}
           </div>
         </div>
+        ) : (
+        <div style={revealDelay(2, 60)} className="ui-reveal lg:col-span-5 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col">
+          <h2 className="text-base font-extrabold text-ink mb-1">Piezas entregadas por semana</h2>
+          <p className="text-xs font-medium text-muted mb-4">
+            El tablero Kanban solo existe en vivo; para {MONTHS[selectedMonth]} se muestra lo que se entregó.
+          </p>
+          <div className="flex-1 flex items-end gap-3 h-[180px] border-b border-gray-200 px-2">
+            {weeklyPieces.weeks.map((w, index) => (
+              <div key={w.label} className="flex-1 h-full flex flex-col justify-end items-center">
+                <span className="text-xs font-extrabold text-slate-800 mb-1">{w.value}</span>
+                <div
+                  className="ui-grow w-full max-w-12 rounded-t bg-emerald-600"
+                  style={{
+                    ...revealDelay(index, 80),
+                    height: !barsReady ? '0%' : w.value > 0 ? `${(w.value / weeklyPieces.max) * 100}%` : '2px'
+                  }}
+                  title={`Días ${w.label}: ${w.value} piezas`}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-3 px-2 pt-1.5">
+            {weeklyPieces.weeks.map(w => (
+              <span key={w.label} className="flex-1 text-center text-xs font-medium text-slate-500">{w.label}</span>
+            ))}
+          </div>
+        </div>
+        )}
 
         <div style={revealDelay(3, 60)} className="ui-reveal lg:col-span-7 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col">
           <h2 className="text-base font-extrabold text-ink mb-4">Top 5 Operadores (Eficiencia %)</h2>
@@ -1280,6 +1626,87 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
               )}
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* FILA DETALLE: paros por máquina, alertas por artículo y consumo de material del periodo */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div style={revealDelay(4, 60)} className="ui-reveal rounded-2xl border border-line bg-white p-5 shadow-sm">
+          <h2 className="text-base font-extrabold text-ink mb-1">Horas paradas por máquina</h2>
+          <p className="text-xs font-medium text-muted mb-3">
+            {kpis.paros} paro{kpis.paros === 1 ? '' : 's'} · {formatHours(periodDetail.downtimeMinutes)} en total
+          </p>
+          {periodDetail.machines.length === 0 ? (
+            <p className="text-xs text-slate-400 italic py-6 text-center">
+              {monthly || isCurrentPeriod ? 'Sin paros de máquina en este periodo.' : 'Sin datos de este periodo.'}
+            </p>
+          ) : (
+            <ul className="space-y-2.5">
+              {periodDetail.machines.slice(0, 6).map(m => {
+                const max = Math.max(1, periodDetail.machines[0].minutos);
+                return (
+                  <li key={m.id}>
+                    <div className="flex justify-between gap-2 text-xs font-bold text-slate-700">
+                      <span className="truncate" title={m.label}>{m.label}</span>
+                      <span className="shrink-0">
+                        {formatHours(m.minutos)}
+                        {m.ongoing && <span className="ml-1 text-red-600">· sigue parada</span>}
+                      </span>
+                    </div>
+                    <div className="mt-1 h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div className="h-full rounded-full bg-red-600" style={{ width: `${Math.max(2, (m.minutos / max) * 100)}%` }} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        <div style={revealDelay(5, 60)} className="ui-reveal rounded-2xl border border-line bg-white p-5 shadow-sm">
+          <h2 className="text-base font-extrabold text-ink mb-1">Alertas de stock por artículo</h2>
+          <p className="text-xs font-medium text-muted mb-3">Veces que cada artículo cayó a su mínimo (sin contar prestadas)</p>
+          {periodDetail.alerts.length === 0 ? (
+            <p className="text-xs text-slate-400 italic py-6 text-center">
+              {monthly || isCurrentPeriod ? 'Ningún artículo cayó bajo su mínimo.' : 'Sin datos de este periodo.'}
+            </p>
+          ) : (
+            <ul className="divide-y divide-gray-100">
+              {periodDetail.alerts.slice(0, 8).map(a => (
+                <li key={a.id} className="flex justify-between gap-2 py-1.5 text-xs font-bold text-slate-700">
+                  <span className="truncate" title={a.label}>{a.label}</span>
+                  <span className="shrink-0 text-amber-700">{a.count} alerta{a.count === 1 ? '' : 's'}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div style={revealDelay(6, 60)} className="ui-reveal rounded-2xl border border-line bg-white p-5 shadow-sm">
+          <h2 className="text-base font-extrabold text-ink mb-1">Consumo de material</h2>
+          <p className="text-xs font-medium text-muted mb-3">Lo más consumido en el periodo</p>
+          {periodDetail.consumption.length === 0 ? (
+            <p className="text-xs text-slate-400 italic py-6 text-center">
+              {monthly || isCurrentPeriod ? 'Sin consumos registrados.' : 'Sin datos de este periodo.'}
+            </p>
+          ) : (
+            <ul className="space-y-2.5">
+              {periodDetail.consumption.slice(0, 6).map(c => {
+                const max = Math.max(1, periodDetail.consumption[0].cantidad);
+                return (
+                  <li key={c.id}>
+                    <div className="flex justify-between gap-2 text-xs font-bold text-slate-700">
+                      <span className="truncate" title={c.label}>{c.label}</span>
+                      <span className="shrink-0">{c.cantidad} {c.unit}</span>
+                    </div>
+                    <div className="mt-1 h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div className="h-full rounded-full bg-slate-800" style={{ width: `${Math.max(2, (c.cantidad / max) * 100)}%` }} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
       </div>
 
