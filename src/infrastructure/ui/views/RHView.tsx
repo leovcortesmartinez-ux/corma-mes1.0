@@ -917,7 +917,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
           onClick={() => setLockPromptEmp(null)}
         >
           <div
-            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto"
+            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-scaleUp max-h-[92dvh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
             <ModalCloseButton />
@@ -966,11 +966,11 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
           onClick={() => setCorrectorEmp(null)}
         >
           <div
-            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden animate-scaleUp flex flex-col max-h-[85vh]"
+            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden animate-scaleUp flex flex-col max-h-[85dvh]"
             onClick={e => e.stopPropagation()}
           >
             <ModalCloseButton />
-            <div className="p-5 border-b border-gray-100">
+            <div className="ui-modal-head p-5 border-b border-gray-100">
               <h3 className="text-lg font-extrabold text-ink">
                 Corrector de Vacaciones — {correctorEmp.name}
               </h3>
@@ -1035,7 +1035,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
           onClick={() => setSaldoErrorModal({ isOpen: false, message: '' })}
         >
           <div
-            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto"
+            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden animate-scaleUp max-h-[92dvh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
             <ModalCloseButton />
@@ -1059,7 +1059,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
           onClick={() => setConfirmTakeModal(null)}
         >
           <div
-            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto"
+            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden animate-scaleUp max-h-[92dvh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
             <ModalCloseButton />
@@ -1096,7 +1096,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
           onClick={() => setDeleteAbsenceModal(null)}
         >
           <div
-            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto"
+            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden animate-scaleUp max-h-[92dvh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
             <ModalCloseButton />
@@ -1131,11 +1131,11 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
           onClick={() => setIsScheduleModalOpen(false)}
         >
           <div
-            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto"
+            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-scaleUp max-h-[92dvh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
             <ModalCloseButton />
-            <div className="p-5 border-b border-gray-100">
+            <div className="ui-modal-head p-5 border-b border-gray-100">
               <h3 className="text-lg font-extrabold text-ink">
                 {editingAbsenceId ? 'Editar Ausencia Programada' : 'Programar Ausencia / Vacaciones'}
               </h3>
@@ -1205,11 +1205,11 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
           onClick={() => setIsExpedienteModalOpen(false)}
         >
           <div
-            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden animate-scaleUp flex flex-col max-h-[90vh]"
+            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden animate-scaleUp flex flex-col max-h-[90dvh]"
             onClick={e => e.stopPropagation()}
           >
             <ModalCloseButton />
-            <div className="p-5 border-b border-gray-100 shrink-0">
+            <div className="ui-modal-head p-5 border-b border-gray-100 shrink-0">
               <h3 className="text-lg font-extrabold text-ink">
                 Expediente: {activeExpediente.name}
               </h3>
@@ -1426,11 +1426,11 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
           onClick={() => setIsHistoryModalOpen(false)}
         >
           <div
-            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp flex flex-col max-h-[80vh]"
+            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp flex flex-col max-h-[80dvh]"
             onClick={e => e.stopPropagation()}
           >
             <ModalCloseButton />
-            <div className="p-5 border-b border-gray-100 flex justify-between items-center">
+            <div className="ui-modal-head p-5 border-b border-gray-100 flex justify-between items-center">
               <div>
                 <h3 className="text-lg font-extrabold text-ink">Historial de Ausencias</h3>
                 <p className="text-xs text-slate-500 font-bold">{activeHistoryEmp.name}</p>
