@@ -22,6 +22,7 @@ import { CreateWorkOrderUseCase } from '../../../application/use-cases/CreateWor
 import { FirestoreUserRepository } from '../../../adapters/repositories/FirestoreUserRepository';
 import { logSystemEvent } from '../../services/systemLogger';
 import { finishWorkOrder } from '../../services/inventoryOperations';
+import { countUrgentOrders } from '../badgeCounts';
 import { FirestoreLoanRepository } from '../../../adapters/repositories/FirestoreLoanRepository';
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Inbox, Pencil, Plus, Printer, RefreshCw, Trash2, TriangleAlert, UserRound } from 'lucide-react';
 import { ToastBanner } from '../components/ToastBanner';
@@ -216,12 +217,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         
       setDbOperators(operatorsOnly); 
       
-      const today = new Date().toISOString().split('T')[0];
-      const urgentCount = orders.filter(wo => {
-        if (wo.status === 'Terminada') return false;
-        const isDelayed = wo.dueDate && wo.dueDate < today && wo.status !== 'Inspección';
-        return wo.priority === 'Critica' || isDelayed;
-      }).length;
+      const urgentCount = countUrgentOrders(orders);
 
       if (onOrdersLoaded) onOrdersLoaded(urgentCount);
     } catch (error) {

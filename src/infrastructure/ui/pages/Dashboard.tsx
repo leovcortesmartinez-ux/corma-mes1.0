@@ -18,6 +18,8 @@ import { User } from '../../../domain/entities/User';
 import cormaLogo from '../../../Images/CORMA_logo2.png';
 import { FirestoreInventoryRepository } from '../../../adapters/repositories/FirestoreInventoryRepository';
 import { FirestoreWorkOrderRepository } from '../../../adapters/repositories/FirestoreWorkOrderRepository';
+import { FirestoreLoanRepository } from '../../../adapters/repositories/FirestoreLoanRepository';
+import { countInventoryAlerts, countUrgentOrders } from '../badgeCounts';
 import type { WorkOrder } from '../../../domain/entities/WorkOrder';
 import { CommandPalette } from '../components/CommandPalette';
 import { WorkOrderTraveler } from '../components/WorkOrderTraveler';
@@ -45,6 +47,7 @@ const RHView = lazy(() => import('../views/RHView').then(m => ({ default: m.RHVi
 
 const inventoryRepository = new FirestoreInventoryRepository();
 const workOrderRepository = new FirestoreWorkOrderRepository();
+const loanRepository = new FirestoreLoanRepository();
 
 type TabId = 'DASHBOARD' | 'PRODUCCION' | 'INVENTARIO' | 'HISTORIAL' | 'CONTROL' | 'RH';
 
@@ -203,18 +206,14 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
   useEffect(() => {
     const fetchInitialCounts = async () => {
       try {
-        // Cargar órdenes activas de producción (todas las que no estén 'Terminada')
-        const ordersData = await workOrderRepository.getAll();
-        const activeOrders = ordersData.filter(order => order.status !== 'Terminada').length;
-        setActiveOrdersCount(activeOrders);
-
-        // Cargar alertas de inventario
-        const inventoryData = await inventoryRepository.getAll();
-        const inventoryAlerts = inventoryData.filter(
-          item => (item.category !== 'Máquinas' && item.quantity <= item.minStock) ||
-                  (item.category === 'Máquinas' && item.status === 'PARADA')
-        ).length;
-        setInventoryAlertsCount(inventoryAlerts);
+        // Mismo cálculo que usan Producción e Inventario al abrirse
+        const [ordersData, inventoryData, loansData] = await Promise.all([
+          workOrderRepository.getAll(),
+          inventoryRepository.getAll(),
+          loanRepository.getAll()
+        ]);
+        setActiveOrdersCount(countUrgentOrders(ordersData));
+        setInventoryAlertsCount(countInventoryAlerts(inventoryData, loansData));
       } catch (error) {
         console.error("Error al cargar los contadores iniciales:", error);
       }

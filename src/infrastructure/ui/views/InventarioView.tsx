@@ -5,6 +5,7 @@ import { FirestoreInventoryRepository } from '../../../adapters/repositories/Fir
 import { FirestoreLoanRepository } from '../../../adapters/repositories/FirestoreLoanRepository';
 import { FirestoreUserRepository } from '../../../adapters/repositories/FirestoreUserRepository';
 import { logSystemEvent } from '../../services/systemLogger';
+import { countInventoryAlerts } from '../badgeCounts';
 import {
   checkinTool,
   checkoutTool,
@@ -161,11 +162,8 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
       loanedUnits: loanedCountByCode(item.code)
     });
 
-  const alertCount = inventory.filter(item => 
-    isLowStockItem(item) || 
-    (item.category === 'Herramientas' && item.unitLives.some(v => v <= 20)) ||
-    (item.category === 'Máquinas' && item.status === 'PARADA')
-  ).length;
+  // Mismo cálculo que el número rojo del menú (badgeCounts.ts)
+  const alertCount = countInventoryAlerts(inventory, loans);
 
   useEffect(() => {
     if (onAlertsLoaded) {
@@ -718,7 +716,8 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
         <div className={`flex-1 overflow-auto min-h-0 ${inventoryCollapsed ? 'max-lg:hidden' : ''}`} onContextMenu={(e) => handleContextMenu(e)}>
           <table className="ui-rtable w-full text-left border-collapse sm:min-w-[760px] sm:table-fixed">
             <thead className="bg-slate-100 sticky top-0 z-10 border-b border-gray-200">
-              <tr>
+              {/* Mismo borde izquierdo de 4px que las filas: alinea los títulos con las columnas */}
+              <tr className="border-l-4 border-l-slate-100">
                 <th className="p-2.5 text-xs font-extrabold text-slate-600 uppercase w-[13%]">Código / Ref</th>
                 <th className="p-2.5 text-xs font-extrabold text-slate-600 uppercase w-[30%]">Descripción</th>
                 <th className="p-2.5 text-xs font-extrabold text-slate-600 uppercase w-[13%]">Categoría</th>
@@ -910,7 +909,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
         <div className={`flex-1 overflow-auto min-h-0 ${loansCollapsed ? 'max-lg:hidden' : ''}`} onContextMenu={(e) => handleLoanContextMenu(e)}>
           <table className="ui-rtable w-full text-left border-collapse sm:min-w-[640px]">
             <thead className="bg-slate-100 sticky top-0 border-b border-gray-200">
-              <tr>
+              <tr className="border-l-4 border-l-slate-100">
                 <th className="p-2 px-4 text-xs font-extrabold text-slate-600 uppercase">Código</th>
                 <th className="p-2 px-4 text-xs font-extrabold text-slate-600 uppercase">Descripción</th>
                 <th className="p-2 px-4 text-xs font-extrabold text-slate-600 uppercase">Operador</th>
