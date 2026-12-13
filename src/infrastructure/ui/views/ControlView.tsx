@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
-import { User } from '../../../domain/entities/User';
+import { User, ROLES, type Role } from '../../../domain/entities/User';
 import { FirestoreUserRepository } from '../../../adapters/repositories/FirestoreUserRepository';
+import { callAccountsApi } from '../../auth/accountsApi';
+import { normalizeUsername, validatePassword, validateUsername } from '../../../domain/accountIdentity';
+import { useSubmitLock } from '../hooks/useSubmitLock';
 import { logSystemEvent } from '../../services/systemLogger';
 import { RefreshCw, UserPlus } from 'lucide-react';
 import { ToastBanner } from '../components/ToastBanner';
@@ -30,8 +33,10 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const [formName, setFormName] = useState('');
-  const [formRole, setFormRole] = useState('Operador');
+  const [formRole, setFormRole] = useState<Role>('Operador');
+  const [formUsername, setFormUsername] = useState('');
   const [formPassword, setFormPassword] = useState('');
+  const { isSubmitting, runLocked } = useSubmitLock();
 
   const showToast = (message: string, type: 'error' | 'success' = 'error') => {
     setToast({ message, type });
@@ -80,6 +85,7 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
     setEditingId(user.id);
     setFormName(user.name);
     setFormRole(user.role);
+    setFormUsername(user.username);
     setFormPassword('');
     setIsModalOpen(true);
   };
@@ -88,79 +94,90 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
     setEditingId(null);
     setFormName('');
     setFormRole('Operador');
+    setFormUsername('');
     setFormPassword('');
     setIsModalOpen(true);
   };
 
-  const handleSubmitForm = async (e: React.FormEvent) => {
+  const editingUser = editingId ? users.find(u => u.id === editingId) ?? null : null;
+  /** Perfil del sistema anterior (sin usuario de acceso): se le asigna usuario y contraseña. */
+  const isActivating = !!editingUser && !editingUser.hasAccess;
+
+  const handleSubmitForm = (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      const roleTyped = formRole as 'Administrador' | 'Operador' | 'RH';
+    const name = formName.trim();
+    const username = normalizeUsername(formUsername);
+    const passwordChanged = formPassword !== '';
 
-      if (editingId) {
-        const existing = users.find(u => u.id === editingId);
-        if (existing) {
-          existing.name = formName;
-          existing.role = roleTyped;
-          
-          const passwordChanged = formPassword.trim() !== '';
-          if (passwordChanged) {
-            (existing as any).password = formPassword; 
+    const problem =
+      (!editingUser || isActivating ? validateUsername(username) : null) ??
+      (!editingUser || isActivating || passwordChanged ? validatePassword(formPassword) : null);
+    if (problem) {
+      showToast(problem, 'error');
+      return;
+    }
+
+    void runLocked(async () => {
+      try {
+        if (editingUser) {
+          if (isActivating) {
+            await callAccountsApi({ accion: 'activar', id: editingUser.id, usuario: username, contrasena: formPassword });
           }
-
-          await userRepository.save(existing);
+          await callAccountsApi({
+            accion: 'actualizar',
+            id: editingUser.id,
+            nombre: name,
+            rol: formRole,
+            ...(passwordChanged && !isActivating ? { contrasena: formPassword } : {})
+          });
           await logSystemEvent(
             'CONTROL',
-            'EDITAR CUENTA',
+            isActivating ? 'ACTIVAR ACCESO' : 'EDITAR CUENTA',
             userName,
-            `Se modificó la cuenta de ${formName} (Rol: ${roleTyped}${passwordChanged ? ', contraseña actualizada' : ''})`
+            isActivating
+              ? `Se activó el acceso de ${name} con usuario ${username} (Rol: ${formRole})`
+              : `Se modificó la cuenta de ${name} (Rol: ${formRole}${passwordChanged ? ', contraseña actualizada' : ''})`
           );
-
-          showToast('Usuario actualizado exitosamente.', 'success');
+          showToast(isActivating ? `Acceso activado. ${name} ya puede entrar como "${username}".` : 'Usuario actualizado exitosamente.', 'success');
+        } else {
+          await callAccountsApi({ accion: 'crear', nombre: name, usuario: username, rol: formRole, contrasena: formPassword });
+          await logSystemEvent(
+            'CONTROL',
+            'ALTA DE CUENTA',
+            userName,
+            `Se creó la cuenta para ${name} con usuario ${username} y rol: ${formRole}`
+          );
+          showToast(`Cuenta creada. ${name} entra como "${username}".`, 'success');
         }
-      } else {
-        if (formPassword.trim() === '') throw new Error("La contraseña es obligatoria para nuevos usuarios.");
-        
-        const newId = `usr-${Date.now()}`;
-        const newUser = new User(newId, formName, roleTyped, formPassword); 
-
-        await userRepository.save(newUser);
-        await logSystemEvent(
-          'CONTROL',
-          'ALTA DE CUENTA',
-          userName,
-          `Se creó la cuenta para ${formName} con rol: ${roleTyped}`
-        );
-
-        showToast('Usuario creado exitosamente.', 'success');
+        closeModal();
+        loadUsers();
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : 'No se pudo guardar la cuenta.', 'error');
       }
-      
-      closeModal();
-      loadUsers();
-    } catch (error: any) {
-      showToast(error.message, 'error');
-    }
+    });
   };
 
-  const confirmDelete = async () => {
+  const confirmDelete = () => {
     if (!selectedUserId) return;
-    try {
-      const userToDelete = users.find(u => u.id === selectedUserId);
-      await userRepository.delete(selectedUserId);
-      await logSystemEvent(
-        'CONTROL',
-        'BAJA DE CUENTA',
-        userName,
-        `Se dio de baja la cuenta de ${userToDelete?.name || selectedUserId} (Rol: ${userToDelete?.role || 'N/A'})`
-      );
+    void runLocked(async () => {
+      try {
+        const userToDelete = users.find(u => u.id === selectedUserId);
+        await callAccountsApi({ accion: 'eliminar', id: selectedUserId });
+        await logSystemEvent(
+          'CONTROL',
+          'BAJA DE CUENTA',
+          userName,
+          `Se dio de baja la cuenta de ${userToDelete?.name || selectedUserId} (Rol: ${userToDelete?.role || 'N/A'})`
+        );
 
-      setSelectedUserId(null);
-      closeDeleteModal();
-      loadUsers();
-      showToast('Usuario eliminado del sistema.', 'success');
-    } catch (error: any) {
-      showToast(`Error: ${error.message}`, 'error');
-    }
+        setSelectedUserId(null);
+        closeDeleteModal();
+        loadUsers();
+        showToast('Usuario eliminado del sistema.', 'success');
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : 'No se pudo dar de baja la cuenta.', 'error');
+      }
+    });
   };
 
   const selectedUser = users.find(u => u.id === selectedUserId);
@@ -231,7 +248,7 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
           <table className="ui-rtable w-full text-left border-collapse sm:min-w-[560px] sm:table-fixed">
             <thead className="bg-slate-100 sticky top-0 z-10 border-b border-gray-200">
               <tr>
-                <th className="p-3 text-xs font-extrabold text-slate-600 uppercase w-[20%]">ID Sistema</th>
+                <th className="p-3 text-xs font-extrabold text-slate-600 uppercase w-[20%]">Usuario</th>
                 <th className="p-3 text-xs font-extrabold text-slate-600 uppercase w-[40%]">Nombre de Usuario</th>
                 <th className="p-3 text-xs font-extrabold text-slate-600 uppercase w-[20%]">Rol</th>
                 <th className="p-3 text-xs font-extrabold text-slate-600 uppercase w-[20%] text-center">Estado</th>
@@ -269,7 +286,9 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
                       onContextMenu={(e) => handleContextMenu(e, user.id)}
                       className={rowClass}
                     >
-                      <td data-label="ID del sistema" data-wide className="max-sm:order-last p-3 text-xs text-slate-500 font-mono truncate">{user.id}</td>
+                      <td data-label="Usuario" className="p-3 text-xs text-slate-700 font-mono truncate" title={`ID del sistema: ${user.id}`}>
+                        {user.hasAccess ? user.username : <span className="text-muted">—</span>}
+                      </td>
                       <td data-label="Nombre" className="p-3 text-xs font-bold text-slate-900 truncate">{user.name}</td>
                       <td data-label="Rol" className="p-3 text-xs font-medium truncate">
                         <span className={`px-2 py-0.5 rounded border text-xs font-bold ${
@@ -283,9 +302,18 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
                         </span>
                       </td>
                       <td data-label="Estado" className="p-3 text-xs text-center">
-                        <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold px-2.5 py-0.5 rounded-full">
-                          Activa
-                        </span>
+                        {user.hasAccess ? (
+                          <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold px-2.5 py-0.5 rounded-full">
+                            Activa
+                          </span>
+                        ) : (
+                          <span
+                            className="bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold px-2.5 py-0.5 rounded-full"
+                            title="Cuenta del sistema anterior: edítala para asignarle usuario y contraseña"
+                          >
+                            Sin acceso
+                          </span>
+                        )}
                       </td>
                     </tr>
                   )
@@ -326,7 +354,7 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
       {isModalOpen && (
         <div className={`fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingModal ? 'animate-fadeOut' : 'animate-fadeIn'}`} onClick={closeModal}>
           <div className={`bg-white rounded-2xl shadow-2xl w-full max-w-sm max-h-[92vh] overflow-y-auto ${isClosingModal ? 'animate-scaleDown' : 'animate-scaleUp'}`} onClick={e => e.stopPropagation()}>
-            <div className="p-5 border-b border-gray-100"><h3 className="text-lg font-extrabold text-ink">{editingId ? 'Editar Cuenta' : 'Alta de Cuenta'}</h3></div>
+            <div className="p-5 border-b border-gray-100"><h3 className="text-lg font-extrabold text-ink">{isActivating ? 'Activar Acceso' : editingId ? 'Editar Cuenta' : 'Alta de Cuenta'}</h3></div>
             <form onSubmit={handleSubmitForm} className="p-6 flex flex-col gap-4">
               
               <div>
@@ -336,7 +364,7 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
               
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Rol / Permisos</label>
-                <select value={formRole} onChange={e => setFormRole(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium">
+                <select value={formRole} onChange={e => setFormRole(ROLES.find(r => r === e.target.value) ?? 'Operador')} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium">
                   <option value="Operador">Operador</option>
                   <option value="RH">Recursos Humanos</option>
                   <option value="Administrador">Administrador</option>
@@ -345,22 +373,48 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Contraseña {editingId && <span className="text-slate-400 font-normal">(Dejar en blanco para no cambiar)</span>}
+                  Usuario para entrar {editingUser && !isActivating && <span className="text-slate-400 font-normal">(no se puede cambiar)</span>}
+                </label>
+                <input
+                  type="text"
+                  required={!editingUser || isActivating}
+                  disabled={!!editingUser && !isActivating}
+                  value={formUsername}
+                  onChange={e => setFormUsername(e.target.value)}
+                  onBlur={() => setFormUsername(prev => normalizeUsername(prev))}
+                  placeholder="Ej. jperez"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-mono disabled:bg-slate-50 disabled:text-slate-500"
+                />
+                {(!editingUser || isActivating) && (
+                  <p className="mt-1 text-xs text-slate-500">Sin espacios ni acentos. Es lo que la persona escribirá al iniciar sesión.</p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Contraseña {editingUser && !isActivating && <span className="text-slate-400 font-normal">(Dejar en blanco para no cambiar)</span>}
                 </label>
                 <input 
                   type="password" 
-                  required={!editingId} 
+                  required={!editingUser || isActivating} 
                   value={formPassword} 
                   onChange={e => setFormPassword(e.target.value)} 
-                  placeholder={editingId ? '••••••••' : 'Asignar contraseña...'}
+                  placeholder={editingUser && !isActivating ? '••••••••' : 'Mínimo 6 caracteres'}
+                  autoComplete="new-password"
                   className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-mono" 
                 />
+                {editingUser && !isActivating && formPassword !== '' && (
+                  <p className="mt-1 text-xs text-slate-500">Sus sesiones abiertas en otros equipos se cerrarán en menos de una hora.</p>
+                )}
               </div>
 
               <div className="flex justify-end gap-3 mt-4 pt-4 border-t border-gray-100">
                 <button type="button" onClick={closeModal} className="min-h-11 px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-lg hover:bg-slate-200 transition text-sm cursor-pointer">Cancelar</button>
-                <button type="submit" className="min-h-11 px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-lg transition shadow-xs text-sm cursor-pointer">
-                  {editingId ? 'Guardar Cambios' : 'Registrar Cuenta'}
+                <button type="submit" disabled={isSubmitting} className="min-h-11 px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-lg transition shadow-xs text-sm cursor-pointer disabled:cursor-wait disabled:opacity-80">
+                  {isSubmitting ? 'Guardando…' : isActivating ? 'Activar Acceso' : editingId ? 'Guardar Cambios' : 'Registrar Cuenta'}
                 </button>
               </div>
             </form>
@@ -379,7 +433,7 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
             
             <div className="flex justify-center gap-3">
               <button type="button" onClick={closeDeleteModal} className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg transition cursor-pointer text-xs">Cancelar</button>
-              <button type="button" onClick={confirmDelete} className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg shadow transition cursor-pointer text-xs">Sí, Dar de Baja</button>
+              <button type="button" onClick={confirmDelete} disabled={isSubmitting} className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg shadow transition cursor-pointer text-xs disabled:cursor-wait disabled:opacity-80">{isSubmitting ? 'Dando de baja…' : 'Sí, Dar de Baja'}</button>
             </div>
           </div>
         </div>
