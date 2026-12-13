@@ -22,6 +22,7 @@ import { useSubmitLock } from '../hooks/useSubmitLock';
 import { describeFirestoreError } from '../../services/firestoreErrors';
 import { useCommandIntent } from '../commandIntents';
 import { FloatingBarSlot, GrowBar, MobileCollapse, revealDelay } from '../components/Motion';
+import { ModalCloseButton } from '../components/ModalCloseButton';
 
 const inventoryRepository = new FirestoreInventoryRepository();
 const loanRepository = new FirestoreLoanRepository();
@@ -623,7 +624,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
       <ToastBanner toast={toast} />
 
       {/* BARRA SUPERIOR DE CONTROLES */}
-      <FloatingBarSlot open={controlsOpen} reserveOpen className="shrink-0 max-lg:sticky max-lg:top-[66px] max-lg:z-[25]">
+      <FloatingBarSlot open={controlsOpen} reserveOpen className="shrink-0 max-lg:sticky max-lg:top-2 max-lg:z-[25]">
       <div className={`rounded-2xl border border-line bg-white p-4 shadow-sm flex-wrap gap-3 flex flex-wrap justify-between items-center gap-4 max-lg:shadow-md max-sm:gap-0 max-sm:p-3 transition-[margin,border-radius,padding] duration-500 ease-out-expo motion-reduce:transition-none ${controlsOpen ? '' : 'max-sm:mx-5 max-sm:rounded-[26px] max-sm:py-1.5'}`}>
         <button
           type="button"
@@ -971,7 +972,8 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
       {/* MODAL: REGISTRO / EDICIÓN */}
       {(isAddModalOpen || isEditModalOpen) && (
         <div className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => { setIsAddModalOpen(false); setIsEditModalOpen(false); }}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <ModalCloseButton />
             <div className="p-5 border-b border-gray-100"><h3 className="text-lg font-extrabold text-ink">{isEditModalOpen ? 'Editar Artículo' : 'Registrar en Inventario'}</h3></div>
             <form onSubmit={isEditModalOpen ? handleUpdateItem : handleAddItem} className="p-6 flex flex-col gap-4">
               <div className="flex gap-4">
@@ -1072,7 +1074,8 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
       {/* MODAL DE ELIMINACIÓN */}
       {isDeleteModalOpen && (
         <div className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsDeleteModalOpen(false)}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <ModalCloseButton />
             <h3 className="text-lg font-extrabold text-slate-900 mb-2">¿Eliminar Registro?</h3>
             <p className="text-sm text-slate-600 mb-6 font-medium leading-relaxed px-2">
               Estás a punto de eliminar <span className="font-bold text-slate-900 break-all">"{selectedItem?.description}"</span>. Esta acción no se puede deshacer.
@@ -1093,7 +1096,8 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
       {/* MODAL: PRESTAR */}
       {isLoanModalOpen && selectedItem && (
         <div className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsLoanModalOpen(false)}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <ModalCloseButton />
             <div className="p-5 border-b border-gray-100"><h3 className="text-lg font-extrabold text-ink">Check-Out de Herramienta</h3></div>
             <form onSubmit={handleConfirmLoan} className="p-6 flex flex-col gap-4">
               <div className="bg-slate-50 border border-gray-200 p-4 rounded-lg">
@@ -1140,7 +1144,8 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
       {/* MODAL: CONSUMIR */}
       {isConsumeModalOpen && selectedItem && (
         <div className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsConsumeModalOpen(false)}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <ModalCloseButton />
             <div className="p-5 border-b border-gray-100"><h3 className="text-lg font-extrabold text-ink">Consumir Material</h3></div>
             <form onSubmit={handleConfirmConsume} className="p-6 flex flex-col gap-4">
               <div className="bg-slate-50 border border-gray-200 p-4 rounded-lg">
@@ -1172,7 +1177,8 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
 
         return (
           <div className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsReturnModalOpen(false)}>
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <ModalCloseButton />
               <div className="p-5 border-b border-gray-100">
                 <h3 className="text-lg font-extrabold text-ink">Check-In de Herramienta</h3>
               </div>

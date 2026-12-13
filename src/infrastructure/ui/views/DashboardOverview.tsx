@@ -24,6 +24,7 @@ import {
 import { describeFirestoreError } from '../../services/firestoreErrors';
 import { useCommandIntent } from '../commandIntents';
 import { CountUp, revealDelay, useMountedFlag } from '../components/Motion';
+import { ModalCloseButton } from '../components/ModalCloseButton';
 
 const workOrderRepository = new FirestoreWorkOrderRepository();
 const inventoryRepository = new FirestoreInventoryRepository();
@@ -147,7 +148,7 @@ const mergeMonthly = (list: MonthlyMetrics[]): MonthlyMetrics => {
   const out: MonthlyMetrics = {
     year: 0, month: 0, piezasEntregadas: 0, ordenesTerminadas: 0, prestamos: 0, devoluciones: 0,
     herramientasRotas: 0, parosMaquina: 0, minutosParados: 0, alertasStock: 0,
-    consumoPorArticulo: {}, alertasPorArticulo: {}, parosPorMaquina: {}
+    consumoPorArticulo: {}, alertasPorArticulo: {}, parosPorMaquina: {}, herramientasConsumidas: {}
   };
   const num = (v: unknown) => (typeof v === 'number' ? v : 0);
   for (const m of list) {
@@ -165,6 +166,14 @@ const mergeMonthly = (list: MonthlyMetrics[]): MonthlyMetrics => {
         ...c,
         cantidad: num(prev?.cantidad) + num(c.cantidad),
         movimientos: num(prev?.movimientos) + num(c.movimientos)
+      };
+    }
+    for (const [id, c] of Object.entries(m.herramientasConsumidas ?? {})) {
+      const prev = out.herramientasConsumidas![id];
+      out.herramientasConsumidas![id] = {
+        ...c,
+        unidades: num(prev?.unidades) + num(c.unidades),
+        desgaste: num(prev?.desgaste) + num(c.desgaste)
       };
     }
     for (const [id, c] of Object.entries(m.alertasPorArticulo ?? {})) {
@@ -279,6 +288,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
     logInventoryTools: true,
     logOther: true
   });
+
+  // Tarjeta de consumo: material o herramientas
+  const [consumptionTab, setConsumptionTab] = useState<'MATERIAL' | 'HERRAMIENTAS'>('MATERIAL');
 
   const [hoveredSlice, setHoveredSlice] = useState<{
     label: string;
@@ -527,8 +539,16 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
         movimientos: c.movimientos ?? 0
       }))
       .sort((a, b) => b.cantidad - a.cantidad);
+    const toolConsumption = Object.entries(monthly?.herramientasConsumidas ?? {})
+      .map(([id, c]) => ({
+        id,
+        label: `${c.code ?? ''} ${c.description ?? ''}`.trim(),
+        unidades: c.unidades ?? 0,
+        desgaste: c.desgaste ?? 0
+      }))
+      .sort((a, b) => b.unidades - a.unidades || b.desgaste - a.desgaste);
     const downtimeMinutes = machines.reduce((sum, m) => sum + m.minutos, 0);
-    return { machines, alerts, consumption, downtimeMinutes };
+    return { machines, alerts, consumption, toolConsumption, downtimeMinutes };
   }, [monthly, inventory, selectedMonth, selectedYear]);
 
   // Piezas entregadas por semana del mes (gráfica para periodos cerrados)
@@ -662,6 +682,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
       const pdfConsumption = Object.values(rangeTotals.consumoPorArticulo ?? {})
         .sort((a, b) => (b.cantidad ?? 0) - (a.cantidad ?? 0));
       const pdfDowntime = pdfMachines.reduce((sum, m) => sum + m.minutos, 0);
+      const pdfToolConsumption = Object.values(rangeTotals.herramientasConsumidas ?? {})
+        .sort((a, b) => (b.unidades ?? 0) - (a.unidades ?? 0) || (b.desgaste ?? 0) - (a.desgaste ?? 0));
       const noData = '<span class="kpi-unit">sin datos</span>';
 
       const pdfOperatorMetrics = computeOperatorMetrics(rangeLogs);
@@ -1026,7 +1048,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
     : `<div style="font-size:10.5px;color:#64748b;margin-top:6px;">Este período no tiene contadores registrados (se empezaron a guardar a partir de la actualización de métricas por período).</div>`
 }
     ${
-  pdfMachines.length > 0 || pdfAlertItems.length > 0 || pdfConsumption.length > 0
+  pdfMachines.length > 0 || pdfAlertItems.length > 0 || pdfConsumption.length > 0 || pdfToolConsumption.length > 0
     ? `<div class="alert-strip">
         ${
           pdfMachines.length > 0
@@ -1041,6 +1063,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
         ${
           pdfConsumption.length > 0
             ? `<div><strong>Consumo de material:</strong> ${pdfConsumption.slice(0, 10).map(c => `${escapeHtml(`${c.code} ${c.description}`.trim())}: ${c.cantidad} ${escapeHtml(c.unit ?? '')}`).join(', ')}</div>`
+            : ''
+        }
+        ${
+          pdfToolConsumption.length > 0
+            ? `<div><strong>Herramientas consumidas:</strong> ${pdfToolConsumption.slice(0, 10).map(t => `${escapeHtml(`${t.code} ${t.description}`.trim())}: ${t.unidades} baja(s), ${t.desgaste}% desgaste`).join(', ')}</div>`
             : ''
         }
       </div>`
@@ -1683,29 +1710,89 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
         </div>
 
         <div style={revealDelay(6, 60)} className="ui-reveal rounded-2xl border border-line bg-white p-5 shadow-sm">
-          <h2 className="text-base font-extrabold text-ink mb-1">Consumo de material</h2>
-          <p className="text-xs font-medium text-muted mb-3">Lo más consumido en el periodo</p>
-          {periodDetail.consumption.length === 0 ? (
-            <p className="text-xs text-slate-400 italic py-6 text-center">
-              {monthly || isCurrentPeriod ? 'Sin consumos registrados.' : 'Sin datos de este periodo.'}
-            </p>
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-extrabold text-ink">Consumo</h2>
+            {/* Material y herramientas se miden distinto (unidades de material vs. piezas dadas de baja),
+                por eso se ven por separado con un selector y no lado a lado */}
+            <div role="tablist" aria-label="Tipo de consumo" className="inline-flex rounded-lg border border-line bg-soft p-0.5">
+              {([
+                ['MATERIAL', 'Material', periodDetail.consumption.length],
+                ['HERRAMIENTAS', 'Herramientas', periodDetail.toolConsumption.length]
+              ] as const).map(([key, label, count]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={consumptionTab === key}
+                  onClick={() => setConsumptionTab(key)}
+                  className={`min-h-9 rounded-md px-3 text-xs font-bold transition ${
+                    consumptionTab === key ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  {label}
+                  <span className={`ml-1.5 rounded-full px-1.5 text-[11px] ${consumptionTab === key ? 'bg-orange-100 text-orange-800' : 'bg-white/70 text-muted'}`}>
+                    {count}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {consumptionTab === 'MATERIAL' ? (
+            <>
+              <p className="text-xs font-medium text-muted mb-3">Lo más consumido en el periodo</p>
+              {periodDetail.consumption.length === 0 ? (
+                <p className="text-xs text-slate-400 italic py-6 text-center">
+                  {monthly || isCurrentPeriod ? 'Sin consumos registrados.' : 'Sin datos de este periodo.'}
+                </p>
+              ) : (
+                <ul className="space-y-2.5">
+                  {periodDetail.consumption.slice(0, 6).map(c => {
+                    const max = Math.max(1, periodDetail.consumption[0].cantidad);
+                    return (
+                      <li key={c.id}>
+                        <div className="flex justify-between gap-2 text-xs font-bold text-slate-700">
+                          <span className="truncate" title={c.label}>{c.label}</span>
+                          <span className="shrink-0">{c.cantidad} {c.unit}</span>
+                        </div>
+                        <div className="mt-1 h-2 rounded-full bg-slate-100 overflow-hidden">
+                          <div className="h-full rounded-full bg-slate-800" style={{ width: `${Math.max(2, (c.cantidad / max) * 100)}%` }} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </>
           ) : (
-            <ul className="space-y-2.5">
-              {periodDetail.consumption.slice(0, 6).map(c => {
-                const max = Math.max(1, periodDetail.consumption[0].cantidad);
-                return (
-                  <li key={c.id}>
-                    <div className="flex justify-between gap-2 text-xs font-bold text-slate-700">
-                      <span className="truncate" title={c.label}>{c.label}</span>
-                      <span className="shrink-0">{c.cantidad} {c.unit}</span>
-                    </div>
-                    <div className="mt-1 h-2 rounded-full bg-slate-100 overflow-hidden">
-                      <div className="h-full rounded-full bg-slate-800" style={{ width: `${Math.max(2, (c.cantidad / max) * 100)}%` }} />
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+            <>
+              <p className="text-xs font-medium text-muted mb-3">Unidades dadas de baja (rotas o al llegar a 0%) y desgaste acumulado</p>
+              {periodDetail.toolConsumption.length === 0 ? (
+                <p className="text-xs text-slate-400 italic py-6 text-center">
+                  {monthly || isCurrentPeriod ? 'Sin herramientas consumidas.' : 'Sin datos de este periodo.'}
+                </p>
+              ) : (
+                <ul className="space-y-2.5">
+                  {periodDetail.toolConsumption.slice(0, 6).map(t => {
+                    const max = Math.max(1, ...periodDetail.toolConsumption.map(x => x.desgaste));
+                    return (
+                      <li key={t.id}>
+                        <div className="flex justify-between gap-2 text-xs font-bold text-slate-700">
+                          <span className="truncate" title={t.label}>{t.label}</span>
+                          <span className="shrink-0">
+                            {t.unidades} {t.unidades === 1 ? 'baja' : 'bajas'}
+                            <span className="ml-1 font-medium text-muted">· {t.desgaste}% desgaste</span>
+                          </span>
+                        </div>
+                        <div className="mt-1 h-2 rounded-full bg-slate-100 overflow-hidden">
+                          <div className="h-full rounded-full bg-orange-600" style={{ width: `${Math.max(2, (t.desgaste / max) * 100)}%` }} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -1794,9 +1881,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           onClick={() => !isGeneratingPdf && setIsPdfModalOpen(false)}
         >
           <div
-            className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp p-6 max-h-[92vh] overflow-y-auto"
+            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp p-6 max-h-[92vh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
+            <ModalCloseButton />
             <div className="mb-5 border-b border-gray-100 pb-3">
               <h3 className="text-base font-extrabold text-slate-900 tracking-tight uppercase">
                 Configuración de Reporte PDF

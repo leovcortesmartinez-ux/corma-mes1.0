@@ -210,6 +210,27 @@ const applyMachineTransition = (
   return {};
 };
 
+/** Suma desgaste y unidades dadas de baja de una herramienta al mes (consumo de herramientas). */
+const addToolConsumption = (
+  tx: Transaction,
+  now: Date,
+  item: { id: string; code: string; description: string },
+  wearPercent: number,
+  discarded: boolean
+) => {
+  if (wearPercent <= 0 && !discarded) return;
+  addToMonth(tx, now, {
+    herramientasConsumidas: {
+      [item.id]: {
+        code: item.code,
+        description: item.description,
+        desgaste: inc(Math.max(0, Math.round(wearPercent))),
+        unidades: inc(discarded ? 1 : 0)
+      }
+    }
+  });
+};
+
 // ───────────────────────── Alta, edición y baja de artículos ─────────────────────────
 
 export const createInventoryItem = (item: InventoryItem, operator: string): Promise<void> =>
@@ -403,7 +424,10 @@ export const checkinTool = (params: {
       const before = itemSnap.data();
       const item = itemFromData(itemSnap.id, before);
       const previousLife = typeof loan.lifePercentage === 'number' ? loan.lifePercentage : 100;
-      const r = item.checkinUnit(previousLife, Math.max(0, Math.min(100, params.wearPercent)), params.isBroken);
+      const wear = Math.max(0, Math.min(100, params.wearPercent));
+      const r = item.checkinUnit(previousLife, wear, params.isBroken);
+      // Desgaste real descontado: si se rompió, se pierde toda la vida que le quedaba
+      addToolConsumption(tx, now, item, params.isBroken ? previousLife : Math.min(wear, previousLife), r.discarded);
       const loanedUnits = Math.max(0, loanedUnitsOf(before, params.loanedUnitsHint) - 1);
       const alert = applyStockAlertTransition(
         tx,
@@ -492,7 +516,9 @@ export const finishWorkOrder = (params: {
     for (const entry of entries) {
       const t = tools.get(entry.toolId);
       if (!t) continue;
+      const lifeBefore = t.item.unitLives[0] ?? 0;
       const r = t.item.applyWear(entry.wearPercent);
+      addToolConsumption(tx, now, t.item, Math.min(entry.wearPercent, lifeBefore), r.discarded);
       wear.push({
         toolId: entry.toolId,
         code: t.item.code,

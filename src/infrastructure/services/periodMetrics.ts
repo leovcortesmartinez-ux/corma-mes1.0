@@ -31,6 +31,14 @@ export interface ConsumptionCounter extends ItemCounter {
   movimientos: number;
 }
 
+/** Herramientas consumidas: unidades dadas de baja (rotas o al llegar a 0%) y desgaste acumulado */
+export interface ToolConsumptionCounter extends ItemCounter {
+  /** Unidades que se dieron de baja en el mes */
+  unidades: number;
+  /** Suma de % de vida útil descontada en el mes */
+  desgaste: number;
+}
+
 export interface StockAlertCounter extends ItemCounter {
   category: string;
   alertas: number;
@@ -54,6 +62,7 @@ export interface MonthlyMetrics {
   minutosParados?: number;
   alertasStock?: number;
   consumoPorArticulo?: Record<string, ConsumptionCounter>;
+  herramientasConsumidas?: Record<string, ToolConsumptionCounter>;
   alertasPorArticulo?: Record<string, StockAlertCounter>;
   parosPorMaquina?: Record<string, MachineCounter>;
 }

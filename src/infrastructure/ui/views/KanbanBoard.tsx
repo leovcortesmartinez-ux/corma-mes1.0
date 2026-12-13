@@ -33,6 +33,7 @@ import { useSubmitLock } from '../hooks/useSubmitLock';
 import { describeFirestoreError } from '../../services/firestoreErrors';
 import { useCommandIntent } from '../commandIntents';
 import { FloatingBarSlot, MobileCollapse, revealDelay } from '../components/Motion';
+import { ModalCloseButton } from '../components/ModalCloseButton';
 
 // Nombre de la acción real de cada etapa (botones de tableta)
 const NEXT_ACTION: Record<string, string> = {
@@ -786,7 +787,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
 
       {/* BARRA DE ACCIONES SUPERIOR */}
  {/* En teléfono se queda flotando arriba al bajar y se puede plegar */}
-      <FloatingBarSlot open={actionsOpen} reserveOpen={false} className="mb-5 max-sm:sticky max-sm:top-[66px] max-sm:z-[25]">
+      <FloatingBarSlot open={actionsOpen} reserveOpen={false} className="mb-5 max-sm:sticky max-sm:top-2 max-sm:z-[25]">
       <div 
         className={`ui-card grid grid-cols-2 gap-2 p-3.5 max-sm:shadow-md sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 sm:p-4 sm:px-5 transition-[margin,border-radius,padding] duration-500 ease-out-expo motion-reduce:transition-none ${actionsOpen ? '' : 'max-sm:mx-5 max-sm:gap-0 max-sm:rounded-[26px] max-sm:py-1.5'}`} 
         onClick={e => e.stopPropagation()}
@@ -1037,9 +1038,10 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           onClick={closeModal}
         >
           <div 
-            className={`bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto p-5 sm:p-7 ${isClosingModal ? 'animate-scaleDown' : 'animate-scaleUp'}`}
+            className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto p-5 sm:p-7 ${isClosingModal ? 'animate-scaleDown' : 'animate-scaleUp'}`}
             onClick={e => e.stopPropagation()}
           >
+            <ModalCloseButton />
             <h2 className="text-lg font-extrabold text-slate-900 mb-5 uppercase tracking-wide border-b border-gray-100 pb-3">
               {editingId ? 'Editar Trabajo Kanban' : 'Nuevo Trabajo Kanban'}
             </h2>
@@ -1128,9 +1130,10 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           onClick={closeDeleteModal}
         >
           <div 
-            className={`bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingDelete ? 'animate-scaleDown' : 'animate-scaleUp'}`}
+            className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingDelete ? 'animate-scaleDown' : 'animate-scaleUp'}`}
             onClick={e => e.stopPropagation()}
           >
+            <ModalCloseButton />
             <h3 className="text-lg font-extrabold text-slate-900 mb-2">¿Eliminar Trabajo?</h3>
             <p className="text-sm text-slate-600 mb-6 font-medium leading-relaxed px-2">
               Estás a punto de eliminar el trabajo <span className="font-bold text-slate-900 break-all">"{selectedOrder?.partName}"</span>. Esta acción no se puede deshacer.
@@ -1166,9 +1169,10 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           onClick={closeSuccessModal}
         >
           <div 
-            className={`bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingSuccess ? 'animate-scaleDown' : 'animate-scaleUp'}`}
+            className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingSuccess ? 'animate-scaleDown' : 'animate-scaleUp'}`}
             onClick={e => e.stopPropagation()}
           >
+            <ModalCloseButton />
             <h3 className="text-lg font-extrabold text-slate-900 mb-2">Operación Exitosa</h3>
             <p className="text-sm text-slate-600 mb-6 font-medium leading-relaxed">
               {successMessage}
@@ -1192,9 +1196,10 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           onClick={closeFinishModal}
         >
           <div 
-            className={`bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingFinish ? 'animate-scaleDown' : 'animate-scaleUp'}`}
+            className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingFinish ? 'animate-scaleDown' : 'animate-scaleUp'}`}
             onClick={e => e.stopPropagation()}
           >
+            <ModalCloseButton />
             <h3 className="text-lg font-extrabold text-slate-900 mb-2">Confirmar Finalización de Trabajo</h3>
             <p className="text-sm text-slate-600 mb-5 font-medium leading-relaxed px-2">
               Estás a punto de marcar <span className="font-bold text-slate-900 break-all">"{selectedOrder?.partName}"</span> como terminado. Pasará directamente al historial general.

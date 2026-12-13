@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import {
   LayoutDashboard,
   SquareKanban,
@@ -273,6 +273,13 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
 
   const visibleMenu = menuItems.filter(item => item.roles.includes(user.role));
   const current = menuItems.find(item => item.id === activeTab) ?? menuItems[0];
+
+  // Cada sección empieza desde arriba (no hereda el scroll de la anterior)
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    scrollAreaRef.current?.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    window.scrollTo(0, 0);
+  }, [activeTab]);
   const initials = user.name
     .replace(/^Ing\.?\s*/i, '')
     .split(/\s+/)
@@ -433,9 +440,10 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
       </aside>
 
       {/* CONTENIDO PRINCIPAL */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-[radial-gradient(900px_420px_at_20%_-80px,rgb(238_106_31/0.14),transparent_70%),radial-gradient(700px_380px_at_95%_0,rgb(139_92_246/0.08),transparent_70%)]">
-        {/* Barra superior compacta (tableta vertical y teléfono) */}
-        <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-white/90 px-4 py-2.5 backdrop-blur lg:hidden">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[radial-gradient(900px_420px_at_20%_-80px,rgb(238_106_31/0.14),transparent_70%),radial-gradient(700px_380px_at_95%_0,rgb(139_92_246/0.08),transparent_70%)]">
+        {/* Barra superior compacta (tableta vertical y teléfono). Va FUERA del área con scroll:
+            así el rebote de iPhone al jalar hacia arriba no la despega ni deja ver el fondo. */}
+        <div className="relative z-30 flex shrink-0 items-center gap-3 border-b border-line bg-white/90 px-4 py-2.5 backdrop-blur lg:hidden">
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
@@ -521,6 +529,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
           </aside>
         </div>
 
+        <div ref={scrollAreaRef} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
         <header className="px-4 pb-3 pt-5 sm:px-8 sm:pb-4 sm:pt-7">
           <h1 className="text-2xl font-extrabold leading-tight tracking-tight sm:text-[32px]">{current.title}</h1>
           <p className="mt-1.5 text-sm text-muted">
@@ -570,6 +579,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
           </div>
           </ViewErrorBoundary>
         </main>
+        </div>
       </div>
 
       <CommandPalette
