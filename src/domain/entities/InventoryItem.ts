@@ -11,6 +11,8 @@ export class InventoryItem {
   public minStock: number;
   public lifePercentage: number = 100; // Vida útil más alta disponible (0 a 100%)
   public unitLives: number[];     // Vida útil individual por cada unidad en stock
+  /** Máquinas: momento (ms) en que se registró el paro actual; se guarda al pasar a PARADA */
+  public stoppedSince?: number;
 
   constructor(
     id: string,

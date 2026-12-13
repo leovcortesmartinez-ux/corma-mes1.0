@@ -270,6 +270,11 @@
   }
 }
 
+/* Ventanas emergentes: deja espacio a la X de cerrar para que no tape el título */
+[data-modal-close] + * {
+  padding-right: 3.25rem;
+}
+
 @media print {
   @page {
     size: letter;

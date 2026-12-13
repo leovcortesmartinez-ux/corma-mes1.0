@@ -12,13 +12,20 @@ export interface SystemLogEntry {
   action: string;
   operator: string;
   detail: string;
+  /** Datos estructurados opcionales (p. ej. id y cantidad de la orden terminada) */
+  workOrderId?: string;
+  quantity?: number;
+  operators?: string[];
 }
+
+export type SystemLogExtra = Pick<SystemLogEntry, 'workOrderId' | 'quantity' | 'operators'>;
 
 export const logSystemEvent = async (
   module: SystemModule,
   action: string,
   operator: string,
-  detail: string
+  detail: string,
+  extra?: SystemLogExtra
 ): Promise<void> => {
   try {
     const now = new Date();
@@ -29,7 +36,9 @@ export const logSystemEvent = async (
       module,
       action: action.toUpperCase(),
       operator: operator || 'Sistema',
-      detail
+      detail,
+      // Firestore no acepta undefined: solo se copian los campos con valor
+      ...Object.fromEntries(Object.entries(extra ?? {}).filter(([, v]) => v !== undefined))
     };
 
     await addDoc(collection(db, 'system_logs'), entry);

@@ -11,6 +11,7 @@ import { SkeletonRows } from '../components/Skeleton';
 import { EmptyState } from '../components/EmptyState';
 import { useCommandIntent } from '../commandIntents';
 import { revealDelay } from '../components/Motion';
+import { ModalCloseButton } from '../components/ModalCloseButton';
 
 const userRepository = new FirestoreUserRepository();
 
@@ -353,7 +354,8 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
       {/* MODAL: REGISTRO / EDICIÓN */}
       {isModalOpen && (
         <div className={`fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingModal ? 'animate-fadeOut' : 'animate-fadeIn'}`} onClick={closeModal}>
-          <div className={`bg-white rounded-2xl shadow-2xl w-full max-w-sm max-h-[92vh] overflow-y-auto ${isClosingModal ? 'animate-scaleDown' : 'animate-scaleUp'}`} onClick={e => e.stopPropagation()}>
+          <div className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-sm max-h-[92vh] overflow-y-auto ${isClosingModal ? 'animate-scaleDown' : 'animate-scaleUp'}`} onClick={e => e.stopPropagation()}>
+            <ModalCloseButton />
             <div className="p-5 border-b border-gray-100"><h3 className="text-lg font-extrabold text-ink">{isActivating ? 'Activar Acceso' : editingId ? 'Editar Cuenta' : 'Alta de Cuenta'}</h3></div>
             <form onSubmit={handleSubmitForm} className="p-6 flex flex-col gap-4">
               
@@ -425,7 +427,8 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
       {/* MODAL DE ELIMINACIÓN */}
       {isDeleteModalOpen && (
         <div className={`fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingDelete ? 'animate-fadeOut' : 'animate-fadeIn'}`} onClick={closeDeleteModal}>
-          <div className={`bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingDelete ? 'animate-scaleDown' : 'animate-scaleUp'}`} onClick={e => e.stopPropagation()}>
+          <div className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingDelete ? 'animate-scaleDown' : 'animate-scaleUp'}`} onClick={e => e.stopPropagation()}>
+            <ModalCloseButton />
             <h3 className="text-lg font-extrabold text-slate-900 mb-2">¿Dar de Baja Cuenta?</h3>
             <p className="text-sm text-slate-600 mb-6 font-medium px-2">
               El usuario <span className="font-bold text-slate-900 break-all">"{selectedUser?.name}"</span> perderá su acceso al sistema MES inmediatamente. Esta acción es irreversible.

@@ -5,6 +5,16 @@ import { FirestoreInventoryRepository } from '../../../adapters/repositories/Fir
 import { FirestoreLoanRepository } from '../../../adapters/repositories/FirestoreLoanRepository';
 import { FirestoreUserRepository } from '../../../adapters/repositories/FirestoreUserRepository';
 import { logSystemEvent } from '../../services/systemLogger';
+import { countInventoryAlerts } from '../badgeCounts';
+import {
+  checkinTool,
+  checkoutTool,
+  consumeMaterial,
+  createInventoryItem,
+  deleteInventoryItem,
+  isBelowMinimum,
+  updateInventoryItem
+} from '../../services/inventoryOperations';
 import { ArrowLeftRight, ChevronDown, PackagePlus, PackageSearch, RefreshCw, TriangleAlert } from 'lucide-react';
 import { ToastBanner } from '../components/ToastBanner';
 import { SkeletonRows, LoadingLabel } from '../components/Skeleton';
@@ -13,6 +23,7 @@ import { useSubmitLock } from '../hooks/useSubmitLock';
 import { describeFirestoreError } from '../../services/firestoreErrors';
 import { useCommandIntent } from '../commandIntents';
 import { FloatingBarSlot, GrowBar, MobileCollapse, revealDelay } from '../components/Motion';
+import { ModalCloseButton } from '../components/ModalCloseButton';
 
 const inventoryRepository = new FirestoreInventoryRepository();
 const loanRepository = new FirestoreLoanRepository();
@@ -140,11 +151,19 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
     return () => document.removeEventListener('scroll', onScroll, { capture: true });
   }, [selectedItemId]);
 
-  const alertCount = inventory.filter(item => 
-    (item.category !== 'Máquinas' && item.quantity <= item.minStock) || 
-    (item.category === 'Herramientas' && item.unitLives.some(v => v <= 20)) ||
-    (item.category === 'Máquinas' && item.status === 'PARADA')
-  ).length;
+  // Unidades prestadas por código: siguen siendo de la planta, no cuentan como faltante
+  const loanedCountByCode = (code: string) =>
+    loans.filter(l => l.code.toLowerCase() === code.toLowerCase()).length;
+  const isLowStockItem = (item: InventoryItem) =>
+    isBelowMinimum({
+      category: item.category,
+      quantity: item.quantity,
+      minStock: item.minStock,
+      loanedUnits: loanedCountByCode(item.code)
+    });
+
+  // Mismo cálculo que el número rojo del menú (badgeCounts.ts)
+  const alertCount = countInventoryAlerts(inventory, loans);
 
   useEffect(() => {
     if (onAlertsLoaded) {
@@ -271,7 +290,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
         100,
         initialUnitLives
       );
-      await inventoryRepository.save(newItem);
+      await createInventoryItem(newItem, userName);
 
       const extraInfo = formCategory === 'Máquinas'
         ? `Estado: ${formMachineStatus}`
@@ -335,7 +354,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
         cleanedUnitLives && cleanedUnitLives.length > 0 ? Math.max(...cleanedUnitLives) : 100,
         cleanedUnitLives
       );
-      await inventoryRepository.save(updatedItem);
+      await updateInventoryItem(updatedItem, userName, loanedCountByCode(selectedItem.code));
 
       const extraInfo = formCategory === 'Máquinas'
         ? `Estado: ${formMachineStatus}`
@@ -364,7 +383,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
       const deletedDesc = selectedItem.description;
       const deletedCategory = selectedItem.category;
 
-      await inventoryRepository.delete(selectedItem.id);
+      await deleteInventoryItem(selectedItem.id);
       await logSystemEvent(
         'INVENTARIO',
         'ELIMINAR REGISTRO',
@@ -404,19 +423,15 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
     e.preventDefault();
     if (!selectedItem) return;
     try {
-      const loanedLife = selectedItem.checkoutUnit(selectedUnitIndex);
-      const loanId = `loan-${Date.now()}`;
-      const newLoan = new ActiveLoan(
-        loanId,
-        selectedItem.code,
-        selectedItem.description,
-        loanOperator,
-        1,
-        loanNotes
-      );
-
-      await loanRepository.save(newLoan, loanedLife);
-      await inventoryRepository.save(selectedItem);
+      // Transacción: saca la unidad del stock fresco y crea el préstamo a la vez
+      const { loanedLife } = await checkoutTool({
+        itemId: selectedItem.id,
+        preferredLife: selectedItem.unitLives[selectedUnitIndex] ?? selectedItem.unitLives[0],
+        loanId: `loan-${Date.now()}`,
+        operator: loanOperator,
+        notes: loanNotes,
+        loanedUnitsHint: loanedCountByCode(selectedItem.code)
+      });
 
       await logSystemEvent(
         'HERRAMIENTAS',
@@ -445,8 +460,13 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
     if (!selectedItem) return;
     if (consumeQuantity > selectedItem.quantity) { showToast('La cantidad excede el stock actual.', 'error'); return; }
     try {
-      selectedItem.quantity -= consumeQuantity;
-      await inventoryRepository.save(selectedItem);
+      // Transacción: valida contra el stock del servidor (sin negativos ni dobles descuentos)
+      await consumeMaterial({
+        itemId: selectedItem.id,
+        quantity: consumeQuantity,
+        operator: consumeOperator || userName,
+        workOrder: consumeProject || undefined
+      });
 
       await logSystemEvent(
         'INVENTARIO',
@@ -478,19 +498,23 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
     if (!loanToReturn) return;
     try {
       const originalItem = inventory.find(item => item.code.toLowerCase() === loanToReturn.code.toLowerCase());
-      const previousUnitLife = loanLifeMap[loanToReturn.id] ?? 100;
       const clampedWear = Math.max(0, Math.min(100, Number(returnWear) || 0));
       let wearLogText = '';
       let wasDiscarded = false;
 
-      if (originalItem) {
-        const result = originalItem.checkinUnit(
-          previousUnitLife,
-          clampedWear,
-          returnStatus === 'rota'
-        );
+      // Transacción: borra el préstamo y regresa la unidad al stock a la vez.
+      // Si el préstamo ya se devolvió (doble clic u otro equipo), no se duplica.
+      const result = await checkinTool({
+        loanId: loanToReturn.id,
+        itemIdHint: originalItem?.id,
+        isBroken: returnStatus === 'rota',
+        wearPercent: clampedWear,
+        operator: loanToReturn.operator || userName,
+        loanedUnitsHint: loanedCountByCode(loanToReturn.code)
+      });
+
+      if (result.found) {
         wasDiscarded = result.discarded;
-        await inventoryRepository.save(originalItem);
 
         if (result.discarded) {
           wearLogText =
@@ -502,7 +526,6 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
         }
       }
 
-      await loanRepository.delete(loanToReturn.id);
 
       await logSystemEvent(
         'HERRAMIENTAS',
@@ -599,7 +622,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
       <ToastBanner toast={toast} />
 
       {/* BARRA SUPERIOR DE CONTROLES */}
-      <FloatingBarSlot open={controlsOpen} reserveOpen className="shrink-0 max-lg:sticky max-lg:top-[66px] max-lg:z-[25]">
+      <FloatingBarSlot open={controlsOpen} reserveOpen className="shrink-0 max-lg:sticky max-lg:top-2 max-lg:z-[25]">
       <div className={`rounded-2xl border border-line bg-white p-4 shadow-sm flex-wrap gap-3 flex flex-wrap justify-between items-center gap-4 max-lg:shadow-md max-sm:gap-0 max-sm:p-3 transition-[margin,border-radius,padding] duration-500 ease-out-expo motion-reduce:transition-none ${controlsOpen ? '' : 'max-sm:mx-5 max-sm:rounded-[26px] max-sm:py-1.5'}`}>
         <button
           type="button"
@@ -693,7 +716,8 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
         <div className={`flex-1 overflow-auto min-h-0 ${inventoryCollapsed ? 'max-lg:hidden' : ''}`} onContextMenu={(e) => handleContextMenu(e)}>
           <table className="ui-rtable w-full text-left border-collapse sm:min-w-[760px] sm:table-fixed">
             <thead className="bg-slate-100 sticky top-0 z-10 border-b border-gray-200">
-              <tr>
+              {/* Mismo borde izquierdo de 4px que las filas: alinea los títulos con las columnas */}
+              <tr className="border-l-4 border-l-slate-100">
                 <th className="p-2.5 text-xs font-extrabold text-slate-600 uppercase w-[13%]">Código / Ref</th>
                 <th className="p-2.5 text-xs font-extrabold text-slate-600 uppercase w-[30%]">Descripción</th>
                 <th className="p-2.5 text-xs font-extrabold text-slate-600 uppercase w-[13%]">Categoría</th>
@@ -738,7 +762,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
               ) : (
                 filteredInventory.map((item, index) => {
                   const units = item.unitLives ?? [];
-                  const isLowStock = item.category !== 'Máquinas' && item.quantity <= item.minStock;
+                  const isLowStock = isLowStockItem(item);
                   const isLowLife = item.category === 'Herramientas' && units.some(v => v <= 20);
                   const isMachineStopped = item.category === 'Máquinas' && item.status === 'PARADA';
                   const hasAlert = isLowStock || isLowLife || isMachineStopped;
@@ -885,7 +909,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
         <div className={`flex-1 overflow-auto min-h-0 ${loansCollapsed ? 'max-lg:hidden' : ''}`} onContextMenu={(e) => handleLoanContextMenu(e)}>
           <table className="ui-rtable w-full text-left border-collapse sm:min-w-[640px]">
             <thead className="bg-slate-100 sticky top-0 border-b border-gray-200">
-              <tr>
+              <tr className="border-l-4 border-l-slate-100">
                 <th className="p-2 px-4 text-xs font-extrabold text-slate-600 uppercase">Código</th>
                 <th className="p-2 px-4 text-xs font-extrabold text-slate-600 uppercase">Descripción</th>
                 <th className="p-2 px-4 text-xs font-extrabold text-slate-600 uppercase">Operador</th>
@@ -947,7 +971,8 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
       {/* MODAL: REGISTRO / EDICIÓN */}
       {(isAddModalOpen || isEditModalOpen) && (
         <div className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => { setIsAddModalOpen(false); setIsEditModalOpen(false); }}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <ModalCloseButton />
             <div className="p-5 border-b border-gray-100"><h3 className="text-lg font-extrabold text-ink">{isEditModalOpen ? 'Editar Artículo' : 'Registrar en Inventario'}</h3></div>
             <form onSubmit={isEditModalOpen ? handleUpdateItem : handleAddItem} className="p-6 flex flex-col gap-4">
               <div className="flex gap-4">
@@ -1048,7 +1073,8 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
       {/* MODAL DE ELIMINACIÓN */}
       {isDeleteModalOpen && (
         <div className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsDeleteModalOpen(false)}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <ModalCloseButton />
             <h3 className="text-lg font-extrabold text-slate-900 mb-2">¿Eliminar Registro?</h3>
             <p className="text-sm text-slate-600 mb-6 font-medium leading-relaxed px-2">
               Estás a punto de eliminar <span className="font-bold text-slate-900 break-all">"{selectedItem?.description}"</span>. Esta acción no se puede deshacer.
@@ -1069,7 +1095,8 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
       {/* MODAL: PRESTAR */}
       {isLoanModalOpen && selectedItem && (
         <div className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsLoanModalOpen(false)}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <ModalCloseButton />
             <div className="p-5 border-b border-gray-100"><h3 className="text-lg font-extrabold text-ink">Check-Out de Herramienta</h3></div>
             <form onSubmit={handleConfirmLoan} className="p-6 flex flex-col gap-4">
               <div className="bg-slate-50 border border-gray-200 p-4 rounded-lg">
@@ -1116,7 +1143,8 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
       {/* MODAL: CONSUMIR */}
       {isConsumeModalOpen && selectedItem && (
         <div className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsConsumeModalOpen(false)}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <ModalCloseButton />
             <div className="p-5 border-b border-gray-100"><h3 className="text-lg font-extrabold text-ink">Consumir Material</h3></div>
             <form onSubmit={handleConfirmConsume} className="p-6 flex flex-col gap-4">
               <div className="bg-slate-50 border border-gray-200 p-4 rounded-lg">
@@ -1148,7 +1176,8 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
 
         return (
           <div className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsReturnModalOpen(false)}>
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <ModalCloseButton />
               <div className="p-5 border-b border-gray-100">
                 <h3 className="text-lg font-extrabold text-ink">Check-In de Herramienta</h3>
               </div>

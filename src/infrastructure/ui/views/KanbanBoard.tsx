@@ -21,6 +21,9 @@ import { FirestoreInventoryRepository } from '../../../adapters/repositories/Fir
 import { CreateWorkOrderUseCase } from '../../../application/use-cases/CreateWorkOrderUseCase';
 import { FirestoreUserRepository } from '../../../adapters/repositories/FirestoreUserRepository';
 import { logSystemEvent } from '../../services/systemLogger';
+import { finishWorkOrder } from '../../services/inventoryOperations';
+import { countUrgentOrders } from '../badgeCounts';
+import { FirestoreLoanRepository } from '../../../adapters/repositories/FirestoreLoanRepository';
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Inbox, Pencil, Plus, Printer, RefreshCw, Trash2, TriangleAlert, UserRound } from 'lucide-react';
 import { ToastBanner } from '../components/ToastBanner';
 import { SkeletonCards, LoadingLabel } from '../components/Skeleton';
@@ -31,6 +34,7 @@ import { useSubmitLock } from '../hooks/useSubmitLock';
 import { describeFirestoreError } from '../../services/firestoreErrors';
 import { useCommandIntent } from '../commandIntents';
 import { FloatingBarSlot, MobileCollapse, revealDelay } from '../components/Motion';
+import { ModalCloseButton } from '../components/ModalCloseButton';
 
 // Nombre de la acción real de cada etapa (botones de tableta)
 const NEXT_ACTION: Record<string, string> = {
@@ -94,6 +98,7 @@ const DroppableColumn = ({ id, className, children }: { id: string; className: s
 const userRepository = new FirestoreUserRepository();
 const workOrderRepository = new FirestoreWorkOrderRepository();
 const inventoryRepository = new FirestoreInventoryRepository();
+const loanRepository = new FirestoreLoanRepository();
 const createWorkOrderUseCase = new CreateWorkOrderUseCase(workOrderRepository);
 
 interface KanbanBoardProps {
@@ -110,6 +115,8 @@ interface ToolWearEntry {
 export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' }: KanbanBoardProps) => {
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [availableTools, setAvailableTools] = useState<InventoryItem[]>([]);
+  // Préstamos activos por herramienta: no cuentan como faltante en la alerta de stock
+  const [loanedByToolId, setLoanedByToolId] = useState<Record<string, number>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isClosingModal, setIsClosingModal] = useState(false);
@@ -185,14 +192,24 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   const loadOrders = async () => {
     setLoadError(null);
     try {
-      const [orders, users, invItems] = await Promise.all([
+      const [orders, users, invItems, activeLoans] = await Promise.all([
         workOrderRepository.getAll(),
         userRepository.getAll(),
-        inventoryRepository.getAll()
+        inventoryRepository.getAll(),
+        loanRepository.getAll()
       ]);
       
       setWorkOrders(orders);
-      setAvailableTools(invItems.filter(item => item.category === 'Herramientas'));
+      const tools = invItems.filter(item => item.category === 'Herramientas');
+      setAvailableTools(tools);
+      setLoanedByToolId(
+        Object.fromEntries(
+          tools.map(t => [
+            t.id,
+            activeLoans.filter(l => l.code.toLowerCase() === t.code.toLowerCase()).length
+          ])
+        )
+      );
       
       const operatorsOnly = users
         .filter(u => u.role === 'Operador')
@@ -200,12 +217,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         
       setDbOperators(operatorsOnly); 
       
-      const today = new Date().toISOString().split('T')[0];
-      const urgentCount = orders.filter(wo => {
-        if (wo.status === 'Terminada') return false;
-        const isDelayed = wo.dueDate && wo.dueDate < today && wo.status !== 'Inspección';
-        return wo.priority === 'Critica' || isDelayed;
-      }).length;
+      const urgentCount = countUrgentOrders(orders);
 
       if (onOrdersLoaded) onOrdersLoaded(urgentCount);
     } catch (error) {
@@ -421,42 +433,43 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   const confirmFinishOrder = () => runLocked(async () => {
     if (!selectedOrder) return;
     try {
-      const finishedPartName = selectedOrder.partName;
-      const finishedClient = selectedOrder.client;
-
-      selectedOrder.finish();
-      await workOrderRepository.save(selectedOrder);
+      // Transacción: cierra la orden, descuenta desgaste y suma las piezas del mes a la vez.
+      // Si otra persona ya la cerró, falla en lugar de contar doble.
+      const finished = await finishWorkOrder({
+        orderId: selectedOrder.id,
+        wear: toolWearEntries,
+        operator: userName,
+        loanedUnitsHints: loanedByToolId
+      });
 
       const wearSummaryParts: string[] = [];
-      for (const entry of toolWearEntries) {
-        if (entry.wearPercent <= 0) continue;
-        const tool = availableTools.find(t => t.id === entry.toolId);
-        if (!tool) continue;
-
-        const wearResult = tool.applyWear(entry.wearPercent);
-        await inventoryRepository.save(tool);
-
-        const statusDetail = wearResult.discarded
+      for (const w of finished.wear) {
+        const statusDetail = w.discarded
           ? 'Unidad llegó a 0% (dada de baja del stock)'
-          : `Restante: ${wearResult.remainingLife}%`;
+          : `Restante: ${w.remainingLife}%`;
 
         await logSystemEvent(
           'HERRAMIENTAS',
           'DESGASTE HERRAMIENTA',
           userName,
-          `${tool.code} - ${tool.description} (-${entry.wearPercent}% vida útil | ${statusDetail}) en O.T. ${finishedPartName}`
+          `${w.code} - ${w.description} (-${w.wearPercent}% vida útil | ${statusDetail}) en O.T. ${finished.partName}`
         );
 
-        wearSummaryParts.push(`${tool.code}: ${wearResult.discarded ? '0% (baja)' : `${wearResult.remainingLife}%`}`);
+        wearSummaryParts.push(`${w.code}: ${w.discarded ? '0% (baja)' : `${w.remainingLife}%`}`);
       }
 
       await logSystemEvent(
         'KANBAN',
         'TERMINAR TRABAJO',
         userName,
-        `marcó como terminado el trabajo: ${finishedPartName} (Cliente: ${finishedClient})${
+        `marcó como terminado el trabajo: ${finished.partName} (Cliente: ${finished.client})${
           wearSummaryParts.length > 0 ? ` | Desgaste: ${wearSummaryParts.join(', ')}` : ''
-        }`
+        }`,
+        {
+          workOrderId: finished.id,
+          quantity: finished.quantity,
+          operators: finished.assignedOperators
+        }
       );
 
       setSelectedId(null);
@@ -770,7 +783,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
 
       {/* BARRA DE ACCIONES SUPERIOR */}
  {/* En teléfono se queda flotando arriba al bajar y se puede plegar */}
-      <FloatingBarSlot open={actionsOpen} reserveOpen={false} className="mb-5 max-sm:sticky max-sm:top-[66px] max-sm:z-[25]">
+      <FloatingBarSlot open={actionsOpen} reserveOpen={false} className="mb-5 max-sm:sticky max-sm:top-2 max-sm:z-[25]">
       <div 
         className={`ui-card grid grid-cols-2 gap-2 p-3.5 max-sm:shadow-md sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 sm:p-4 sm:px-5 transition-[margin,border-radius,padding] duration-500 ease-out-expo motion-reduce:transition-none ${actionsOpen ? '' : 'max-sm:mx-5 max-sm:gap-0 max-sm:rounded-[26px] max-sm:py-1.5'}`} 
         onClick={e => e.stopPropagation()}
@@ -1021,9 +1034,10 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           onClick={closeModal}
         >
           <div 
-            className={`bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto p-5 sm:p-7 ${isClosingModal ? 'animate-scaleDown' : 'animate-scaleUp'}`}
+            className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto p-5 sm:p-7 ${isClosingModal ? 'animate-scaleDown' : 'animate-scaleUp'}`}
             onClick={e => e.stopPropagation()}
           >
+            <ModalCloseButton />
             <h2 className="text-lg font-extrabold text-slate-900 mb-5 uppercase tracking-wide border-b border-gray-100 pb-3">
               {editingId ? 'Editar Trabajo Kanban' : 'Nuevo Trabajo Kanban'}
             </h2>
@@ -1112,9 +1126,10 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           onClick={closeDeleteModal}
         >
           <div 
-            className={`bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingDelete ? 'animate-scaleDown' : 'animate-scaleUp'}`}
+            className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingDelete ? 'animate-scaleDown' : 'animate-scaleUp'}`}
             onClick={e => e.stopPropagation()}
           >
+            <ModalCloseButton />
             <h3 className="text-lg font-extrabold text-slate-900 mb-2">¿Eliminar Trabajo?</h3>
             <p className="text-sm text-slate-600 mb-6 font-medium leading-relaxed px-2">
               Estás a punto de eliminar el trabajo <span className="font-bold text-slate-900 break-all">"{selectedOrder?.partName}"</span>. Esta acción no se puede deshacer.
@@ -1150,9 +1165,10 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           onClick={closeSuccessModal}
         >
           <div 
-            className={`bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingSuccess ? 'animate-scaleDown' : 'animate-scaleUp'}`}
+            className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingSuccess ? 'animate-scaleDown' : 'animate-scaleUp'}`}
             onClick={e => e.stopPropagation()}
           >
+            <ModalCloseButton />
             <h3 className="text-lg font-extrabold text-slate-900 mb-2">Operación Exitosa</h3>
             <p className="text-sm text-slate-600 mb-6 font-medium leading-relaxed">
               {successMessage}
@@ -1176,9 +1192,10 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           onClick={closeFinishModal}
         >
           <div 
-            className={`bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingFinish ? 'animate-scaleDown' : 'animate-scaleUp'}`}
+            className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingFinish ? 'animate-scaleDown' : 'animate-scaleUp'}`}
             onClick={e => e.stopPropagation()}
           >
+            <ModalCloseButton />
             <h3 className="text-lg font-extrabold text-slate-900 mb-2">Confirmar Finalización de Trabajo</h3>
             <p className="text-sm text-slate-600 mb-5 font-medium leading-relaxed px-2">
               Estás a punto de marcar <span className="font-bold text-slate-900 break-all">"{selectedOrder?.partName}"</span> como terminado. Pasará directamente al historial general.

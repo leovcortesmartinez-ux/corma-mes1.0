@@ -18,7 +18,7 @@ export class FirestoreInventoryRepository implements IInventoryRepository {
       minStock: item.minStock,
       lifePercentage: item.lifePercentage ?? 100,
       unitLives: item.unitLives ?? []
-    });
+    }, { merge: true }); // merge: conserva campos de métricas (finishedAt, loanedUnits, alertas, paros)
   }
 
   public async findById(id: string): Promise<InventoryItem | null> {
@@ -45,7 +45,7 @@ export class FirestoreInventoryRepository implements IInventoryRepository {
     const snapshot = await getDocs(collection(db, 'inventory'));
     return snapshot.docs.map(docSnap => {
       const data = docSnap.data();
-      return new InventoryItem(
+      const item = new InventoryItem(
         data.id || docSnap.id,
         data.category as ItemCategory,
         data.code,
@@ -57,6 +57,8 @@ export class FirestoreInventoryRepository implements IInventoryRepository {
         data.lifePercentage ?? 100,
         Array.isArray(data.unitLives) ? data.unitLives : undefined
       );
+      if (typeof data.stoppedSince === 'number') item.stoppedSince = data.stoppedSince;
+      return item;
     });
   }
 
