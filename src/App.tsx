@@ -1,60 +1,117 @@
 import { useState, useEffect } from 'react';
-import { User } from './domain/entities/User';
-import { LoginUseCase } from './application/use-cases/LoginUseCase';
+import { RefreshCw, X } from 'lucide-react';
 import cormaLogo from './Images/CORMA_logo2.png';
-import { FirestoreUserRepository } from './adapters/repositories/FirestoreUserRepository';
 import { Dashboard } from './infrastructure/ui/pages/Dashboard';
-
-const userRepository = new FirestoreUserRepository();
-const loginUseCase = new LoginUseCase(userRepository);
+import { FirstSetupForm } from './infrastructure/ui/pages/FirstSetupForm';
+import { useSubmitLock } from './infrastructure/ui/hooks/useSubmitLock';
+import {
+  authErrorMessage,
+  forgetRecentUser,
+  getRecentUsers,
+  getRememberPreference,
+  rememberRecentUser,
+  saveRememberPreference,
+  signInWithUsername,
+  signOutUser,
+  subscribeToSession,
+  type RecentUser,
+  type SessionState
+} from './infrastructure/auth/session';
+import { fetchSetupStatus } from './infrastructure/auth/accountsApi';
+import { normalizeUsername } from './domain/accountIdentity';
 
 function App() {
-  const [userOptions, setUserOptions] = useState<string[]>(["Cargando usuarios..."]);
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [selectedName, setSelectedName] = useState('');
+  const [session, setSession] = useState<SessionState>({ status: 'checking' });
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(() => getRememberPreference());
   const [errorMsg, setErrorMsg] = useState('');
+  const [recentUsers, setRecentUsers] = useState<RecentUser[]>(() => getRecentUsers());
+  const [needsSetup, setNeedsSetup] = useState(false);
+  const [showSetup, setShowSetup] = useState(false);
+  const { isSubmitting, runLocked } = useSubmitLock();
 
+  // Sesión de Firebase Auth: se conserva al recargar la página
+  useEffect(() => subscribeToSession(state => {
+    setSession(state);
+    if (state.status === 'signed-in') {
+      rememberRecentUser(state.user);
+      setRecentUsers(getRecentUsers());
+    }
+    if (state.status === 'signed-out' && state.notice) setErrorMsg(state.notice);
+  }), []);
+
+  // ¿Falta crear el primer Administrador? (solo se pregunta en la pantalla de login)
   useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        const users = await userRepository.getAll();
-        const names = users.map(u => u.name);
-        setUserOptions(["Selecciona un usuario...", ...names]);
-      } catch (error) {
-        console.error("Error al conectar con Firebase:", error);
-        setUserOptions(["Error al cargar usuarios"]);
-      }
-    };
-    fetchUsers();
-  }, []);
+    if (session.status !== 'signed-out') return;
+    let alive = true;
+    fetchSetupStatus().then(status => {
+      if (alive) setNeedsSetup(status?.configurado === false);
+    });
+    return () => { alive = false; };
+  }, [session.status]);
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!selectedName || selectedName === "Selecciona un usuario...") {
-      setErrorMsg('Por favor selecciona un usuario.');
+    const cleanUser = normalizeUsername(username);
+    if (!cleanUser) {
+      setErrorMsg('Escribe tu usuario.');
       return;
     }
-    try {
-      const user = await loginUseCase.execute({ name: selectedName, password });
-      setCurrentUser(user);
-    } catch (error: any) {
-      setErrorMsg(error.message);
+    if (!password) {
+      setErrorMsg('Escribe tu contraseña.');
+      return;
     }
+    void runLocked(async () => {
+      try {
+        saveRememberPreference(rememberMe);
+        await signInWithUsername(cleanUser, password, rememberMe);
+        setPassword('');
+      } catch (error) {
+        setErrorMsg(authErrorMessage(error));
+      }
+    });
   };
 
   const handleLogout = () => {
-    setCurrentUser(null);
     setPassword('');
-    setSelectedName('');
+    setUsername('');
     setShowPassword(false);
+    setErrorMsg('');
+    void signOutUser();
   };
 
+  const pickRecent = (user: RecentUser) => {
+    setUsername(user.username);
+    setErrorMsg('');
+    document.getElementById('login-password')?.focus();
+  };
+
+  const removeRecent = (user: RecentUser) => {
+    forgetRecentUser(user.username);
+    setRecentUsers(getRecentUsers());
+  };
+
+  // --- VISTA 0: REVISANDO SESIÓN GUARDADA ---
+  if (session.status === 'checking') {
+    return (
+      <div className="grid min-h-dvh place-items-center bg-canvas font-sans text-ink">
+        <div className="flex flex-col items-center gap-4" role="status">
+          <img src={cormaLogo} alt="Logo CORMA" className="h-auto w-16 object-contain" />
+          <span className="inline-flex items-center gap-2 text-sm font-bold text-muted">
+            <RefreshCw className="size-4 animate-spin" strokeWidth={2.2} aria-hidden="true" />
+            Verificando sesión…
+          </span>
+        </div>
+      </div>
+    );
+  }
+
   // --- VISTA 1: DASHBOARD DE LA APLICACIÓN ---
-  if (currentUser) {
-    return <Dashboard user={currentUser} onLogout={handleLogout} />;
+  if (session.status === 'signed-in') {
+    return <Dashboard user={session.user} onLogout={handleLogout} />;
   }
 
   // --- VISTA 2: PANTALLA DE LOGIN A PANTALLA COMPLETA ---
@@ -87,18 +144,53 @@ function App() {
               <label htmlFor="login-user" className="mb-2 block text-sm font-bold">
                 Usuario
               </label>
-              <select
+              <input
                 id="login-user"
-                value={selectedName}
-                onChange={e => setSelectedName(e.target.value)}
-                className="min-h-13 w-full cursor-pointer rounded-lg border border-line bg-white px-4 py-3 text-base font-semibold text-ink transition focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-500/15"
-              >
-                {userOptions.map((name, index) => (
-                  <option key={index} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
+                type="text"
+                value={username}
+                onChange={e => setUsername(e.target.value)}
+                placeholder="Ej. jperez"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                className="min-h-13 w-full rounded-lg border border-line bg-white px-4 py-3 text-base font-semibold text-ink transition placeholder:font-normal placeholder:text-muted/70 focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-500/15"
+              />
+              {recentUsers.length > 0 && (
+                <div className="mt-3">
+                  <div className="mb-1.5 text-xs font-bold text-muted">Entraron en este equipo:</div>
+                  <div className="flex flex-wrap gap-2">
+                    {recentUsers.map(user => (
+                      <span
+                        key={user.username}
+                        className={`inline-flex items-center rounded-full border transition ${
+                          normalizeUsername(username) === user.username
+                            ? 'border-orange-500 bg-orange-50 text-orange-800'
+                            : 'border-line bg-white text-ink hover:bg-soft'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => pickRecent(user)}
+                          className="min-h-11 cursor-pointer rounded-l-full py-1.5 pl-3.5 pr-1.5 text-sm font-bold"
+                          title={`Entrar como ${user.username}`}
+                        >
+                          {user.name}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeRecent(user)}
+                          aria-label={`Quitar a ${user.name} de este equipo`}
+                          title="Quitar de este equipo"
+                          className="grid min-h-11 w-9 cursor-pointer place-items-center rounded-r-full text-muted hover:text-red-700"
+                        >
+                          <X className="size-3.5" strokeWidth={2.4} aria-hidden="true" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div>
@@ -112,6 +204,7 @@ function App() {
                   value={password}
                   onChange={e => setPassword(e.target.value)}
                   placeholder="Ingresa tu contraseña"
+                  autoComplete="current-password"
                   className="min-h-13 w-full rounded-lg border border-line bg-white py-3 pl-4 pr-14 text-base text-ink transition placeholder:text-muted/70 focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-500/15"
                 />
                 <button
@@ -163,6 +256,21 @@ function App() {
               </div>
             </div>
 
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg py-1">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={e => setRememberMe(e.target.checked)}
+                className="mt-0.5 size-5 shrink-0 cursor-pointer accent-orange-600"
+              />
+              <span className="text-sm">
+                <span className="font-bold">Recordarme en este equipo</span>
+                <span className="block text-xs text-muted">
+                  No pedirá iniciar sesión cada vez. Desmárcalo en equipos compartidos de planta.
+                </span>
+              </span>
+            </label>
+
             {errorMsg && (
               <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">
                 {errorMsg}
@@ -171,11 +279,44 @@ function App() {
 
             <button
               type="submit"
-              className="mt-2 min-h-13 w-full cursor-pointer rounded-lg bg-orange-600 py-3.5 text-base font-bold text-white shadow-[0_10px_24px_rgb(238_106_31/0.28)] transition hover:bg-orange-700 active:scale-[0.99]"
+              disabled={isSubmitting}
+              className="mt-2 inline-flex min-h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-orange-600 py-3.5 text-base font-bold text-white shadow-[0_10px_24px_rgb(238_106_31/0.28)] transition hover:bg-orange-700 active:scale-[0.99] disabled:cursor-wait disabled:opacity-80"
             >
-              Iniciar sesión
+              {isSubmitting && <RefreshCw className="size-4 animate-spin" strokeWidth={2.4} aria-hidden="true" />}
+              {isSubmitting ? 'Entrando…' : 'Iniciar sesión'}
             </button>
           </form>
+
+          <p className="mt-4 text-center text-xs font-medium text-muted">
+            ¿Olvidaste tu contraseña? Pide a Control que te asigne una nueva.
+          </p>
+
+          {needsSetup && (
+            <div className="mt-6 rounded-xl border border-orange-200 bg-orange-50 p-4">
+              {showSetup ? (
+                <FirstSetupForm
+                  onCancel={() => setShowSetup(false)}
+                  onCreated={createdUsername => {
+                    setShowSetup(false);
+                    setNeedsSetup(false);
+                    setUsername(createdUsername);
+                    setErrorMsg('');
+                  }}
+                />
+              ) : (
+                <>
+                  <p className="text-sm font-bold text-orange-900">Aún no hay ningún Administrador con acceso.</p>
+                  <button
+                    type="button"
+                    onClick={() => setShowSetup(true)}
+                    className="mt-2 min-h-11 cursor-pointer text-sm font-extrabold text-orange-700 underline underline-offset-2"
+                  >
+                    Primera configuración: crear Administrador
+                  </button>
+                </>
+              )}
+            </div>
+          )}
 
           <p className="mt-10 text-xs font-medium text-muted lg:hidden">
             Mecanizados Metálicos Industriales CORMA S.A. de C.V.
