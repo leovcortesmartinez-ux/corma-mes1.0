@@ -1034,11 +1034,11 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           onClick={closeModal}
         >
           <div 
-            className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto p-5 sm:p-7 ${isClosingModal ? 'animate-scaleDown' : 'animate-scaleUp'}`}
+            className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92dvh] overflow-y-auto p-5 sm:p-7 ${isClosingModal ? 'animate-scaleDown' : 'animate-scaleUp'}`}
             onClick={e => e.stopPropagation()}
           >
             <ModalCloseButton />
-            <h2 className="text-lg font-extrabold text-slate-900 mb-5 uppercase tracking-wide border-b border-gray-100 pb-3">
+            <h2 className="ui-modal-head [--modal-head-top:-1.25rem] sm:[--modal-head-top:-1.75rem] -mx-5 -mt-5 px-5 pt-5 sm:-mx-7 sm:-mt-7 sm:px-7 sm:pt-7 text-lg font-extrabold text-slate-900 mb-5 uppercase tracking-wide border-b border-gray-100 pb-3">
               {editingId ? 'Editar Trabajo Kanban' : 'Nuevo Trabajo Kanban'}
             </h2>
             
@@ -1126,7 +1126,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           onClick={closeDeleteModal}
         >
           <div 
-            className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingDelete ? 'animate-scaleDown' : 'animate-scaleUp'}`}
+            className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92dvh] overflow-y-auto p-7 text-center ${isClosingDelete ? 'animate-scaleDown' : 'animate-scaleUp'}`}
             onClick={e => e.stopPropagation()}
           >
             <ModalCloseButton />
@@ -1165,7 +1165,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           onClick={closeSuccessModal}
         >
           <div 
-            className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingSuccess ? 'animate-scaleDown' : 'animate-scaleUp'}`}
+            className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92dvh] overflow-y-auto p-7 text-center ${isClosingSuccess ? 'animate-scaleDown' : 'animate-scaleUp'}`}
             onClick={e => e.stopPropagation()}
           >
             <ModalCloseButton />
@@ -1192,7 +1192,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           onClick={closeFinishModal}
         >
           <div 
-            className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-7 text-center ${isClosingFinish ? 'animate-scaleDown' : 'animate-scaleUp'}`}
+            className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92dvh] overflow-y-auto p-7 text-center ${isClosingFinish ? 'animate-scaleDown' : 'animate-scaleUp'}`}
             onClick={e => e.stopPropagation()}
           >
             <ModalCloseButton />

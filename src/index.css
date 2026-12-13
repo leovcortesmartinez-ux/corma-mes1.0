@@ -271,8 +271,23 @@
 }
 
 /* Ventanas emergentes: deja espacio a la X de cerrar para que no tape el título */
-[data-modal-close] + * {
+[data-modal-close-bar] + * {
   padding-right: 3.25rem;
+}
+
+/* Encabezado de ventana emergente: se queda fijo arriba al desplazarse dentro */
+/* En ventanas con relleno, --modal-head-top = -relleno para pegarlo al borde real */
+.ui-modal-head {
+  position: sticky;
+  top: var(--modal-head-top, 0);
+  z-index: 10;
+  background-color: #fff;
+}
+
+/* Al saltar a un campo con el teclado, que no quede escondido bajo el encabezado fijo */
+:has(> [data-modal-close-bar]) {
+  scroll-padding-top: 5rem;
+  scroll-padding-bottom: 1.5rem;
 }
 
 @media print {

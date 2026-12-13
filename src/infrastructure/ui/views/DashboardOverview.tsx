@@ -1881,11 +1881,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           onClick={() => !isGeneratingPdf && setIsPdfModalOpen(false)}
         >
           <div
-            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp p-6 max-h-[92vh] overflow-y-auto"
+            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp p-6 max-h-[92dvh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
             <ModalCloseButton />
-            <div className="mb-5 border-b border-gray-100 pb-3">
+            <div className="ui-modal-head [--modal-head-top:-1.5rem] -mx-6 -mt-6 px-6 pt-6 mb-5 border-b border-gray-100 pb-3">
               <h3 className="text-base font-extrabold text-slate-900 tracking-tight uppercase">
                 Configuración de Reporte PDF
               </h3>
