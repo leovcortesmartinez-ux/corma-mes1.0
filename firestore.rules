@@ -1,0 +1,48 @@
+rules_version = '2';
+
+// Reglas provisionales de CORMA MES (sin Firebase Auth todavía).
+// Limitan QUÉ se puede hacer en cada colección, pero aún no QUIÉN lo hace:
+// eso requiere iniciar sesión con Firebase Auth.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Órdenes, préstamos, usuarios y ausencias: operación normal de la app
+    match /workOrders/{id}  { allow read, write: if true; }
+    match /activeLoans/{id} { allow read, write: if true; }
+    match /users/{id}       { allow read, write: if true; }
+    match /absences/{id}    { allow read, write: if true; }
+
+    // Inventario: el stock nunca puede quedar negativo
+    match /inventory/{id} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.quantity is number
+                            && request.resource.data.quantity >= 0
+                            && request.resource.data.minStock is number
+                            && request.resource.data.minStock >= 0;
+    }
+
+    // Historial: solo se agregan registros; nadie puede editarlos ni borrarlos
+    match /system_logs/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.timestamp is number
+                    && request.resource.data.module is string
+                    && request.resource.data.action is string;
+      allow update, delete: if false;
+    }
+
+    // Métricas por periodo y alertas de stock: se suman y se cierran, nunca se borran
+    match /metrics_monthly/{mes} {
+      allow read, create, update: if true;
+      allow delete: if false;
+    }
+    match /stock_alerts/{id} {
+      allow read, create, update: if true;
+      allow delete: if false;
+    }
+
+    // Cualquier otra colección: bloqueada
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
