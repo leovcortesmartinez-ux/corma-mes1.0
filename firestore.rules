@@ -1,30 +1,77 @@
 rules_version = '2';
 
-// Reglas provisionales de CORMA MES (sin Firebase Auth todavía).
-// Limitan QUÉ se puede hacer en cada colección, pero aún no QUIÉN lo hace:
-// eso requiere iniciar sesión con Firebase Auth.
+// Reglas de CORMA MES con Firebase Auth.
+// Toda lectura o escritura exige sesión iniciada Y un perfil en users/{uid}.
+// El rol se lee de ese perfil, así que un cambio de rol o una baja hecha en
+// Control aplica de inmediato.
+//
+// Altas, bajas y cambios de contraseña NO se hacen desde el navegador: los
+// hace la función api/cuentas.ts con Firebase Admin, que no pasa por estas reglas.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Órdenes, préstamos, usuarios y ausencias: operación normal de la app
-    match /workOrders/{id}  { allow read, write: if true; }
-    match /activeLoans/{id} { allow read, write: if true; }
-    match /users/{id}       { allow read, write: if true; }
-    match /absences/{id}    { allow read, write: if true; }
+    function signedIn() {
+      return request.auth != null;
+    }
+    function profilePath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+    function hasProfile() {
+      return signedIn() && exists(profilePath());
+    }
+    function role() {
+      return get(profilePath()).data.role;
+    }
+    function isMember() {
+      return hasProfile() && role() in ['Administrador', 'Operador', 'RH'];
+    }
+    function hasRole(roles) {
+      return hasProfile() && role() in roles;
+    }
+
+    // Cuentas: todos los miembros leen (nombres de operadores para Kanban e
+    // Inventario). Administrador y RH editan el expediente, pero el rol, el
+    // usuario y el id solo cambian desde la función del servidor.
+    match /users/{uid} {
+      allow read: if isMember();
+      allow update: if hasRole(['Administrador', 'RH'])
+                    && !request.resource.data.diff(resource.data).affectedKeys()
+                         .hasAny(['role', 'username', 'id', 'password']);
+      allow create, delete: if false;
+    }
+
+    // Producción y préstamos: los operan Administrador y Operador
+    match /workOrders/{id} {
+      allow read: if isMember();
+      allow write: if hasRole(['Administrador', 'Operador']);
+    }
+    match /activeLoans/{id} {
+      allow read: if isMember();
+      allow write: if hasRole(['Administrador', 'Operador']);
+    }
 
     // Inventario: el stock nunca puede quedar negativo
     match /inventory/{id} {
-      allow read, delete: if true;
-      allow create, update: if request.resource.data.quantity is number
+      allow read: if isMember();
+      allow delete: if hasRole(['Administrador', 'Operador']);
+      allow create, update: if hasRole(['Administrador', 'Operador'])
+                            && request.resource.data.quantity is number
                             && request.resource.data.quantity >= 0
                             && request.resource.data.minStock is number
                             && request.resource.data.minStock >= 0;
     }
 
+    // Ausencias y vacaciones: las administra RH (y Administrador)
+    match /absences/{id} {
+      allow read: if isMember();
+      allow write: if hasRole(['Administrador', 'RH']);
+    }
+
     // Historial: solo se agregan registros; nadie puede editarlos ni borrarlos
     match /system_logs/{id} {
-      allow read: if true;
-      allow create: if request.resource.data.timestamp is number
+      allow read: if isMember();
+      allow create: if isMember()
+                    && request.resource.data.timestamp is number
                     && request.resource.data.module is string
                     && request.resource.data.action is string;
       allow update, delete: if false;
@@ -32,11 +79,11 @@ service cloud.firestore {
 
     // Métricas por periodo y alertas de stock: se suman y se cierran, nunca se borran
     match /metrics_monthly/{mes} {
-      allow read, create, update: if true;
+      allow read, create, update: if isMember();
       allow delete: if false;
     }
     match /stock_alerts/{id} {
-      allow read, create, update: if true;
+      allow read, create, update: if isMember();
       allow delete: if false;
     }
 
