@@ -8,7 +8,9 @@ import {
   authErrorMessage,
   forgetRecentUser,
   getRecentUsers,
+  getRememberPreference,
   rememberRecentUser,
+  saveRememberPreference,
   signInWithUsername,
   signOutUser,
   subscribeToSession,
@@ -23,6 +25,7 @@ function App() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(() => getRememberPreference());
   const [errorMsg, setErrorMsg] = useState('');
   const [recentUsers, setRecentUsers] = useState<RecentUser[]>(() => getRecentUsers());
   const [needsSetup, setNeedsSetup] = useState(false);
@@ -63,7 +66,8 @@ function App() {
     }
     void runLocked(async () => {
       try {
-        await signInWithUsername(cleanUser, password);
+        saveRememberPreference(rememberMe);
+        await signInWithUsername(cleanUser, password, rememberMe);
         setPassword('');
       } catch (error) {
         setErrorMsg(authErrorMessage(error));
@@ -251,6 +255,21 @@ function App() {
                 </button>
               </div>
             </div>
+
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg py-1">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={e => setRememberMe(e.target.checked)}
+                className="mt-0.5 size-5 shrink-0 cursor-pointer accent-orange-600"
+              />
+              <span className="text-sm">
+                <span className="font-bold">Recordarme en este equipo</span>
+                <span className="block text-xs text-muted">
+                  No pedirá iniciar sesión cada vez. Desmárcalo en equipos compartidos de planta.
+                </span>
+              </span>
+            </label>
 
             {errorMsg && (
               <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">

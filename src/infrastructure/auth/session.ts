@@ -1,5 +1,8 @@
 import {
+  browserLocalPersistence,
+  browserSessionPersistence,
   onAuthStateChanged,
+  setPersistence,
   signInWithEmailAndPassword,
   signOut,
   type User as AuthUser
@@ -36,8 +39,32 @@ export const authErrorMessage = (error: unknown): string => {
   }
 };
 
-export const signInWithUsername = async (username: string, password: string): Promise<void> => {
+/**
+ * remember = true: la sesión sigue abierta aunque se cierre el navegador.
+ * remember = false: se cierra al cerrar la pestaña o el navegador (terminales compartidas).
+ */
+export const signInWithUsername = async (username: string, password: string, remember: boolean): Promise<void> => {
+  await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
   await signInWithEmailAndPassword(auth, usernameToEmail(username), password);
+};
+
+const REMEMBER_KEY = 'corma.rememberMe';
+
+/** Última elección de "Recordarme" en este equipo (por defecto: sí). */
+export const getRememberPreference = (): boolean => {
+  try {
+    return localStorage.getItem(REMEMBER_KEY) !== '0';
+  } catch {
+    return true;
+  }
+};
+
+export const saveRememberPreference = (remember: boolean) => {
+  try {
+    localStorage.setItem(REMEMBER_KEY, remember ? '1' : '0');
+  } catch {
+    /* no crítico */
+  }
 };
 
 export const signOutUser = () => signOut(auth);
