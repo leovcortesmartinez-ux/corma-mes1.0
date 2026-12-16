@@ -1,3 +1,5 @@
+import type { WorkOrderAttachment } from './WorkOrderAttachment';
+
 export type WorkOrderStatus = 'Pendiente' | 'Asignado' | 'Trabajando' | 'Inspección' | 'Terminada';
 export type Priority = 'Baja' | 'Media' | 'Alta' | 'Critica';
 
@@ -15,6 +17,8 @@ export class WorkOrder {
   public dueDate: string;
   public priority: Priority;
   public assignedOperators: string[];
+  /** Planos y archivos adjuntos (se administran aparte, no los escribe save()) */
+  public attachments: WorkOrderAttachment[] = [];
 
   constructor(
     id: string,
