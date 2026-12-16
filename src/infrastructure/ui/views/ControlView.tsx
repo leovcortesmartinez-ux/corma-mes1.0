@@ -276,8 +276,10 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
                 users.map((user, index) => {
                   const isSelected = selectedUserId === user.id;
                   let rowClass = "ui-reveal border-b cursor-pointer transition-colors ";
-                  if (isSelected) rowClass += "bg-orange-50 border-orange-200 border-l-4 border-l-orange-500";
-                  else rowClass += "hover:bg-slate-50 border-gray-100 border-l-4 border-l-transparent";
+                  // Marca naranja de selección con sombra interior en la primera celda: un borde
+                  // izquierdo en la fila desplaza toda la tabla 2px (border-collapse) y deja ver blanco
+                  if (isSelected) rowClass += "bg-orange-50 border-orange-200 sm:[&>td:first-child]:shadow-[inset_4px_0_0_var(--color-orange-500)] max-sm:border-l-4 max-sm:border-l-orange-500";
+                  else rowClass += "hover:bg-slate-50 border-gray-100";
 
                   return (
                     <tr 

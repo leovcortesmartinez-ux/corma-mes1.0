@@ -134,9 +134,6 @@ export const StorageUsageCard = () => {
             </div>
           )}
 
-          <p className="mt-3 text-xs text-muted">
-            Plan gratis de Vercel: 1 GB guardado y 2,000 subidas al mes. El uso exacto también se ve en Vercel → Observability → Blob.
-          </p>
         </>
       )}
     </section>

@@ -768,9 +768,9 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
                   const hasAlert = isLowStock || isLowLife || isMachineStopped;
 
                   let rowClass = "ui-reveal border-b cursor-pointer transition-colors ";
-                  if (selectedItemId === item.id) rowClass += "bg-orange-50 border-orange-200 border-l-4 border-l-orange-500";
-                  else if (hasAlert) rowClass += "bg-red-50/70 hover:bg-red-50 border-red-100 border-l-4 border-l-red-600";
-                  else rowClass += "hover:bg-slate-50 border-gray-100 border-l-4 border-l-transparent";
+                  if (selectedItemId === item.id) rowClass += "bg-orange-50 border-orange-200 sm:[&>td:first-child]:shadow-[inset_4px_0_0_var(--color-orange-500)] max-sm:border-l-4 max-sm:border-l-orange-500";
+                  else if (hasAlert) rowClass += "bg-red-50/70 hover:bg-red-50 border-red-100 sm:[&>td:first-child]:shadow-[inset_4px_0_0_var(--color-red-600)] max-sm:border-l-4 max-sm:border-l-red-600";
+                  else rowClass += "hover:bg-slate-50 border-gray-100";
 
                   return (
                     <tr 
@@ -939,8 +939,8 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
                   const isLoanSelected = selectedLoanId === loan.id;
                   const outLife = loanLifeMap[loan.id] ?? 100;
                   let loanRowClass = "ui-reveal border-b border-gray-100 cursor-pointer transition-colors ";
-                  if (isLoanSelected) loanRowClass += "bg-orange-50 border-l-4 border-l-orange-500";
-                  else loanRowClass += "hover:bg-slate-50 border-l-4 border-l-transparent";
+                  if (isLoanSelected) loanRowClass += "bg-orange-50 sm:[&>td:first-child]:shadow-[inset_4px_0_0_var(--color-orange-500)] max-sm:border-l-4 max-sm:border-l-orange-500";
+                  else loanRowClass += "hover:bg-slate-50";
 
                   return (
                     <tr 
