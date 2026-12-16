@@ -25,8 +25,8 @@ export const buildOrderLink = (orderId: string) =>
 
 /**
  * Hoja de Viajero (Job Traveler) lista para imprimir o guardar en PDF.
- * Solo muestra datos que existen hoy en la orden; plano, revisión y lote
- * de material quedan como espacios para llenar a mano.
+ * Solo muestra datos que existen hoy en la orden; al pie quedan los
+ * espacios para firmar la liberación a mano.
  */
 export const WorkOrderTraveler = ({ order, onClose }: WorkOrderTravelerProps) => {
   useEffect(() => {
@@ -54,10 +54,11 @@ export const WorkOrderTraveler = ({ order, onClose }: WorkOrderTravelerProps) =>
     </div>
   );
 
-  const blank = (label: string) => (
-    <div className="traveler-field">
-      <div className="text-[10px] font-extrabold uppercase tracking-wider text-muted">{label}</div>
-      <div className="mt-3 border-b border-dashed border-slate-400" aria-label={`${label}: llenar a mano`} />
+  /** Espacio amplio para firmar o escribir a mano, con la línea al pie. */
+  const signBox = (label: string) => (
+    <div className="traveler-field flex flex-col">
+      <div className="h-20 border-b-2 border-ink" aria-label={`${label}: espacio para firmar a mano`} />
+      <div className="mt-1.5 text-center text-[11px] font-extrabold uppercase tracking-wider">{label}</div>
     </div>
   );
 
@@ -155,17 +156,6 @@ export const WorkOrderTraveler = ({ order, onClose }: WorkOrderTravelerProps) =>
           </div>
         </section>
 
-        {/* Datos que aún no existen en el sistema: se llenan a mano */}
-        <section className="mt-5">
-          <h2 className="traveler-h2">Plano y material (llenar a mano)</h2>
-          <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
-            {blank('No. de plano')}
-            {blank('Revisión')}
-            {blank('Lote / colada')}
-            {blank('Certificado')}
-          </div>
-        </section>
-
         {/* Notas */}
         <section className="mt-5">
           <h2 className="traveler-h2">Descripción y notas de maquinado</h2>
@@ -216,10 +206,10 @@ export const WorkOrderTraveler = ({ order, onClose }: WorkOrderTravelerProps) =>
         </section>
 
         {/* Liberación */}
-        <section className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {blank('Inspección: liberó')}
-          {blank('Fecha de liberación')}
-          {blank('Firma de calidad')}
+        <section className="traveler-signs mt-8 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-3">
+          {signBox('Liberó')}
+          {signBox('Fecha de liberación')}
+          {signBox('Firma de calidad')}
         </section>
 
         <footer className="mt-6 border-t border-slate-300 pt-3 text-[10px] font-semibold text-muted">

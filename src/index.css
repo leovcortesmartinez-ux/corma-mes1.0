@@ -327,6 +327,10 @@
   .traveler-sheet > footer {
     margin-top: 0.85rem !important;
   }
+  .traveler-sheet > .traveler-signs {
+    margin-top: 1.75rem !important;
+    break-inside: avoid;
+  }
   .traveler-table th,
   .traveler-table td {
     height: 1.75rem;
