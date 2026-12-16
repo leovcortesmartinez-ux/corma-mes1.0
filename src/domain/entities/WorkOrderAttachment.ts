@@ -61,7 +61,9 @@ export const validateAttachmentFile = (file: { name: string; size: number }): st
 export const formatFileSize = (bytes: number): string => {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  const gb = bytes / 1024 / 1024 / 1024;
+  return `${Number.isInteger(gb) ? gb : gb.toFixed(2)} GB`;
 };
 
 /** Lee el arreglo guardado en Firestore descartando entradas incompletas. */
@@ -75,3 +77,6 @@ export const parseAttachments = (raw: unknown): WorkOrderAttachment[] => {
       typeof (a as WorkOrderAttachment).name === 'string'
   );
 };
+
+/** Almacenamiento incluido en el plan gratis (Hobby) de Vercel Blob: 1 GB. */
+export const ATTACHMENT_STORAGE_LIMIT_BYTES = 1024 * 1024 * 1024;

@@ -12,6 +12,7 @@ import { EmptyState } from '../components/EmptyState';
 import { useCommandIntent } from '../commandIntents';
 import { revealDelay } from '../components/Motion';
 import { ModalCloseButton } from '../components/ModalCloseButton';
+import { StorageUsageCard } from '../components/StorageUsageCard';
 
 const userRepository = new FirestoreUserRepository();
 
@@ -232,6 +233,9 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
           </button>
         </div>
       </div>
+
+      {/* ESPACIO DE PLANOS (Vercel Blob); Control solo lo ve el Administrador */}
+      <StorageUsageCard />
 
       {/* TABLA PRINCIPAL DE USUARIOS */}
       <div className="rounded-2xl border border-line bg-white shadow-sm flex-1 flex flex-col overflow-hidden" onContextMenu={(e) => handleContextMenu(e)}>
