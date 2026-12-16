@@ -275,6 +275,12 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
   const [isPdfModalOpen, setIsPdfModalOpen] = useState<boolean>(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  // Reporte ya generado esperando que el usuario toque "Imprimir / Guardar PDF".
+  // Safari (iPhone/Mac) solo deja imprimir si print() se llama directo desde un toque;
+  // tras leer Firestore el toque original ya "caducó", y a la 2.ª vez Safari lo bloquea
+  // con "Se impidió que este sitio imprima automáticamente".
+  const [pdfReadyTitle, setPdfReadyTitle] = useState<string | null>(null);
+  const pdfFrameRef = useRef<HTMLIFrameElement | null>(null);
   const [pdfConfig, setPdfConfig] = useState<PdfConfigState>({
     fromMonth: now.getMonth(),
     fromYear: now.getFullYear(),
@@ -398,8 +404,41 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
       toMonth: selectedMonth,
       toYear: selectedYear
     }));
+    setPdfReadyTitle(null);
+    setPdfError(null);
     setIsPdfModalOpen(true);
   };
+
+  // El iframe del reporte se conserva hasta el siguiente reporte (en iPhone la
+  // impresión es asíncrona y quitarlo antes la cancela) y se limpia al salir del Panel.
+  const discardPdfFrame = () => {
+    pdfFrameRef.current?.remove();
+    pdfFrameRef.current = null;
+  };
+  useEffect(() => discardPdfFrame, []);
+
+  const printPdfFrame = (title: string) => {
+    const frameWindow = pdfFrameRef.current?.contentWindow;
+    if (!frameWindow) {
+      setPdfReadyTitle(null);
+      setPdfError('El reporte ya no está disponible. Vuelve a generarlo.');
+      return;
+    }
+    const previousTitle = document.title;
+    document.title = title; // nombre sugerido del archivo PDF
+    frameWindow.focus();
+    frameWindow.print();
+    setTimeout(() => {
+      document.title = previousTitle;
+    }, 1000);
+    setPdfReadyTitle(null);
+    setIsPdfModalOpen(false);
+  };
+
+  // Cambiar la configuración invalida el reporte ya generado
+  useEffect(() => {
+    setPdfReadyTitle(null);
+  }, [pdfConfig]);
 
   // Ctrl + K → "Exportar reporte PDF"
   useCommandIntent('DASHBOARD', handleOpenPdfModal);
@@ -1223,10 +1262,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
 </body>
 </html>`;
 
-      const previousTitle = document.title;
-      document.title = `Reporte_CORMA_${rangeLabel.replace(/\s+/g, '_')}`;
-
+      discardPdfFrame();
       const iframe = document.createElement('iframe');
+      iframe.setAttribute('aria-hidden', 'true');
+      iframe.tabIndex = -1;
       iframe.style.position = 'fixed';
       iframe.style.right = '0';
       iframe.style.bottom = '0';
@@ -1234,26 +1273,23 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
       iframe.style.height = '0';
       iframe.style.border = '0';
       document.body.appendChild(iframe);
+      pdfFrameRef.current = iframe;
 
       const frameDoc = iframe.contentWindow?.document;
-      if (frameDoc && iframe.contentWindow) {
-        frameDoc.open();
-        frameDoc.write(htmlReport);
-        frameDoc.close();
+      if (!frameDoc) throw new Error('El navegador no permitió preparar el reporte');
+      frameDoc.open();
+      frameDoc.write(htmlReport);
+      frameDoc.close();
 
-        setTimeout(() => {
-          iframe.contentWindow?.focus();
-          iframe.contentWindow?.print();
-          setTimeout(() => {
-            document.title = previousTitle;
-            if (document.body.contains(iframe)) {
-              document.body.removeChild(iframe);
-            }
-          }, 1000);
-        }, 250);
+      const reportTitle = `Reporte_CORMA_${rangeLabel.replace(/\s+/g, '_')}`;
+      // Si el toque del usuario sigue vigente (Chrome/escritorio), se imprime de una vez.
+      // Si no (Safari tras leer datos), se deja listo el botón "Imprimir / Guardar PDF".
+      const activation = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation;
+      if (activation?.isActive) {
+        printPdfFrame(reportTitle);
+      } else {
+        setPdfReadyTitle(reportTitle);
       }
-
-      setIsPdfModalOpen(false);
     } catch (error: any) {
       console.error('Error al generar reporte PDF:', error);
       setPdfError(`No se pudo generar el reporte: ${error.message || 'Error desconocido'}`);
@@ -2087,6 +2123,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
               </div>
             </div>
 
+            {pdfReadyTitle && !pdfError && (
+              <div role="status" className="mb-4 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700">
+                Reporte listo. Toca "Imprimir / Guardar PDF" para abrirlo.
+              </div>
+            )}
             {pdfError && (
               <div className="mb-4 px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-xs font-bold text-red-700">
                 {pdfError}
@@ -2105,10 +2146,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
               <button
                 type="button"
                 disabled={isGeneratingPdf}
-                onClick={handleGenerateAndDownloadPdf}
+                onClick={() => (pdfReadyTitle ? printPdfFrame(pdfReadyTitle) : handleGenerateAndDownloadPdf())}
                 className="min-h-11 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold rounded-lg shadow-xs transition cursor-pointer disabled:opacity-60"
               >
-                {isGeneratingPdf ? 'Generando...' : 'Generar y Descargar'}
+                {isGeneratingPdf ? 'Generando...' : pdfReadyTitle ? 'Imprimir / Guardar PDF' : 'Generar y Descargar'}
               </button>
             </div>
           </div>
