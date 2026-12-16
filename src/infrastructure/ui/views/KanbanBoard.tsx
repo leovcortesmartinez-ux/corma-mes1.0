@@ -24,7 +24,7 @@ import { logSystemEvent } from '../../services/systemLogger';
 import { finishWorkOrder } from '../../services/inventoryOperations';
 import { countUrgentOrders } from '../badgeCounts';
 import { FirestoreLoanRepository } from '../../../adapters/repositories/FirestoreLoanRepository';
-import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Inbox, Pencil, Plus, Printer, RefreshCw, Trash2, TriangleAlert, UserRound } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Inbox, Paperclip, Pencil, Plus, Printer, RefreshCw, Trash2, TriangleAlert, UserRound } from 'lucide-react';
 import { ToastBanner } from '../components/ToastBanner';
 import { SkeletonCards, LoadingLabel } from '../components/Skeleton';
 import { EmptyState } from '../components/EmptyState';
@@ -35,6 +35,9 @@ import { describeFirestoreError } from '../../services/firestoreErrors';
 import { useCommandIntent } from '../commandIntents';
 import { FloatingBarSlot, MobileCollapse, revealDelay } from '../components/Motion';
 import { ModalCloseButton } from '../components/ModalCloseButton';
+import { FilePicker, FileRow, WorkOrderFilesModal, attachmentDetail, pickValidFiles } from '../components/WorkOrderFiles';
+import { ATTACHMENT_MAX_PER_ORDER, formatFileSize, type WorkOrderAttachment } from '../../../domain/entities/WorkOrderAttachment';
+import { deleteAttachmentFiles, openAttachment, uploadAttachment } from '../../services/attachmentsApi';
 
 // Nombre de la acción real de cada etapa (botones de tableta)
 const NEXT_ACTION: Record<string, string> = {
@@ -173,6 +176,11 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   const [quantity, setQuantity] = useState<number>(1);
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
+  // Planos y archivos: los nuevos se suben al guardar; los quitados se borran al guardar
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [removedAttachmentIds, setRemovedAttachmentIds] = useState<string[]>([]);
+  const [uploadStatus, setUploadStatus] = useState<string | null>(null);
+  const [filesOrderId, setFilesOrderId] = useState<string | null>(null);
   
   const formatDateToMexican = (dateStr: string) => {
     if (!dateStr) return '';
@@ -238,6 +246,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   }, []);
 
   const closeModal = () => {
+    if (isSubmitting) return; // no cerrar a media subida de planos
     setIsClosingModal(true);
     setTimeout(() => {
       setIsModalOpen(false);
@@ -501,6 +510,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
     setQuantity(selectedOrder.quantity || 1);
     setCustomerPhone(selectedOrder.customerPhone || '');
     setCustomerEmail(selectedOrder.customerEmail || ''); 
+    setPendingFiles([]); setRemovedAttachmentIds([]);
     setIsModalOpen(true);
   };
 
@@ -514,6 +524,11 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
     try {
       const orderToDelete = workOrders.find(wo => wo.id === selectedId);
       await workOrderRepository.delete(selectedId);
+      // Planos de la orden: se borran del almacén (si falla, solo quedan archivos sin referencia)
+      const orphanPaths = orderToDelete?.attachments.map(a => a.pathname) ?? [];
+      if (orphanPaths.length) {
+        deleteAttachmentFiles(orphanPaths).catch(err => console.warn('[adjuntos] no se borraron los planos', err));
+      }
       await logSystemEvent(
         'KANBAN',
         'ELIMINAR TRABAJO',
@@ -534,6 +549,8 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
     e.preventDefault();
     return runLocked(async () => {
     try {
+      let savedOrderId: string | null = null;
+      let savedPartName = partName;
       if (editingId) {
         const existing = workOrders.find(wo => wo.id === editingId);
         if (existing) {
@@ -549,6 +566,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           existing.customerEmail = customerEmail; 
           
           await workOrderRepository.save(existing);
+          savedOrderId = existing.id;
           await logSystemEvent(
             'KANBAN',
             'EDITAR TRABAJO',
@@ -558,7 +576,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           showToast('Trabajo actualizado exitosamente.', 'success');
         }
       } else {
-        await createWorkOrderUseCase.execute({
+        const created = await createWorkOrderUseCase.execute({
           partName, 
           client, 
           description, 
@@ -570,6 +588,8 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           customerPhone,
           customerEmail 
         });
+        savedOrderId = created.id;
+        savedPartName = created.partName;
         await logSystemEvent(
           'KANBAN',
           'NUEVO TRABAJO',
@@ -578,17 +598,87 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         );
         showToast('Nuevo trabajo creado exitosamente.', 'success');
       }
+
+      if (savedOrderId) {
+        const attachmentProblem = await syncAttachments(savedOrderId, savedPartName);
+        if (attachmentProblem) showToast(attachmentProblem, 'error');
+      }
       
       setIsModalOpen(false);
       setEditingId(null);
       setPartName(''); setClient(''); setDescription(''); setDueDate(''); setPriority('Baja'); setAssignedOperators([]);
-      setMaterialType(''); setQuantity(1); setCustomerPhone(''); setCustomerEmail('');
+      setMaterialType(''); setQuantity(1); setCustomerPhone(''); setCustomerEmail(''); setPendingFiles([]); setRemovedAttachmentIds([]);
       loadOrders();
     } catch (error: any) {
       showToast(`Error: ${error.message}`, 'error');
     }
     });
   };
+
+  /**
+   * Después de guardar la orden: sube los archivos nuevos y quita los marcados.
+   * La orden ya quedó guardada aunque algo falle aquí; devuelve el aviso a mostrar.
+   */
+  const syncAttachments = async (orderId: string, title: string): Promise<string | null> => {
+    const removed = removedAttachmentIds;
+    const files = pendingFiles;
+    if (!removed.length && !files.length) return null;
+    const previous = workOrders.find(wo => wo.id === orderId)?.attachments ?? [];
+    const uploaded: WorkOrderAttachment[] = [];
+    const problems: string[] = [];
+    for (const [i, file] of files.entries()) {
+      const prefix = files.length > 1 ? `Subiendo plano ${i + 1} de ${files.length}` : 'Subiendo plano';
+      setUploadStatus(`${prefix}…`);
+      try {
+        uploaded.push(await uploadAttachment(orderId, file, userName, p => setUploadStatus(`${prefix} · ${Math.round(p)}%`)));
+      } catch (error) {
+        problems.push(error instanceof Error ? error.message : `No se pudo subir "${file.name}".`);
+      }
+    }
+    try {
+      setUploadStatus('Guardando archivos en la orden…');
+      await workOrderRepository.updateAttachments(orderId, { add: uploaded, removeIds: removed }, ATTACHMENT_MAX_PER_ORDER);
+      const removedPaths = previous.filter(a => removed.includes(a.id)).map(a => a.pathname);
+      if (removedPaths.length) {
+        deleteAttachmentFiles(removedPaths).catch(err => console.warn('[adjuntos] no se borraron los planos', err));
+      }
+      const parts = [
+        uploaded.length ? `adjuntó ${uploaded.map(a => a.name).join(', ')}` : '',
+        removed.length ? `quitó ${removed.length} archivo(s)` : ''
+      ].filter(Boolean);
+      if (parts.length) {
+        await logSystemEvent('KANBAN', 'ADJUNTAR PLANO', userName, `${parts.join(' y ')} en el trabajo: ${title}`);
+      }
+    } catch (error) {
+      if (uploaded.length) deleteAttachmentFiles(uploaded.map(a => a.pathname)).catch(() => {});
+      problems.push(error instanceof Error ? error.message : 'No se pudieron guardar los archivos en la orden.');
+    } finally {
+      setUploadStatus(null);
+    }
+    return problems.length
+      ? `La orden se guardó, pero hubo un problema con los archivos: ${problems.join(' ')} Puedes reintentar desde "Planos".`
+      : null;
+  };
+
+  const handleAddPendingFiles = (files: File[]) => {
+    const existing = editingId ? workOrders.find(wo => wo.id === editingId)?.attachments ?? [] : [];
+    const kept = existing.filter(a => !removedAttachmentIds.includes(a.id)).length;
+    const { valid, errors } = pickValidFiles(files, ATTACHMENT_MAX_PER_ORDER - kept - pendingFiles.length);
+    if (errors.length) showToast(errors.join(' '), 'error');
+    if (valid.length) setPendingFiles(prev => [...prev, ...valid]);
+  };
+
+  const handleOpenAttachment = async (att: WorkOrderAttachment) => {
+    try {
+      await openAttachment(att);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'No se pudo abrir el archivo.', 'error');
+    }
+  };
+
+  const filesOrder = filesOrderId ? workOrders.find(wo => wo.id === filesOrderId) ?? null : null;
+  const editingAttachments = editingId ? workOrders.find(wo => wo.id === editingId)?.attachments ?? [] : [];
+  const keptAttachmentCount = editingAttachments.filter(a => !removedAttachmentIds.includes(a.id)).length;
 
   const getOrderScore = (wo: WorkOrder): number => {
     const today = new Date().toISOString().split('T')[0];
@@ -615,7 +705,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   const openNewOrder = () => {
     setEditingId(null); 
     setPartName(''); setClient(''); setDescription(''); setDueDate(''); setPriority('Baja'); setAssignedOperators([]);
-    setMaterialType(''); setQuantity(1); setCustomerPhone(''); setCustomerEmail('');
+    setMaterialType(''); setQuantity(1); setCustomerPhone(''); setCustomerEmail(''); setPendingFiles([]); setRemovedAttachmentIds([]);
     setIsModalOpen(true);
   };
 
@@ -692,9 +782,28 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           {wo.assignedOperators.join(', ') || 'Sin operador'}
         </p>
         
-        <div className="flex items-center justify-between border-t border-line pt-2.5">
-          <span className={`rounded-full border px-2.5 py-0.5 text-xs font-extrabold ${priorityBadge}`}>
-            {wo.priority}
+        <div className="flex items-center justify-between gap-2 border-t border-line pt-2.5">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className={`rounded-full border px-2.5 py-0.5 text-xs font-extrabold ${priorityBadge}`}>
+              {wo.priority}
+            </span>
+            {wo.attachments.length > 0 && (
+              <button
+                type="button"
+                onPointerDown={e => e.stopPropagation()}
+                onClick={e => {
+                  e.stopPropagation();
+                  setSelectedId(wo.id);
+                  setFilesOrderId(wo.id);
+                }}
+                title="Ver planos y notas"
+                aria-label={`Ver ${wo.attachments.length} archivo(s) adjunto(s) de ${wo.partName}`}
+                className="inline-flex min-h-8 items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 text-xs font-extrabold text-sky-700 transition hover:bg-sky-100 cursor-pointer"
+              >
+                <Paperclip className="size-3.5" strokeWidth={2.4} aria-hidden="true" />
+                {wo.attachments.length}
+              </button>
+            )}
           </span>
           <span className={`inline-flex items-center gap-1.5 text-[13px] ${isDelayed ? 'text-red-700 font-bold' : 'text-muted font-medium'}`}>
             <CalendarDays className="size-3.5" strokeWidth={2} aria-hidden="true" />
@@ -727,7 +836,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                 setContextMenu(null); 
                 setEditingId(null); 
                 setPartName(''); setClient(''); setDescription(''); setDueDate(''); setPriority('Baja'); setAssignedOperators([]);
-                setMaterialType(''); setQuantity(1); setCustomerPhone(''); setCustomerEmail('');
+                setMaterialType(''); setQuantity(1); setCustomerPhone(''); setCustomerEmail(''); setPendingFiles([]); setRemovedAttachmentIds([]);
                 setIsModalOpen(true); 
               }}
             >
@@ -751,6 +860,13 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                 onClick={() => { setContextMenu(null); setTravelerOrder(selectedOrder ?? null); }}
               >
                 Hoja de viajero
+              </button>
+
+              <button 
+                className="min-h-11 w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 flex items-center gap-2 transition cursor-pointer" 
+                onClick={() => { setContextMenu(null); setFilesOrderId(selectedOrder.id); }}
+              >
+                Planos y notas
               </button>
 
               {selectedOrder.status === 'Inspección' && canActOnOrder && (
@@ -859,6 +975,20 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         >
           <Printer className="size-[18px]" strokeWidth={2} aria-hidden="true" />
           Hoja de viajero
+        </button>
+
+        <button 
+          onClick={() => setFilesOrderId(selectedOrder?.id ?? null)}
+          disabled={!selectedOrder}
+          className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border px-3 text-[15px] font-bold transition-all sm:px-4 ${
+            selectedOrder 
+              ? 'bg-white border-line text-ink hover:bg-soft cursor-pointer' 
+              : 'bg-soft border-line text-muted/60 cursor-not-allowed'
+          }`}
+          title="Ver planos, archivos y notas de la orden"
+        >
+          <Paperclip className="size-[18px]" strokeWidth={2} aria-hidden="true" />
+          Planos{selectedOrder && selectedOrder.attachments.length > 0 ? ` (${selectedOrder.attachments.length})` : ''}
         </button>
 
         {userRole === 'Administrador' && (
@@ -1077,8 +1207,8 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">Descripción / Notas de Maquinado:</label>
-                <textarea value={description} onChange={e => setDescription(e.target.value)} rows={2} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" />
+                <label className="block text-xs font-bold text-slate-600 mb-1">Notas e indicaciones de maquinado:</label>
+                <textarea value={description} onChange={e => setDescription(e.target.value)} rows={4} placeholder="Ej. Tolerancias, acabado, tratamiento térmico, revisión del plano, instrucciones para el operador…" className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" />
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -1106,7 +1236,53 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                 </select>
               </div>
 
-              <div className="flex justify-end gap-3 pt-4 mt-2 border-t border-gray-100">
+              <div>
+                <div className="mb-1 flex items-baseline justify-between gap-2">
+                  <span className="block text-xs font-bold text-slate-600">Planos y archivos (PDF, Excel o foto):</span>
+                  <span className="text-xs font-bold text-muted">{keptAttachmentCount + pendingFiles.length} de {ATTACHMENT_MAX_PER_ORDER}</span>
+                </div>
+                {(keptAttachmentCount > 0 || pendingFiles.length > 0) && (
+                  <ul className="mb-2 space-y-2">
+                    {editingAttachments.filter(a => !removedAttachmentIds.includes(a.id)).map(att => (
+                      <FileRow
+                        key={att.id}
+                        name={att.name}
+                        contentType={att.contentType}
+                        detail={attachmentDetail(att)}
+                        onOpen={() => handleOpenAttachment(att)}
+                        onRemove={() => setRemovedAttachmentIds(prev => [...prev, att.id])}
+                        disabled={isSubmitting}
+                      />
+                    ))}
+                    {pendingFiles.map((file, i) => (
+                      <FileRow
+                        key={`${file.name}-${i}`}
+                        name={file.name}
+                        contentType={file.type}
+                        detail={`${formatFileSize(file.size)} · se sube al guardar`}
+                        onRemove={() => setPendingFiles(prev => prev.filter((_, j) => j !== i))}
+                        disabled={isSubmitting}
+                      />
+                    ))}
+                  </ul>
+                )}
+                {removedAttachmentIds.length > 0 && (
+                  <p className="mb-2 text-xs font-bold text-red-700">
+                    {removedAttachmentIds.length === 1 ? 'Se quitará 1 archivo' : `Se quitarán ${removedAttachmentIds.length} archivos`} al guardar.{' '}
+                    <button type="button" onClick={() => setRemovedAttachmentIds([])} className="underline cursor-pointer">Deshacer</button>
+                  </p>
+                )}
+                <FilePicker
+                  onFiles={handleAddPendingFiles}
+                  disabled={isSubmitting}
+                  remaining={ATTACHMENT_MAX_PER_ORDER - keptAttachmentCount - pendingFiles.length}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-3 pt-4 mt-2 border-t border-gray-100">
+                {uploadStatus && (
+                  <span className="mr-auto text-sm font-bold text-orange-700" role="status">{uploadStatus}</span>
+                )}
                 <button type="button" onClick={closeModal} className="min-h-11 px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-lg transition cursor-pointer">
                   Cancelar
                 </button>
@@ -1292,6 +1468,22 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
             </div>
           </div>
         </div>
+      )}
+
+      {filesOrder && (
+        <WorkOrderFilesModal
+          order={filesOrder}
+          canEdit={userRole === 'Administrador'}
+          userName={userName}
+          onClose={() => setFilesOrderId(null)}
+          onChanged={(orderId, attachments) =>
+            setWorkOrders(prev => prev.map(wo => {
+              if (wo.id === orderId) wo.attachments = attachments;
+              return wo;
+            }))
+          }
+          showToast={showToast}
+        />
       )}
 
       {travelerOrder && (

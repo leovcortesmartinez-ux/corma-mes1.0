@@ -172,6 +172,12 @@ export const WorkOrderTraveler = ({ order, onClose }: WorkOrderTravelerProps) =>
           <p className="min-h-12 whitespace-pre-wrap break-words rounded-lg border border-slate-300 p-3 text-[13px]">
             {order.description || 'Sin notas registradas.'}
           </p>
+          {order.attachments.length > 0 && (
+            <p className="mt-2 break-words text-[12px]">
+              <span className="font-extrabold">Planos y archivos en CORMA MES:</span>{' '}
+              {order.attachments.map(a => a.name).join(' · ')}
+            </p>
+          )}
         </section>
 
         {/* Ruta de operaciones */}
