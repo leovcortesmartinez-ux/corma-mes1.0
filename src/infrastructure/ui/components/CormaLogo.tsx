@@ -21,48 +21,64 @@ interface CormaMarkProps {
   title?: string;
   /** Flecha que aparece al convertirse en ícono: "close" apunta a la izquierda, "open" a la derecha */
   toggle?: 'close' | 'open';
+  /** "color" = logo de marca; "outline" = solo contorno (toma el color del texto) */
+  variant?: 'color' | 'outline';
 }
 
 /** Placa con la "C" (sin el texto CORMA). viewBox 109 × 72. */
-export const CormaMark = ({ className = '', title, toggle = 'close' }: CormaMarkProps) => {
+export const CormaMark = ({ className = '', title, toggle = 'close', variant = 'color' }: CormaMarkProps) => {
   const gradientId = `corma-edge-${useId().replace(/:/g, '')}`;
+  const outline = variant === 'outline';
+  const cFills = outline ? ['#fff', '#fff', '#fff'] : ['#F99A58', '#F4842B', '#EA661C'];
   return (
     <svg
       viewBox="0 0 109 72"
-      className={`corma-mark ${className}`}
+      className={`corma-mark ${outline ? 'corma-mark--outline' : ''} ${className}`}
       role={title ? 'img' : undefined}
       aria-label={title}
       aria-hidden={title ? undefined : true}
       focusable="false"
     >
-      <defs>
-        <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#2B4A8E" />
-          <stop offset="1" stopColor="#23285A" />
-        </linearGradient>
-      </defs>
+      {!outline && (
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#2B4A8E" />
+            <stop offset="1" stopColor="#23285A" />
+          </linearGradient>
+        </defs>
+      )}
 
       {/* Placa: rectángulo del ícono de panel inclinado en perspectiva */}
       <g className="corma-mark__plate">
-        <rect className="corma-mark__edge" x="30.85" y="6.86" width="54" height="50" fill={`url(#${gradientId})`} />
+        <rect
+          className="corma-mark__edge"
+          x="30.85"
+          y="6.86"
+          width="54"
+          height="50"
+          fill={outline ? '#fff' : `url(#${gradientId})`}
+        />
         <rect className="corma-mark__face" x="27.5" y="11" width="54" height="50" />
       </g>
 
-      {/* Tres "C" escalonadas, de la más clara (atrás) a la más intensa (al frente) */}
+      {/* Tres "C" escalonadas, de atrás hacia adelante */}
       <g className="corma-mark__c">
-        <path d={C_PATH} transform="translate(43.5 38.75)" fill="#F99A58" />
-        <path d={C_PATH} transform="translate(51.75 38.75)" fill="#F4842B" />
-        <path d={C_PATH} transform="translate(60 38.75)" fill="#EA661C" />
+        <path d={C_PATH} transform="translate(43.5 38.75)" fill={cFills[0]} />
+        <path d={C_PATH} transform="translate(51.75 38.75)" fill={cFills[1]} />
+        <path d={C_PATH} transform="translate(60 38.75)" fill={cFills[2]} />
       </g>
 
-      {/* Partes del ícono de panel: solo visibles al transformarse */}
-      <g className="corma-mark__icon" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-        <line x1="47.75" y1="11" x2="47.75" y2="61" vectorEffect="non-scaling-stroke" />
-        <polyline
-          className="corma-mark__chevron"
-          points={toggle === 'close' ? '69 27 61 36 69 45' : '61 27 69 36 61 45'}
-          vectorEffect="non-scaling-stroke"
-        />
+      {/* Partes del ícono de panel, dibujadas de cabeza: el logo gira media vuelta
+          al pasar el cursor y quedan derechas al terminar el giro */}
+      <g transform="rotate(180 54.5 36)">
+        <g className="corma-mark__icon" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+          <line x1="47.75" y1="11" x2="47.75" y2="61" vectorEffect="non-scaling-stroke" />
+          <polyline
+            className="corma-mark__chevron"
+            points={toggle === 'close' ? '69 27 61 36 69 45' : '61 27 69 36 61 45'}
+            vectorEffect="non-scaling-stroke"
+          />
+        </g>
       </g>
     </svg>
   );

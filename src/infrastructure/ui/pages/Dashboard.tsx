@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { User } from '../../../domain/entities/User';
 import { CormaMark } from '../components/CormaLogo';
-import { revealFromPoint, useSlidingIndicator } from '../components/Motion';
+import { revealFromPoint, useDockMagnify, useSlidingIndicator } from '../components/Motion';
 import { FirestoreInventoryRepository } from '../../../adapters/repositories/FirestoreInventoryRepository';
 import { FirestoreWorkOrderRepository } from '../../../adapters/repositories/FirestoreWorkOrderRepository';
 import { FirestoreLoanRepository } from '../../../adapters/repositories/FirestoreLoanRepository';
@@ -327,6 +327,12 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
   const drawerNavRef = useRef<HTMLElement>(null);
   const sideTabRef = useSlidingIndicator(sideNavRef, '[aria-current="page"]', [activeTab, sidebarCollapsed, visibleMenu.length]);
   const drawerTabRef = useSlidingIndicator(drawerNavRef, '[aria-current="page"]', [activeTab, visibleMenu.length]);
+  // Efecto dock: crece el botón bajo el cursor y se encogen los lejanos
+  const dockBubbleRef = useDockMagnify(
+    sideNavRef,
+    sidebarCollapsed ? { maxScale: 1.34, minScale: 0.88, range: 135 } : { maxScale: 1.08, minScale: 0.95, range: 120 },
+    [sidebarCollapsed]
+  );
 
   const navButton = (item: MenuItem, compact = false) => {
     const isActive = activeTab === item.id;
@@ -347,6 +353,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
         }}
         aria-current={isActive ? 'page' : undefined}
         aria-label={compact ? item.label : undefined}
+        data-dock-item
         title={`${item.label} (${viewShortcutLabel(VIEW_SHORTCUTS[item.id])})`}
         className={`sidebar-item group relative z-[1] flex min-h-[52px] w-full items-center gap-3 rounded-lg text-left font-sans text-base ${compact ? 'sidebar-item--compact justify-center px-0' : 'px-4'} ${
           isActive ? 'font-extrabold text-orange-700' : 'font-semibold text-ink'
@@ -386,9 +393,9 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
             aria-label={sidebarCollapsed ? 'Expandir menú lateral' : 'Colapsar menú lateral'}
             aria-expanded={!sidebarCollapsed}
             title={sidebarCollapsed ? 'Expandir menú' : 'Colapsar menú'}
-            className="corma-toggle grid h-12 w-14 shrink-0 place-items-center rounded-xl text-ink transition-colors duration-200 hover:bg-soft focus-visible:bg-soft"
+            className="corma-toggle grid h-12 w-14 shrink-0 place-items-center rounded-xl text-muted transition-colors duration-300 hover:bg-soft hover:text-ink focus-visible:bg-soft focus-visible:text-ink"
           >
-            <CormaMark className="w-11" toggle={sidebarCollapsed ? 'open' : 'close'} />
+            <CormaMark className="w-11" variant="outline" toggle={sidebarCollapsed ? 'open' : 'close'} />
           </button>
           {!sidebarCollapsed && (
             <div className="min-w-0 flex-1 leading-tight">
@@ -419,6 +426,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
           style={{ '--tab-bleed': sidebarCollapsed ? '13px' : '17px' } as CSSProperties}
         >
           <span ref={sideTabRef} className="sidebar-tab sidebar-tab--attached" aria-hidden="true" />
+          <span ref={dockBubbleRef} className={`sidebar-bubble ${sidebarCollapsed ? 'sidebar-bubble--compact' : ''}`} aria-hidden="true" />
           {visibleMenu.map(item => navButton(item, sidebarCollapsed))}
         </nav>
 

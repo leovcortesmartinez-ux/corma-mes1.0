@@ -152,70 +152,177 @@ export const FloatingBarSlot = ({
 };
 
 /**
- * Pestaña activa del menú: una pieza que se desliza hasta el botón elegido.
- * Mientras viaja se estira para cubrir el botón de origen y el de destino
- * y luego se encoge sobre el nuevo (efecto "líquido").
- * - navRef: contenedor con position: relative que tiene los botones.
- * - activeSelector: selector del botón activo dentro del contenedor.
- * - watch: valores que cambian la posición (pestaña activa, menú colapsado…).
+ * Pieza "líquida" que marca la opción activa (pestaña del menú o botón de un
+ * selector). Al cambiar de opción viaja hasta la nueva: en el camino se
+ * estira para cubrir ambas, se aplasta un poco en el otro eje y se asienta
+ * con un pequeño rebote, como los botones de vidrio líquido de iPhone.
+ * - containerRef: contenedor con position: relative que tiene las opciones.
+ * - activeSelector: selector de la opción activa dentro del contenedor.
+ * - watch: valores que cambian la posición (opción activa, menú colapsado…).
+ * - axis: "y" para listas verticales (menú), "x" para selectores horizontales.
  */
 export const useSlidingIndicator = (
-  navRef: RefObject<HTMLElement | null>,
+  containerRef: RefObject<HTMLElement | null>,
   activeSelector: string,
-  watch: unknown[]
+  watch: unknown[],
+  axis: 'x' | 'y' = 'y'
 ) => {
   const indicatorRef = useRef<HTMLSpanElement>(null);
-  const lastRef = useRef<{ top: number; height: number } | null>(null);
+  const lastRef = useRef<{ start: number; size: number; cross: number; crossSize: number } | null>(null);
 
   useLayoutEffect(() => {
-    const nav = navRef.current;
+    const container = containerRef.current;
     const indicator = indicatorRef.current;
-    if (!nav || !indicator) return;
+    if (!container || !indicator) return;
+
+    const frame = (start: number, size: number, extra = '') =>
+      axis === 'y'
+        ? { transform: `translateY(${start}px)${extra}`, height: `${size}px` }
+        : { transform: `translateX(${start}px)${extra}`, width: `${size}px` };
 
     const place = (animate: boolean) => {
-      const target = nav.querySelector<HTMLElement>(activeSelector);
+      const target = container.querySelector<HTMLElement>(activeSelector);
       if (!target) {
         indicator.style.opacity = '0';
         lastRef.current = null;
         return;
       }
-      const next = { top: target.offsetTop, height: target.offsetHeight };
+      // Oculto (p. ej. el menú del teléfono en computadora): se acomoda al mostrarse
+      if (target.offsetWidth === 0) return;
+      const next =
+        axis === 'y'
+          ? { start: target.offsetTop, size: target.offsetHeight, cross: 0, crossSize: 0 }
+          : { start: target.offsetLeft, size: target.offsetWidth, cross: target.offsetTop, crossSize: target.offsetHeight };
       const prev = lastRef.current;
       indicator.style.opacity = '1';
-      indicator.style.transform = `translateY(${next.top}px)`;
-      indicator.style.height = `${next.height}px`;
+      const f = frame(next.start, next.size);
+      indicator.style.transform = f.transform;
+      if (axis === 'y') indicator.style.height = `${next.size}px`;
+      else {
+        indicator.style.width = `${next.size}px`;
+        indicator.style.top = `${next.cross}px`;
+        indicator.style.height = `${next.crossSize}px`;
+      }
       lastRef.current = next;
-      if (!animate || !prev || (prev.top === next.top && prev.height === next.height)) return;
+      if (!animate || !prev || (prev.start === next.start && prev.size === next.size)) return;
       if (prefersReducedMotion() || typeof indicator.animate !== 'function') return;
 
-      const spanTop = Math.min(prev.top, next.top);
-      const spanBottom = Math.max(prev.top + prev.height, next.top + next.height);
+      const lo = Math.min(prev.start, next.start);
+      const hi = Math.max(prev.start + prev.size, next.start + next.size);
+      const forward = next.start > prev.start;
+      const stretch = (hi - lo) * 0.78;
+      // Se estira desde el lado de origen y se adelanta un poco al llegar
+      const midStart = forward ? prev.start : hi - stretch;
+      const overshoot = forward ? 4 : -4;
+      const squash = axis === 'x' ? ' scaleY(0.86)' : '';
       indicator.getAnimations().forEach(a => a.cancel());
       indicator.animate(
         [
-          { transform: `translateY(${prev.top}px)`, height: `${prev.height}px` },
-          {
-            transform: `translateY(${next.top > prev.top ? prev.top : spanTop}px)`,
-            height: `${(spanBottom - spanTop) * 0.82}px`,
-            offset: 0.4
-          },
-          { transform: `translateY(${next.top}px)`, height: `${next.height}px` }
+          { ...frame(prev.start, prev.size, axis === 'x' ? ' scaleY(1)' : ''), offset: 0 },
+          { ...frame(midStart, stretch, squash), offset: 0.38 },
+          { ...frame(next.start + overshoot, next.size, axis === 'x' ? ' scaleY(1.04)' : ''), offset: 0.72 },
+          { ...frame(next.start, next.size, axis === 'x' ? ' scaleY(1)' : ''), offset: 1 }
         ],
-        { duration: 520, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
+        { duration: 560, easing: 'cubic-bezier(0.3, 0.7, 0.2, 1)' }
       );
     };
 
     place(true);
 
-    // Si cambia el tamaño del menú (colapsar, contadores, fuentes) se reacomoda sin animar
+    // Si cambia el tamaño (colapsar el menú, contadores, fuentes) se reacomoda sin animar
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => place(false));
-    ro.observe(nav);
+    ro.observe(container);
     return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, watch);
 
   return indicatorRef;
+};
+
+/**
+ * Efecto "dock" del menú: el botón bajo el cursor crece y los vecinos crecen
+ * menos según la distancia; los lejanos se encogen un poco. Además una burbuja
+ * de vidrio sigue al cursor y se pega al botón más cercano.
+ * Cada botón debe tener data-dock-item y usar la variable --dock-scale.
+ * Solo con ratón o lápiz (en pantallas táctiles no hay "pasar por encima").
+ */
+export const useDockMagnify = (
+  containerRef: RefObject<HTMLElement | null>,
+  options: { maxScale: number; minScale: number; range: number },
+  watch: unknown[] = []
+) => {
+  const bubbleRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    let frameId = 0;
+    let pointerY: number | null = null;
+
+    const items = () => Array.from(container.querySelectorAll<HTMLElement>('[data-dock-item]'));
+
+    const apply = () => {
+      frameId = 0;
+      const bubble = bubbleRef.current;
+      const list = items();
+      if (pointerY === null) {
+        list.forEach(el => el.style.setProperty('--dock-scale', '1'));
+        if (bubble) bubble.style.opacity = '0';
+        return;
+      }
+      const rect = container.getBoundingClientRect();
+      const y = pointerY - rect.top;
+      let closest: HTMLElement | null = null;
+      let closestDistance = Infinity;
+      list.forEach(el => {
+        const center = el.offsetTop + el.offsetHeight / 2;
+        const distance = Math.abs(y - center);
+        // Campana suave: 1 bajo el cursor, 0 a partir de "range"
+        const t = Math.max(0, 1 - distance / options.range);
+        const bell = t * t * (3 - 2 * t);
+        const scale = options.minScale + (options.maxScale - options.minScale) * bell;
+        el.style.setProperty('--dock-scale', scale.toFixed(3));
+        if (distance < closestDistance) {
+          closestDistance = distance;
+          closest = el;
+        }
+      });
+      const target = closest as HTMLElement | null;
+      if (bubble && target) {
+        const isActive = target.getAttribute('aria-current') === 'page';
+        const scale = target.style.getPropertyValue('--dock-scale') || '1';
+        bubble.style.height = `${target.offsetHeight}px`;
+        bubble.style.transform = `translateY(${target.offsetTop}px) scale(${scale})`;
+        bubble.style.opacity = isActive ? '0' : '1';
+      }
+    };
+
+    const schedule = () => {
+      if (!frameId) frameId = requestAnimationFrame(apply);
+    };
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch' || prefersReducedMotion()) return;
+      pointerY = e.clientY;
+      schedule();
+    };
+    const onLeave = () => {
+      pointerY = null;
+      schedule();
+    };
+
+    container.addEventListener('pointermove', onMove);
+    container.addEventListener('pointerleave', onLeave);
+    return () => {
+      container.removeEventListener('pointermove', onMove);
+      container.removeEventListener('pointerleave', onLeave);
+      if (frameId) cancelAnimationFrame(frameId);
+      items().forEach(el => el.style.removeProperty('--dock-scale'));
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, watch);
+
+  return bubbleRef;
 };
 
 /**

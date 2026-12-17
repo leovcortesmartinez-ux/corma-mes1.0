@@ -25,6 +25,7 @@ import { describeFirestoreError } from '../../services/firestoreErrors';
 import { useCommandIntent } from '../commandIntents';
 import { CountUp, revealDelay, useMountedFlag } from '../components/Motion';
 import { ModalCloseButton } from '../components/ModalCloseButton';
+import { SegmentedControl } from '../components/SegmentedControl';
 
 const workOrderRepository = new FirestoreWorkOrderRepository();
 const inventoryRepository = new FirestoreInventoryRepository();
@@ -1750,30 +1751,18 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
             <h2 className="text-base font-extrabold text-ink">Consumo</h2>
             {/* Material y herramientas se miden distinto (unidades de material vs. piezas dadas de baja),
                 por eso se ven por separado con un selector y no lado a lado */}
-            <div role="tablist" aria-label="Tipo de consumo" className="inline-flex rounded-lg border border-line bg-soft p-0.5">
-              {([
-                ['MATERIAL', 'Material', periodDetail.consumption.length],
-                ['HERRAMIENTAS', 'Herramientas', periodDetail.toolConsumption.length]
-              ] as const).map(([key, label, count]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={consumptionTab === key}
-                  onClick={() => setConsumptionTab(key)}
-                  className={`min-h-9 rounded-md px-3 text-xs font-bold transition ${
-                    consumptionTab === key ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink'
-                  }`}
-                >
-                  {label}
-                  <span className={`ml-1.5 rounded-full px-1.5 text-[11px] ${consumptionTab === key ? 'bg-orange-100 text-orange-800' : 'bg-white/70 text-muted'}`}>
-                    {count}
-                  </span>
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              ariaLabel="Tipo de consumo"
+              value={consumptionTab}
+              onChange={setConsumptionTab}
+              options={[
+                { value: 'MATERIAL', label: 'Material', count: periodDetail.consumption.length },
+                { value: 'HERRAMIENTAS', label: 'Herramientas', count: periodDetail.toolConsumption.length }
+              ]}
+            />
           </div>
 
+          <div key={consumptionTab} className="ui-swap">
           {consumptionTab === 'MATERIAL' ? (
             <>
               <p className="text-xs font-medium text-muted mb-3">Lo más consumido en el periodo</p>
@@ -1830,6 +1819,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
               )}
             </>
           )}
+          </div>
         </div>
       </div>
 
