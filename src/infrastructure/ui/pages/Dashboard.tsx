@@ -30,6 +30,8 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useEscapeClosesModals } from '../hooks/useEscapeClosesModals';
 import { dispatchCommandIntent, type CommandIntent } from '../commandIntents';
 import { SettingsPanel } from '../components/SettingsPanel';
+import { Avatar } from '../components/Avatar';
+import { useProfilePhotos } from '../../services/profilePhotos';
 import { usePreferences } from '../hooks/usePreferences';
 import { ACTION_SHORTCUTS, VIEW_SHORTCUTS, digitFromEvent, isMacPlatform, isTypingOrModalOpen, viewShortcutLabel } from '../shortcuts';
 
@@ -107,6 +109,8 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
   // Ajustes de apariencia y accesibilidad de esta persona en este equipo
   const { prefs, update: updatePrefs, reset: resetPrefs } = usePreferences(user.id);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const { photoFor } = useProfilePhotos();
+  const myPhoto = photoFor(user.id);
 
   // Barra lateral colapsable en escritorio (se recuerda en este equipo)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
@@ -315,13 +319,6 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
     scrollAreaRef.current?.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
     window.scrollTo(0, 0);
   }, [activeTab]);
-  const initials = user.name
-    .replace(/^Ing\.?\s*/i, '')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(part => part[0]?.toUpperCase())
-    .join('');
 
   const totalBadges = visibleMenu.reduce((sum, item) => sum + (item.badge ?? 0), 0);
 
@@ -486,7 +483,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
             className={`profile-button group flex min-h-14 w-full min-w-0 items-center gap-3 rounded-xl text-left ${sidebarCollapsed ? 'justify-center px-0' : 'px-2'}`}
           >
             <span className="relative">
-              <span className="ui-avatar size-10 bg-orange-500/15 text-sm text-orange-700">{initials}</span>
+              <Avatar name={user.name} photo={myPhoto} className="size-10 text-sm" />
               {sidebarCollapsed && (
                 <span className="profile-gear absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full border border-line bg-white text-muted" aria-hidden="true">
                   <Settings className="size-3" strokeWidth={2.4} />
@@ -595,7 +592,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
                 aria-label={`Ajustes de ${user.name}`}
                 className="profile-button flex min-h-14 w-full items-center gap-3 rounded-xl px-2 text-left"
               >
-                <span className="ui-avatar size-10 bg-orange-500/15 text-sm text-orange-700">{initials}</span>
+                <Avatar name={user.name} photo={myPhoto} className="size-10 text-sm" />
                 <div className="min-w-0 flex-1 leading-tight">
                   <div className="truncate text-sm font-bold">{user.name}</div>
                   <div className="text-xs text-muted">{user.role} · Ajustes</div>
@@ -698,7 +695,6 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
       {settingsOpen && (
         <SettingsPanel
           user={user}
-          initials={initials}
           prefs={prefs}
           onUpdate={updatePrefs}
           onReset={resetPrefs}

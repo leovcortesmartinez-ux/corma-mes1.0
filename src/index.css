@@ -1334,3 +1334,75 @@
     transition: none;
   }
 }
+
+/* ── Editor de foto de perfil ── */
+.ui-photo-frame {
+  cursor: grab;
+}
+.ui-photo-frame:active {
+  cursor: grabbing;
+}
+/* Fuera del círculo se oscurece; el aro marca lo que se guardará */
+.ui-photo-mask {
+  background: radial-gradient(circle closest-side, transparent calc(100% - 1px), rgb(0 0 0 / 0.5) 100%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.15);
+}
+.ui-photo-mask::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.85);
+}
+
+/* Barra deslizante propia (acercar foto): canal redondeado con relleno naranja */
+.ui-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 28px;
+  background: transparent;
+  cursor: pointer;
+}
+.ui-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--color-orange-500) var(--range-fill, 0%), var(--color-slate-200) var(--range-fill, 0%));
+}
+.ui-range::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-slate-200);
+}
+.ui-range::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-orange-500);
+}
+.ui-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border-radius: 999px;
+  border: 0;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 4px 10px -4px rgb(0 0 0 / 0.35);
+  transition: transform 0.25s cubic-bezier(0.34, 1.5, 0.5, 1);
+}
+.ui-range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 0;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 4px 10px -4px rgb(0 0 0 / 0.35);
+}
+.ui-range:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+.ui-range:focus-visible {
+  outline: none;
+}
+.ui-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px rgb(238 106 31 / 0.3);
+}

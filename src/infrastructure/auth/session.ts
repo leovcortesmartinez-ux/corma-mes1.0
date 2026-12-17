@@ -1,7 +1,4 @@
 import {
-  EmailAuthProvider,
-  reauthenticateWithCredential,
-  updatePassword,
   browserLocalPersistence,
   browserSessionPersistence,
   onAuthStateChanged,
@@ -79,36 +76,6 @@ export const signOutUser = () => signOut(auth);
 export const setSessionPersistence = (remember: boolean) =>
   setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
 
-/** Mensajes al cambiar la contraseña desde Ajustes. */
-export const passwordChangeErrorMessage = (error: unknown): string => {
-  const code = error instanceof FirebaseError ? error.code : '';
-  switch (code) {
-    case 'auth/invalid-credential':
-    case 'auth/wrong-password':
-      return 'La contraseña actual no es correcta.';
-    case 'auth/weak-password':
-      return 'La contraseña nueva es muy débil. Usa al menos 6 caracteres.';
-    case 'auth/too-many-requests':
-      return 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.';
-    case 'auth/network-request-failed':
-      return 'Sin conexión con el servidor. Revisa el internet de este equipo.';
-    case 'auth/requires-recent-login':
-      return 'Por seguridad, cierra sesión, vuelve a entrar e inténtalo otra vez.';
-    default:
-      return 'No se pudo cambiar la contraseña. Inténtalo de nuevo.';
-  }
-};
-
-/**
- * Cambia la contraseña de la cuenta abierta. Firebase pide confirmar la
- * contraseña actual justo antes (reautenticación).
- */
-export const changeOwnPassword = async (currentPassword: string, newPassword: string): Promise<void> => {
-  const current = auth.currentUser;
-  if (!current?.email) throw new FirebaseError('auth/requires-recent-login', 'Sin sesión');
-  await reauthenticateWithCredential(current, EmailAuthProvider.credential(current.email, currentPassword));
-  await updatePassword(current, newPassword);
-};
 
 export type SessionState =
   | { status: 'checking' }

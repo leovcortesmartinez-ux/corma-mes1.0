@@ -1,12 +1,10 @@
-import { useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode } from 'react';
+import { useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import {
   ALargeSmall,
+  Camera,
   Check,
   Contrast,
-  Eye,
-  EyeOff,
   Focus,
-  KeyRound,
   Keyboard,
   LogOut,
   PanelLeftClose,
@@ -18,24 +16,19 @@ import {
 } from 'lucide-react';
 import type { User } from '../../../domain/entities/User';
 import { ModalCloseButton } from './ModalCloseButton';
+import { Avatar } from './Avatar';
+import { ProfilePhotoEditor } from './ProfilePhotoEditor';
+import { useProfilePhotos } from '../../services/profilePhotos';
 import { SegmentedControl } from './SegmentedControl';
 import { Toggle } from './Toggle';
 import { FONT_SCALES, systemReducesMotion, type ThemeChoice, type UiPreferences } from '../preferences';
 import { ACTION_SHORTCUTS, VIEW_SHORTCUTS, actionShortcutLabel, isMacPlatform, viewShortcutLabel, type ShortcutView } from '../shortcuts';
-import {
-  changeOwnPassword,
-  getRememberPreference,
-  passwordChangeErrorMessage,
-  saveRememberPreference,
-  setSessionPersistence
-} from '../../auth/session';
-import { useSubmitLock } from '../hooks/useSubmitLock';
+import { getRememberPreference, saveRememberPreference, setSessionPersistence } from '../../auth/session';
 
 export type SettingsSection = 'apariencia' | 'accesibilidad' | 'cuenta' | 'atajos';
 
 interface SettingsPanelProps {
   user: User;
-  initials: string;
   prefs: UiPreferences;
   onUpdate: (patch: Partial<UiPreferences>, origin?: { x: number; y: number } | null) => void;
   onReset: (origin?: { x: number; y: number } | null) => void;
@@ -105,107 +98,13 @@ const Kbd = ({ children }: { children: ReactNode }) => (
   </kbd>
 );
 
-/** Campo de contraseña con botón de mostrar/ocultar */
-const PasswordField = ({
-  id,
-  label,
-  value,
-  onChange,
-  autoComplete
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  autoComplete: string;
-}) => {
-  const [visible, setVisible] = useState(false);
-  return (
-    <label htmlFor={id} className="flex flex-col gap-1.5">
-      <span className="text-xs font-bold text-muted">{label}</span>
-      <span className="relative">
-        <input
-          id={id}
-          type={visible ? 'text' : 'password'}
-          value={value}
-          onChange={e => onChange(e.target.value)}
-          autoComplete={autoComplete}
-          className="ui-input w-full pr-12"
-        />
-        <button
-          type="button"
-          onClick={() => setVisible(v => !v)}
-          aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-          title={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-          className="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-md text-muted hover:bg-soft hover:text-ink"
-        >
-          {visible ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
-        </button>
-      </span>
-    </label>
-  );
-};
-
-const ChangePasswordForm = () => {
-  const [current, setCurrent] = useState('');
-  const [next, setNext] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [message, setMessage] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
-  const { isSubmitting, runLocked } = useSubmitLock();
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    setMessage(null);
-    if (!current) return setMessage({ type: 'error', text: 'Escribe tu contraseña actual.' });
-    if (next.length < 6) return setMessage({ type: 'error', text: 'La contraseña nueva debe tener al menos 6 caracteres.' });
-    if (next !== confirm) return setMessage({ type: 'error', text: 'La confirmación no coincide con la contraseña nueva.' });
-    if (next === current) return setMessage({ type: 'error', text: 'La contraseña nueva debe ser distinta a la actual.' });
-    void runLocked(async () => {
-      try {
-        await changeOwnPassword(current, next);
-        setCurrent('');
-        setNext('');
-        setConfirm('');
-        setMessage({ type: 'ok', text: 'Contraseña actualizada. Úsala la próxima vez que entres.' });
-      } catch (error) {
-        setMessage({ type: 'error', text: passwordChangeErrorMessage(error) });
-      }
-    });
-  };
-
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-3 p-3" noValidate>
-      <PasswordField id="settings-current-password" label="Contraseña actual" value={current} onChange={setCurrent} autoComplete="current-password" />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <PasswordField id="settings-new-password" label="Contraseña nueva" value={next} onChange={setNext} autoComplete="new-password" />
-        <PasswordField id="settings-confirm-password" label="Confirmar contraseña nueva" value={confirm} onChange={setConfirm} autoComplete="new-password" />
-      </div>
-      {message && (
-        <p
-          role={message.type === 'error' ? 'alert' : 'status'}
-          className={`rounded-lg px-3 py-2 text-sm font-bold ${message.type === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`}
-        >
-          {message.text}
-        </p>
-      )}
-      <div className="flex justify-end">
-        <button type="submit" disabled={isSubmitting} className="ui-btn-brand">
-          <KeyRound className="size-4" aria-hidden="true" />
-          {isSubmitting ? 'Guardando…' : 'Cambiar contraseña'}
-        </button>
-      </div>
-    </form>
-  );
-};
-
 /**
  * Ventana de Ajustes: se abre tocando el nombre de la persona en el menú.
  * Apariencia (tema, menú), accesibilidad (letra, contraste, movimiento,
- * foco), cuenta (contraseña, recordarme) y lista de atajos de teclado.
+ * foco), cuenta (foto, recordarme) y lista de atajos de teclado.
  */
 export const SettingsPanel = ({
   user,
-  initials,
   prefs,
   onUpdate,
   onReset,
@@ -219,6 +118,7 @@ export const SettingsPanel = ({
   const [remember, setRemember] = useState(() => getRememberPreference());
   const deviceReducesMotion = systemReducesMotion();
   const isMac = isMacPlatform();
+  const { photoFor } = useProfilePhotos();
 
   const changeRemember = (value: boolean) => {
     setRemember(value);
@@ -243,7 +143,7 @@ export const SettingsPanel = ({
         <ModalCloseButton label="Cerrar ajustes" />
         <div style={{ backgroundColor: 'var(--color-canvas)' }} className="ui-modal-head -mx-4 -mt-4 px-4 pb-3 pt-4 [--modal-head-top:-1rem] sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6 sm:[--modal-head-top:-1.5rem]">
           <div className="flex items-center gap-3">
-            <span className="ui-avatar size-12 bg-orange-500/15 text-base text-orange-700">{initials}</span>
+            <Avatar name={user.name} photo={photoFor(user.id)} className="size-12 text-base" />
             <div className="min-w-0 leading-tight">
               <h2 id="settings-title" className="text-xl font-extrabold tracking-tight">Ajustes</h2>
               <p className="truncate text-sm text-muted">
@@ -402,6 +302,11 @@ export const SettingsPanel = ({
           {section === 'cuenta' && (
             <>
               <section>
+                <SectionTitle icon={<Camera className="size-4" />}>Foto de perfil</SectionTitle>
+                <ProfilePhotoEditor userId={user.id} name={user.name} />
+              </section>
+
+              <section>
                 <SectionTitle icon={<UserRound className="size-4" />}>Mi cuenta</SectionTitle>
                 <dl className="ui-stagger grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-3">
                   {[
@@ -415,14 +320,7 @@ export const SettingsPanel = ({
                     </div>
                   ))}
                 </dl>
-                <p className="mt-2 text-xs text-muted">Para cambiar tu nombre o rol, habla con un Administrador (sección Control).</p>
-              </section>
-
-              <section>
-                <SectionTitle icon={<KeyRound className="size-4" />}>Cambiar contraseña</SectionTitle>
-                <div className="rounded-2xl border border-line bg-white">
-                  <ChangePasswordForm />
-                </div>
+                <p className="mt-2 text-xs text-muted">Para cambiar tu nombre, rol o contraseña, habla con un Administrador (sección Control).</p>
               </section>
 
               <section>

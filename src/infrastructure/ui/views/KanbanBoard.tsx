@@ -40,6 +40,8 @@ import { describeFirestoreError } from '../../services/firestoreErrors';
 import { useCommandIntent } from '../commandIntents';
 import { FloatingBarSlot, MobileCollapse, revealDelay } from '../components/Motion';
 import { ModalCloseButton } from '../components/ModalCloseButton';
+import { Avatar } from '../components/Avatar';
+import { useProfilePhotos } from '../../services/profilePhotos';
 import { FilePicker, FileRow, WorkOrderFilesModal, attachmentDetail, pickValidFiles } from '../components/WorkOrderFiles';
 import { ATTACHMENT_MAX_PER_ORDER, formatFileSize, type WorkOrderAttachment } from '../../../domain/entities/WorkOrderAttachment';
 import { deleteAttachmentFiles, openAttachment, uploadAttachment } from '../../services/attachmentsApi';
@@ -146,6 +148,7 @@ interface ToolWearEntry {
 }
 
 export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' }: KanbanBoardProps) => {
+  const { photoForName } = useProfilePhotos();
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [availableTools, setAvailableTools] = useState<InventoryItem[]>([]);
   // Préstamos activos por herramienta: no cuentan como faltante en la alerta de stock
@@ -870,8 +873,16 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
 
         <p className="mb-2.5 line-clamp-2 break-all text-[13px] leading-snug text-muted">{wo.description || 'Sin notas adicionales'}</p>
         <p className="mb-3 flex items-center gap-2 truncate text-sm font-bold text-ink">
-          <UserRound className="size-4 shrink-0 text-muted" strokeWidth={2} aria-hidden="true" />
-          {wo.assignedOperators.join(', ') || 'Sin operador'}
+          {wo.assignedOperators.some(op => photoForName(op)) ? (
+            <span className="flex shrink-0 -space-x-1.5" aria-hidden="true">
+              {wo.assignedOperators.slice(0, 3).map(op => (
+                <Avatar key={op} name={op} photo={photoForName(op)} className="size-6 text-[10px] ring-2 ring-white" />
+              ))}
+            </span>
+          ) : (
+            <UserRound className="size-4 shrink-0 text-muted" strokeWidth={2} aria-hidden="true" />
+          )}
+          <span className="truncate">{wo.assignedOperators.join(', ') || 'Sin operador'}</span>
         </p>
         
         <div className="flex items-center justify-between gap-2 border-t border-line pt-2.5">
