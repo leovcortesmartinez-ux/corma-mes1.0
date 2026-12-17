@@ -21,7 +21,12 @@ export interface OperatorMetric {
   herramientasOk: number;
   matReg: number;
   rotas: number;
+  /** Eficiencia confirmada (sin borradores por aprobar) */
   efficiency: number;
+  /** Puntos de tareas borrador que aún no aprueba un administrador */
+  pendingPoints: number;
+  /** Lo que subiría la eficiencia si se aprueban (ya topado a 100 %) */
+  pendingEfficiency: number;
 }
 
 const adj = (m: MonthlyMetrics | null | undefined, key: keyof Omit<MonthlyAdjustments, 'eficiencia'>): number => {
@@ -225,6 +230,9 @@ export const computeOperatorMetrics = (
   efficiencyAdjustments: Record<string, number> = {}
 ): OperatorMetric[] => {
   const operatorsList = users.filter(u => u.role === 'Operador');
+  // Tareas borrador sin aprobar: sus puntos se muestran aparte (provisionales)
+  const draftIds = new Set(workOrders.filter(wo => wo.isDraft).map(wo => wo.id));
+  const isDraftLog = (l: SystemLogEntry) => !!l.workOrderId && draftIds.has(l.workOrderId);
 
   return operatorsList
     .map(op => {
@@ -235,11 +243,13 @@ export const computeOperatorMetrics = (
       // Avances: los registros nuevos dicen a qué operadores asignados les toca
       // el punto y cuántos puntos dan (0 si la etapa ya se había contado).
       // Los anteriores no lo dicen: cuentan para quien movió la orden.
-      const avanzados = logsSource.filter(l => {
+      const myAdvances = logsSource.filter(l => {
         if (l.module !== 'KANBAN' || l.action !== 'AVANZAR') return false;
         if (Array.isArray(l.operators)) return (l.points ?? 0) > 0 && l.operators.some(isMe);
         return isMe(l.operator);
-      }).length;
+      });
+      const avanzados = myAdvances.filter(l => !isDraftLog(l)).length;
+      const pendingPoints = myAdvances.filter(isDraftLog).length;
 
       // Cuenta para los operadores asignados a ESA orden (la cierre quien la cierre)
       const terminados = logsSource.filter(l => {
@@ -281,6 +291,7 @@ export const computeOperatorMetrics = (
         rotas * 5;
 
       const efficiency = Math.min(100, Math.max(0, Math.min(100, Math.max(0, rawEfficiency)) + (efficiencyAdjustments[op.id] ?? 0)));
+      const pendingEfficiency = Math.max(0, Math.min(100 - efficiency, pendingPoints));
 
       return {
         id: op.id,
@@ -290,7 +301,9 @@ export const computeOperatorMetrics = (
         herramientasOk,
         matReg,
         rotas,
-        efficiency
+        efficiency,
+        pendingPoints,
+        pendingEfficiency
       };
     })
     .sort(

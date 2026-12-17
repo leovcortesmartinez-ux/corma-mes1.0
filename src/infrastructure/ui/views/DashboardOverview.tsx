@@ -1462,19 +1462,38 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                     <div key={op.id} className="h-full flex flex-col justify-end items-center relative group">
                       <div className="absolute inset-y-0 w-px bg-gray-100 -z-10" />
 
-                      <span className="text-xs font-extrabold text-slate-800 mb-1">
+                      <span className="text-xs font-extrabold text-slate-800 mb-1 flex flex-col items-center leading-tight">
+                        {op.pendingEfficiency > 0 && (
+                          <span className="text-[11px] text-orange-600" title="Por tareas borrador que falta aprobar">
+                            +{op.pendingEfficiency}%
+                          </span>
+                        )}
                         <CountUp value={op.efficiency} suffix="%" />
                       </span>
 
+                      {/* Barra confirmada y, encima, lo que suman los borradores por aprobar
+                          (punteado naranja; al aprobarlos pasa a la barra normal) */}
                       <div
-                        className="ui-grow-y w-12 max-w-[70%] bg-slate-800 group-hover:bg-orange-600 rounded-t"
+                        className="ui-grow-y flex w-12 max-w-[70%] flex-col justify-end"
                         style={{
                           ...revealDelay(index),
-                          height: op.efficiency > 0 ? `${op.efficiency}%` : '2px',
+                          height: op.efficiency + op.pendingEfficiency > 0 ? `${op.efficiency + op.pendingEfficiency}%` : '2px',
                           transform: barsReady ? 'none' : 'scaleY(0)'
                         }}
-                        title={`${op.name}: ${op.efficiency}% eficiencia`}
-                      />
+                      >
+                        {op.pendingEfficiency > 0 && (
+                          <div
+                            className={`w-full border-2 border-dashed border-orange-500 bg-orange-500/10 ${op.efficiency > 0 ? 'rounded-t border-b-0' : 'rounded-t'}`}
+                            style={{ height: `${(op.pendingEfficiency / (op.efficiency + op.pendingEfficiency)) * 100}%` }}
+                            title={`${op.name}: +${op.pendingEfficiency}% por tareas borrador que falta aprobar`}
+                          />
+                        )}
+                        <div
+                          className={`w-full bg-slate-800 group-hover:bg-orange-600 ${op.pendingEfficiency > 0 ? '' : 'rounded-t'}`}
+                          style={{ height: op.efficiency + op.pendingEfficiency > 0 ? `${(op.efficiency / (op.efficiency + op.pendingEfficiency)) * 100}%` : '100%' }}
+                          title={`${op.name}: ${op.efficiency}% eficiencia`}
+                        />
+                      </div>
 
                       <span className="absolute -bottom-6 text-xs font-medium text-slate-500 truncate max-w-[90px] text-center">
                         {op.name}
@@ -1642,8 +1661,18 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                     </p>
                   </div>
 
-                  <span className="text-lg font-extrabold text-slate-900 shrink-0">
-                    <CountUp value={op.efficiency} suffix="%" />
+                  <span className="flex shrink-0 items-center gap-2">
+                    {op.pendingEfficiency > 0 && (
+                      <span
+                        className="rounded-full border-2 border-dashed border-orange-500 bg-orange-500/10 px-2 py-0.5 text-xs font-extrabold text-orange-700"
+                        title={`${op.pendingPoints} punto(s) de tareas borrador que falta aprobar`}
+                      >
+                        +{op.pendingEfficiency}% por aprobar
+                      </span>
+                    )}
+                    <span className="text-lg font-extrabold text-slate-900">
+                      <CountUp value={op.efficiency} suffix="%" />
+                    </span>
                   </span>
                 </div>
               ))
