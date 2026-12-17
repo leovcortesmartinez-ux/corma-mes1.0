@@ -908,8 +908,10 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
         </div>
         <div className={`flex-1 overflow-auto min-h-0 ${loansCollapsed ? 'max-lg:hidden' : ''}`} onContextMenu={(e) => handleLoanContextMenu(e)}>
           <table className="ui-rtable w-full text-left border-collapse sm:min-w-[640px]">
-            <thead className="bg-slate-100 sticky top-0 border-b border-gray-200">
-              <tr className="border-l-4 border-l-slate-100">
+            {/* z-10 para que nada de la tabla pase por encima al desplazar; la línea inferior va como
+                sombra porque los bordes de border-collapse no se quedan pegados con sticky */}
+            <thead className="bg-slate-100 sticky top-0 z-10 shadow-[inset_0_-1px_0_var(--color-gray-200)]">
+              <tr>
                 <th className="p-2 px-4 text-xs font-extrabold text-slate-600 uppercase">Código</th>
                 <th className="p-2 px-4 text-xs font-extrabold text-slate-600 uppercase">Descripción</th>
                 <th className="p-2 px-4 text-xs font-extrabold text-slate-600 uppercase">Operador</th>
@@ -925,6 +927,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
                   <EmptyState
                     icon={ArrowLeftRight}
                     compact
+                    layout="row"
                     title="No hay herramientas prestadas"
                     description="Todo el herramental está en almacén. Para prestar, selecciona una herramienta en la tabla de arriba y toca Prestar."
                     actions={inventory.some(i => i.category === 'Herramientas' && i.quantity > 0) ? [{

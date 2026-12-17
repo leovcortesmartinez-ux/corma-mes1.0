@@ -15,6 +15,8 @@ interface EmptyStateProps {
   actions?: EmptyStateAction[];
   tone?: 'neutral' | 'error';
   compact?: boolean;
+  /** 'row': ícono, texto y botón en una sola franja baja (para paneles chicos) */
+  layout?: 'stack' | 'row';
   className?: string;
 }
 
@@ -30,8 +32,10 @@ export const EmptyState = ({
   actions = [],
   tone = 'neutral',
   compact = false,
+  layout = 'stack',
   className = ''
 }: EmptyStateProps) => {
+  const row = layout === 'row';
   const iconTone =
     tone === 'error'
       ? 'bg-red-50 text-red-600 ring-red-100'
@@ -41,11 +45,13 @@ export const EmptyState = ({
     <div
       role={tone === 'error' ? 'alert' : undefined}
       className={`flex flex-col items-center justify-center text-center ${
-        compact ? 'gap-2 px-4 py-6' : 'gap-3 px-6 py-10 sm:py-14'
+        row
+          ? 'gap-3 px-4 py-4 sm:flex-row sm:gap-4 sm:text-left'
+          : compact ? 'gap-2 px-4 py-6' : 'gap-3 px-6 py-10 sm:py-14'
       } ${className}`}
     >
       <span
-        className={`grid place-items-center rounded-2xl ring-8 ${iconTone} ${compact ? 'size-11' : 'size-14'}`}
+        className={`grid shrink-0 place-items-center rounded-2xl ${row ? 'size-10 ring-4' : 'ring-8'} ${iconTone} ${row ? '' : compact ? 'size-11' : 'size-14'}`}
         aria-hidden="true"
       >
         <Icon className={compact ? 'size-5' : 'size-6'} strokeWidth={1.9} />
@@ -57,7 +63,7 @@ export const EmptyState = ({
         )}
       </div>
       {actions.length > 0 && (
-        <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+        <div className={`flex flex-wrap items-center justify-center gap-2 ${row ? 'shrink-0' : 'mt-1'}`}>
           {actions.map(action => {
             const ActionIcon = action.icon;
             return (
