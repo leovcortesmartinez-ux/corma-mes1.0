@@ -560,38 +560,22 @@
   border: 1px solid rgb(238 106 31 / 0.3);
   background: linear-gradient(to right, rgb(238 106 31 / 0.14), rgb(139 92 246 / 0.1));
 }
-/* Burbuja de vidrio que sigue al cursor (efecto dock) */
-.sidebar-bubble {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0;
-  border-radius: 14px;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.95), rgb(246 241 237 / 0.9));
-  border: 1px solid rgb(28 23 20 / 0.06);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.9),
-    inset 0 -6px 12px -8px rgb(238 106 31 / 0.18),
-    0 8px 20px -12px rgb(28 23 20 / 0.35);
-  transform-origin: left center;
-  transition:
-    transform 0.42s cubic-bezier(0.34, 1.45, 0.5, 1),
-    height 0.3s var(--ease-out-expo),
-    opacity 0.25s ease;
-}
-.sidebar-bubble--compact {
-  transform-origin: center;
-}
 /* Botones del menú: escala que calcula el efecto dock (--dock-scale) */
 .sidebar-item {
   transform: scale(var(--dock-scale, 1));
   transform-origin: left center;
   transition:
     transform 0.32s cubic-bezier(0.25, 1.2, 0.4, 1),
+    background-color 0.25s ease,
+    box-shadow 0.25s ease,
     color 0.2s ease;
+}
+/* Al pasar el cursor: solo un ligero sombreado sobre el botón */
+@media (hover: hover) {
+  .sidebar-item:not([aria-current='page']):hover {
+    background-color: rgb(28 23 20 / 0.035);
+    box-shadow: 0 4px 12px -8px rgb(28 23 20 / 0.28);
+  }
 }
 .sidebar-item--compact {
   transform-origin: center;
@@ -685,7 +669,6 @@
   .corma-mark__icon,
   .corma-mark__chevron,
   .sidebar-item,
-  .sidebar-bubble,
   .ui-liquid-option {
     transition: none;
   }

@@ -328,7 +328,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
   const sideTabRef = useSlidingIndicator(sideNavRef, '[aria-current="page"]', [activeTab, sidebarCollapsed, visibleMenu.length]);
   const drawerTabRef = useSlidingIndicator(drawerNavRef, '[aria-current="page"]', [activeTab, visibleMenu.length]);
   // Efecto dock: crece el botón bajo el cursor y se encogen los lejanos
-  const dockBubbleRef = useDockMagnify(
+  useDockMagnify(
     sideNavRef,
     sidebarCollapsed ? { maxScale: 1.34, minScale: 0.88, range: 135 } : { maxScale: 1.08, minScale: 0.95, range: 120 },
     [sidebarCollapsed]
@@ -426,7 +426,6 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
           style={{ '--tab-bleed': sidebarCollapsed ? '13px' : '17px' } as CSSProperties}
         >
           <span ref={sideTabRef} className="sidebar-tab sidebar-tab--attached" aria-hidden="true" />
-          <span ref={dockBubbleRef} className={`sidebar-bubble ${sidebarCollapsed ? 'sidebar-bubble--compact' : ''}`} aria-hidden="true" />
           {visibleMenu.map(item => navButton(item, sidebarCollapsed))}
         </nav>
 

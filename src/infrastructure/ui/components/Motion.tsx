@@ -242,8 +242,7 @@ export const useSlidingIndicator = (
 
 /**
  * Efecto "dock" del menú: el botón bajo el cursor crece y los vecinos crecen
- * menos según la distancia; los lejanos se encogen un poco. Además una burbuja
- * de vidrio sigue al cursor y se pega al botón más cercano.
+ * menos según la distancia; los lejanos se encogen un poco.
  * Cada botón debe tener data-dock-item y usar la variable --dock-scale.
  * Solo con ratón o lápiz (en pantallas táctiles no hay "pasar por encima").
  */
@@ -252,8 +251,6 @@ export const useDockMagnify = (
   options: { maxScale: number; minScale: number; range: number },
   watch: unknown[] = []
 ) => {
-  const bubbleRef = useRef<HTMLSpanElement>(null);
-
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -264,17 +261,13 @@ export const useDockMagnify = (
 
     const apply = () => {
       frameId = 0;
-      const bubble = bubbleRef.current;
       const list = items();
       if (pointerY === null) {
         list.forEach(el => el.style.setProperty('--dock-scale', '1'));
-        if (bubble) bubble.style.opacity = '0';
         return;
       }
       const rect = container.getBoundingClientRect();
       const y = pointerY - rect.top;
-      let closest: HTMLElement | null = null;
-      let closestDistance = Infinity;
       list.forEach(el => {
         const center = el.offsetTop + el.offsetHeight / 2;
         const distance = Math.abs(y - center);
@@ -283,19 +276,7 @@ export const useDockMagnify = (
         const bell = t * t * (3 - 2 * t);
         const scale = options.minScale + (options.maxScale - options.minScale) * bell;
         el.style.setProperty('--dock-scale', scale.toFixed(3));
-        if (distance < closestDistance) {
-          closestDistance = distance;
-          closest = el;
-        }
       });
-      const target = closest as HTMLElement | null;
-      if (bubble && target) {
-        const isActive = target.getAttribute('aria-current') === 'page';
-        const scale = target.style.getPropertyValue('--dock-scale') || '1';
-        bubble.style.height = `${target.offsetHeight}px`;
-        bubble.style.transform = `translateY(${target.offsetTop}px) scale(${scale})`;
-        bubble.style.opacity = isActive ? '0' : '1';
-      }
     };
 
     const schedule = () => {
@@ -321,8 +302,6 @@ export const useDockMagnify = (
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, watch);
-
-  return bubbleRef;
 };
 
 /**
