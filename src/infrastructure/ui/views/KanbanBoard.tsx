@@ -1487,7 +1487,17 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       )}
 
       {travelerOrder && (
-        <WorkOrderTraveler order={travelerOrder} onClose={() => setTravelerOrder(null)} />
+        <WorkOrderTraveler
+          order={travelerOrder}
+          onClose={() => setTravelerOrder(null)}
+          canEdit={userRole === 'Administrador' || userRole === 'Operador'}
+          onRouteSaved={(orderId, route) =>
+            setWorkOrders(prev => prev.map(wo => {
+              if (wo.id === orderId) wo.route = route;
+              return wo;
+            }))
+          }
+        />
       )}
 
     </div>

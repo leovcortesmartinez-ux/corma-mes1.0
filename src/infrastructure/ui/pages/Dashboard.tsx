@@ -600,7 +600,13 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
         onOpenPerson={() => setActiveTab(canSee('RH') ? 'RH' : 'CONTROL')}
       />
 
-      {travelerOrder && <WorkOrderTraveler order={travelerOrder} onClose={closeTraveler} />}
+      {travelerOrder && (
+        <WorkOrderTraveler
+          order={travelerOrder}
+          onClose={closeTraveler}
+          canEdit={user.role === 'Administrador' || user.role === 'Operador'}
+        />
+      )}
 
       <ToastBanner toast={shellToast} />
       <ConnectionBanner onReconnect={reloadView} />

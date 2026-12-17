@@ -272,6 +272,37 @@
   .traveler-table td {
     height: 3.25rem;
   }
+  /* Celdas de la ruta: en pantalla se escriben; al imprimir queda el texto */
+  .traveler-cell-input {
+    display: block;
+    width: 100%;
+    min-height: 2.5rem;
+    resize: none;
+    border-radius: 0.25rem;
+    background: transparent;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+    outline: none;
+  }
+  .traveler-cell-input:hover {
+    background: var(--color-soft);
+  }
+  .traveler-cell-input:focus {
+    background: var(--color-soft);
+    box-shadow: inset 0 0 0 2px var(--color-orange-400);
+  }
+  .traveler-cell-print {
+    display: none;
+  }
+  .traveler-cell-text,
+  .traveler-cell-print {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
 }
 
 /* Ventanas emergentes: deja espacio a la X de cerrar para que no tape el título */
@@ -340,6 +371,12 @@
   }
   .traveler-table td {
     height: 2.5rem;
+  }
+  .traveler-cell-input {
+    display: none !important;
+  }
+  .traveler-cell-print {
+    display: block !important;
   }
   .traveler-field,
   .traveler-table tr {
