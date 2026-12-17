@@ -290,8 +290,13 @@ export const computeOperatorMetrics = (
         matReg * 1 -
         rotas * 5;
 
-      const efficiency = Math.min(100, Math.max(0, Math.min(100, Math.max(0, rawEfficiency)) + (efficiencyAdjustments[op.id] ?? 0)));
-      const pendingEfficiency = Math.max(0, Math.min(100 - efficiency, pendingPoints));
+      // Puntos → % visible: se topa entre 0 y 100 y luego se aplica el ajuste de Control
+      const toPercent = (points: number) =>
+        Math.min(100, Math.max(0, Math.min(100, Math.max(0, points)) + (efficiencyAdjustments[op.id] ?? 0)));
+      const efficiency = toPercent(rawEfficiency);
+      // Lo que REALMENTE subiría al aprobar: si el operador trae saldo negativo
+      // (herramientas rotas o un ajuste de Control), los borradores primero lo cubren
+      const pendingEfficiency = Math.max(0, toPercent(rawEfficiency + pendingPoints) - efficiency);
 
       return {
         id: op.id,
