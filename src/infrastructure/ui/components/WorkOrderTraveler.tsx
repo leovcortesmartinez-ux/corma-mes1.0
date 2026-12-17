@@ -11,7 +11,6 @@ interface WorkOrderTravelerProps {
 }
 
 const STAGES: WorkOrderStatus[] = ['Pendiente', 'Asignado', 'Trabajando', 'Inspección', 'Terminada'];
-const ROUTE_ROWS = 6;
 
 const formatDate = (dateStr: string) => {
   if (!dateStr) return '—';
@@ -168,41 +167,6 @@ export const WorkOrderTraveler = ({ order, onClose }: WorkOrderTravelerProps) =>
               {order.attachments.map(a => a.name).join(' · ')}
             </p>
           )}
-        </section>
-
-        {/* Ruta de operaciones */}
-        <section className="mt-5">
-          <h2 className="traveler-h2">Ruta de operaciones</h2>
-          <div className="overflow-x-auto">
-            <table className="traveler-table w-full min-w-[620px] border-collapse text-left text-[11px]">
-              <thead>
-                <tr>
-                  <th className="w-10">Op.</th>
-                  <th>Operación</th>
-                  <th className="w-24">Máquina</th>
-                  <th className="w-24">Operador</th>
-                  <th className="w-20">Fecha</th>
-                  <th className="w-14">Pzas OK</th>
-                  <th className="w-14">Rechazo</th>
-                  <th className="w-20">Firma</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Array.from({ length: ROUTE_ROWS }, (_, i) => (
-                  <tr key={i}>
-                    <td className="font-mono font-bold">{(i + 1) * 10}</td>
-                    <td />
-                    <td />
-                    <td />
-                    <td />
-                    <td />
-                    <td />
-                    <td />
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
         </section>
 
         {/* Liberación */}
