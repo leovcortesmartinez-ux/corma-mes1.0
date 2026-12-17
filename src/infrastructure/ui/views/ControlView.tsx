@@ -78,13 +78,17 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
   };
 
   const closeModal = () => {
-    setIsClosingModal(true);
-    setTimeout(() => { setIsModalOpen(false); setIsClosingModal(false); }, 180);
+    // Se quita al instante: la animación global (useGlobalMotion) deja una copia
+    // que se encoge a 0.95 y se cierra de regreso hacia el botón que abrió la ventana.
+    setIsModalOpen(false);
+    setIsClosingModal(false);
   };
 
   const closeDeleteModal = () => {
-    setIsClosingDelete(true);
-    setTimeout(() => { setIsDeleteModalOpen(false); setIsClosingDelete(false); }, 180);
+    // Se quita al instante: la animación global (useGlobalMotion) deja una copia
+    // que se encoge a 0.95 y se cierra de regreso hacia el botón que abrió la ventana.
+    setIsDeleteModalOpen(false);
+    setIsClosingDelete(false);
   };
 
   const handleOpenEdit = (user: User) => {
@@ -384,7 +388,7 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
 
       {/* MODAL: REGISTRO / EDICIÓN */}
       {isModalOpen && (
-        <div className={`fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingModal ? 'animate-fadeOut' : 'animate-fadeIn'}`} onClick={closeModal}>
+        <div className={`fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-50 p-4 ${isClosingModal ? 'animate-fadeOut' : 'animate-fadeIn'}`} onClick={closeModal}>
           <div className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-sm max-h-[92dvh] overflow-y-auto ${isClosingModal ? 'animate-scaleDown' : 'animate-scaleUp'}`} onClick={e => e.stopPropagation()}>
             <ModalCloseButton />
             <div className="ui-modal-head p-5 border-b border-gray-100"><h3 className="text-lg font-extrabold text-ink">{isActivating ? 'Activar Acceso' : editingId ? 'Editar Cuenta' : 'Alta de Cuenta'}</h3></div>
@@ -457,7 +461,7 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
 
       {/* MODAL DE ELIMINACIÓN */}
       {isDeleteModalOpen && (
-        <div className={`fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingDelete ? 'animate-fadeOut' : 'animate-fadeIn'}`} onClick={closeDeleteModal}>
+        <div className={`fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-50 p-4 ${isClosingDelete ? 'animate-fadeOut' : 'animate-fadeIn'}`} onClick={closeDeleteModal}>
           <div className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92dvh] overflow-y-auto p-7 text-center ${isClosingDelete ? 'animate-scaleDown' : 'animate-scaleUp'}`} onClick={e => e.stopPropagation()}>
             <ModalCloseButton />
             <h3 className="text-lg font-extrabold text-slate-900 mb-2">¿Dar de Baja Cuenta?</h3>

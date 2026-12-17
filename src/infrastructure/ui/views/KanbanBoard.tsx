@@ -55,6 +55,7 @@ import {
   type ProductionFilterState,
   type ProductionSort
 } from '../productionFilters';
+import { NumberInput } from '../components/NumberInput';
 
 // El orden elegido se recuerda en este equipo; los filtros empiezan limpios
 const SORT_STORAGE_KEY = 'corma.produccion.orden';
@@ -229,11 +230,10 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   };
 
   const closeSuccessModal = () => {
-    setIsClosingSuccess(true);
-    setTimeout(() => {
-      setIsSuccessModalOpen(false);
-      setIsClosingSuccess(false);
-    }, 180);
+    // Se quita al instante: la animación global (useGlobalMotion) deja una copia
+    // que se encoge a 0.95 y se cierra de regreso hacia el botón que abrió la ventana.
+    setIsSuccessModalOpen(false);
+    setIsClosingSuccess(false);
   };
 
   const loadOrders = async () => {
@@ -286,19 +286,17 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
 
   const closeModal = () => {
     if (isSubmitting) return; // no cerrar a media subida de planos
-    setIsClosingModal(true);
-    setTimeout(() => {
-      setIsModalOpen(false);
-      setIsClosingModal(false);
-    }, 180);
+    // Se quita al instante: la animación global (useGlobalMotion) deja una copia
+    // que se encoge a 0.95 y se cierra de regreso hacia el botón que abrió la ventana.
+    setIsModalOpen(false);
+    setIsClosingModal(false);
   };
 
   const closeDeleteModal = () => {
-    setIsClosingDelete(true);
-    setTimeout(() => {
-      setIsDeleteModalOpen(false);
-      setIsClosingDelete(false);
-    }, 180);
+    // Se quita al instante: la animación global (useGlobalMotion) deja una copia
+    // que se encoge a 0.95 y se cierra de regreso hacia el botón que abrió la ventana.
+    setIsDeleteModalOpen(false);
+    setIsClosingDelete(false);
   };
 
   // Casillas de operadores: tocar uno lo agrega o lo quita (sin Ctrl+Clic)
@@ -434,11 +432,10 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   };
 
   const closeFinishModal = () => {
-    setIsClosingFinish(true);
-    setTimeout(() => {
-      setIsFinishModalOpen(false);
-      setIsClosingFinish(false);
-    }, 180);
+    // Se quita al instante: la animación global (useGlobalMotion) deja una copia
+    // que se encoge a 0.95 y se cierra de regreso hacia el botón que abrió la ventana.
+    setIsFinishModalOpen(false);
+    setIsClosingFinish(false);
   };
 
   const handleFinishClick = () => {
@@ -1297,7 +1294,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       {/* MODAL FORMULARIO (Crear / Editar) */}
       {isModalOpen && (
         <div 
-          className={`fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingModal ? 'animate-fadeOut' : 'animate-fadeIn'}`} 
+          className={`fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-50 p-4 ${isClosingModal ? 'animate-fadeOut' : 'animate-fadeIn'}`} 
           onClick={closeModal}
         >
           <div 
@@ -1373,7 +1370,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">Cantidad de Piezas:</label>
-                  <input type="number" min="1" value={quantity} onChange={e => setQuantity(Number(e.target.value))} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" required />
+                  <NumberInput min={1} value={quantity} onValueChange={setQuantity} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" required />
                 </div>
               </div>
 
@@ -1499,7 +1496,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       {/* MODAL DE CONFIRMACIÓN DE ELIMINACIÓN */}
       {isDeleteModalOpen && (
         <div 
-          className={`fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingDelete ? 'animate-fadeOut' : 'animate-fadeIn'}`} 
+          className={`fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-50 p-4 ${isClosingDelete ? 'animate-fadeOut' : 'animate-fadeIn'}`} 
           onClick={closeDeleteModal}
         >
           <div 
@@ -1538,7 +1535,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       {/* MODAL DE ÉXITO */}
       {isSuccessModalOpen && (
         <div 
-          className={`fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingSuccess ? 'animate-fadeOut' : 'animate-fadeIn'}`} 
+          className={`fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-50 p-4 ${isClosingSuccess ? 'animate-fadeOut' : 'animate-fadeIn'}`} 
           onClick={closeSuccessModal}
         >
           <div 
@@ -1565,7 +1562,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       {/* MODAL DE TERMINAR TRABAJO + DESGASTE DE HERRAMIENTAS */}
       {isFinishModalOpen && (
         <div 
-          className={`fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 ${isClosingFinish ? 'animate-fadeOut' : 'animate-fadeIn'}`} 
+          className={`fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-50 p-4 ${isClosingFinish ? 'animate-fadeOut' : 'animate-fadeIn'}`} 
           onClick={closeFinishModal}
         >
           <div 
@@ -1624,12 +1621,12 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
 
                         <div className="flex items-center gap-1 shrink-0" title={`Quedará en ${projectedLife}%`}>
                           <span className="text-xs font-bold text-red-600">-</span>
-                          <input
-                            type="number"
-                            min="1"
-                            max="100"
+                          <NumberInput
+                            min={1}
+                            max={100}
                             value={entry.wearPercent}
-                            onChange={e => handleUpdateToolWearRow(idx, 'wearPercent', e.target.value)}
+                            aria-label="Desgaste en porcentaje"
+                            onValueChange={v => handleUpdateToolWearRow(idx, 'wearPercent', v)}
                             className="w-14 border border-gray-300 rounded px-1.5 py-1 text-xs font-extrabold text-center text-slate-800"
                           />
                           <span className="text-xs font-bold text-slate-500">%</span>

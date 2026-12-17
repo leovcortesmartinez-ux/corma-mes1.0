@@ -84,7 +84,8 @@ export const DatePicker = ({
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const cells: (string | null)[] = Array.from({ length: firstWeekday }, () => null);
     for (let d = 1; d <= daysInMonth; d++) cells.push(toIso(new Date(year, month, d)));
-    while (cells.length % 7 !== 0) cells.push(null);
+    // Siempre 6 semanas: el calendario no cambia de alto al cambiar de mes
+    while (cells.length < 42) cells.push(null);
     const rows: (string | null)[][] = [];
     for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
     return rows;
@@ -289,7 +290,7 @@ export const DatePicker = ({
                         {Number(iso.slice(8))}
                       </button>
                     ) : (
-                      <span key={`e-${w}-${i}`} aria-hidden="true" />
+                      <span key={`e-${w}-${i}`} className="h-10" aria-hidden="true" />
                     )
                   )}
                 </div>

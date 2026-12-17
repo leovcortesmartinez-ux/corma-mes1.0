@@ -79,9 +79,13 @@ const matchesAttachments = (wo: WorkOrder, mode: AttachmentFilter): boolean => {
   return true;
 };
 
-/** Una orden está retrasada si su fecha de entrega ya pasó (mismo criterio que el tablero) */
-const isDelayed = (wo: WorkOrder, today: string): boolean =>
-  !!wo.dueDate && wo.dueDate < today && wo.status !== 'Inspección';
+/**
+ * Una orden está retrasada si su fecha de entrega ya pasó: exactamente el mismo
+ * criterio con el que la tarjeta muestra "Trabajo retrasado", en TODAS las
+ * columnas (Inspección incluida; antes se excluía y ahí no subían arriba).
+ */
+export const isDelayed = (wo: WorkOrder, today: string): boolean =>
+  !!wo.dueDate && wo.dueDate < today;
 
 /** Desempate: entrega más próxima primero (sin fecha al final) y luego folio */
 const tieBreak = (a: WorkOrder, b: WorkOrder): number => {

@@ -192,3 +192,44 @@
     clip-path: none !important;
   }
 }
+
+/* Número de un contador que cambia (+ / −): pequeño pulso, solo transform/opacity */
+@keyframes uiCountTick {
+  from { opacity: 0.4; transform: scale(0.95) translateY(2px); }
+  to { opacity: 1; transform: none; }
+}
+.ui-count-tick {
+  display: inline-block;
+  animation: uiCountTick 0.2s var(--ease-out-expo) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-count-tick { animation: none; }
+}
+
+/* ───────── Avisos (toasts) ─────────
+   Entran bajando y creciendo desde 0.95; salen subiendo, encogiéndose a 0.95
+   y desvaneciéndose. Solo transform/opacity (corre en la GPU). El centrado
+   horizontal usa la propiedad `translate`, que no choca con `transform`. */
+@keyframes uiToastIn {
+  from { opacity: 0; transform: translateY(-12px) scale(0.95); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes uiToastOut {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-10px) scale(0.95); }
+}
+.ui-toast {
+  transform-origin: 50% 0%;
+  animation: uiToastIn 0.32s var(--ease-out-expo) both;
+}
+.ui-toast[data-closing] {
+  animation: uiToastOut 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Duración mínima (no "none") para que el aviso se retire al terminar */
+  .ui-toast,
+  .ui-toast[data-closing] {
+    animation-duration: 1ms;
+  }
+}

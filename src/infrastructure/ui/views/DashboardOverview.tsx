@@ -1623,10 +1623,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
               <div key={w.label} className="flex-1 h-full flex flex-col justify-end items-center">
                 <span className="text-xs font-extrabold text-slate-800 mb-1">{w.value}</span>
                 <div
-                  className="ui-grow w-full max-w-12 rounded-t bg-emerald-600"
+                  className="ui-grow-y w-full max-w-12 rounded-t bg-emerald-600"
                   style={{
                     ...revealDelay(index),
-                    height: !barsReady ? '0%' : w.value > 0 ? `${(w.value / weeklyPieces.max) * 100}%` : '2px'
+                    height: w.value > 0 ? `${(w.value / weeklyPieces.max) * 100}%` : '2px',
+                    transform: barsReady ? 'none' : 'scaleY(0)'
                   }}
                   title={`Días ${w.label}: ${w.value} piezas`}
                 />
@@ -1674,10 +1675,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                       </span>
 
                       <div
-                        className="ui-grow w-12 max-w-[70%] bg-slate-800 group-hover:bg-orange-600 rounded-t"
+                        className="ui-grow-y w-12 max-w-[70%] bg-slate-800 group-hover:bg-orange-600 rounded-t"
                         style={{
                           ...revealDelay(index),
-                          height: !barsReady ? '0%' : op.efficiency > 0 ? `${op.efficiency}%` : '2px'
+                          height: op.efficiency > 0 ? `${op.efficiency}%` : '2px',
+                          transform: barsReady ? 'none' : 'scaleY(0)'
                         }}
                         title={`${op.name}: ${op.efficiency}% eficiencia`}
                       />
@@ -1904,7 +1906,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
       {/* MODAL: CONFIGURACIÓN DE REPORTE PDF */}
       {isPdfModalOpen && (
         <div
-          className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn"
+          className="fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-50 p-4 animate-fadeIn"
           onClick={() => !isGeneratingPdf && setIsPdfModalOpen(false)}
         >
           <div

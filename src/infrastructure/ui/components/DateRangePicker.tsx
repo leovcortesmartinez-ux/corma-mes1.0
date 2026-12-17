@@ -57,7 +57,8 @@ export const DateRangePicker = ({ start, end, onChange }: DateRangePickerProps) 
     const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
     const list: (string | null)[] = Array.from({ length: firstWeekday }, () => null);
     for (let d = 1; d <= daysInMonth; d++) list.push(toIso(viewYear, viewMonth, d));
-    while (list.length % 7 !== 0) list.push(null);
+    // Siempre 6 semanas (42 celdas): el modal no cambia de alto al cambiar de mes
+    while (list.length < 42) list.push(null);
     return list;
   }, [viewYear, viewMonth]);
 
@@ -132,29 +133,34 @@ export const DateRangePicker = ({ start, end, onChange }: DateRangePickerProps) 
 
       <div className="grid grid-cols-7 gap-y-1" role="grid" aria-label={`${MONTHS[viewMonth]} ${viewYear}`}>
         {cells.map((iso, idx) => {
-          if (!iso) return <span key={`e-${idx}`} />;
+          if (!iso) return <span key={`e-${idx}`} className="h-10" aria-hidden="true" />;
           const isStart = iso === rangeFrom && !!start;
           const isEnd = iso === rangeTo && !!start && !!previewEnd;
           const inRange = !!start && !!previewEnd && iso > rangeFrom && iso < rangeTo;
           const isEdge = isStart || isEnd;
           const hasBand = !!start && !!previewEnd && rangeFrom !== rangeTo && (inRange || isEdge);
           const col = idx % 7;
+          // La banda va de centro a centro: empieza en el círculo inicial y termina
+          // exactamente en el círculo final (no se pasa del día elegido).
+          const bandLeft = isStart ? 'left-1/2' : 'left-0';
+          const bandRight = isEnd ? 'right-1/2' : 'right-0';
+          const roundL = !isStart && col === 0 ? 'rounded-l-full' : '';
+          const roundR = !isEnd && col === 6 ? 'rounded-r-full' : '';
           return (
-            <div
-              key={iso}
-              className={`relative flex h-10 items-center justify-center ${
-                hasBand
-                  ? `bg-orange-100 ${isStart || col === 0 ? 'rounded-l-full' : ''} ${isEnd || col === 6 ? 'rounded-r-full' : ''}`
-                  : ''
-              }`}
-            >
+            <div key={iso} className="relative flex h-10 items-center justify-center">
+              {hasBand && (
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-y-0 ${bandLeft} ${bandRight} ${roundL} ${roundR} bg-orange-100`}
+                />
+              )}
               <button
                 type="button"
                 onClick={() => pick(iso)}
                 onMouseEnter={() => setHovered(iso)}
                 aria-pressed={isEdge || inRange}
                 aria-label={formatShortDate(iso)}
-                className={`grid size-10 place-items-center rounded-full text-sm font-bold transition ${
+                className={`relative grid size-10 place-items-center rounded-full text-sm font-bold transition-colors ${
                   isEdge
                     ? 'bg-orange-600 text-white shadow-sm'
                     : inRange

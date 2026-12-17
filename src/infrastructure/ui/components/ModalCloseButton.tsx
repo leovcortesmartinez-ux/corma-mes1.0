@@ -49,7 +49,7 @@ export const ModalCloseButton = ({ label = 'Cerrar ventana' }: { label?: string 
           const overlay = e.currentTarget.closest<HTMLElement>('.fixed.inset-0');
           overlay?.click();
         }}
-        className="absolute right-2.5 top-2.5 grid size-10 place-items-center rounded-full bg-white/90 text-slate-500 shadow-sm shadow-black/5 backdrop-blur-sm transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50"
+        className="absolute right-2.5 top-2.5 grid size-10 place-items-center rounded-full bg-white text-slate-500 shadow-sm shadow-black/5 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50"
       >
         <X className="size-5" strokeWidth={2.2} aria-hidden="true" />
       </button>

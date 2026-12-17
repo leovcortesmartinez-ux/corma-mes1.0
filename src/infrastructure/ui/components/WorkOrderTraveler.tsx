@@ -175,7 +175,7 @@ export const WorkOrderTraveler = ({ order, onClose, canEdit = false, onRouteSave
 
   return createPortal(
     <div
-      className="traveler-overlay fixed inset-0 z-[300] overflow-y-auto bg-[#1C1714]/55 p-3 backdrop-blur-xs animate-fadeIn sm:p-8"
+      className="traveler-overlay fixed inset-0 z-[300] overflow-y-auto bg-[#1C1714]/55 p-3 animate-fadeIn sm:p-8"
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
