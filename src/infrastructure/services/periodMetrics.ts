@@ -50,6 +50,21 @@ export interface MachineCounter extends ItemCounter {
   minutos: number;
 }
 
+/**
+ * Ajustes manuales hechos desde Control ("Control manual de datos").
+ * Cada valor es la DIFERENCIA que se suma a lo que el sistema cuenta solo,
+ * para que en el mes en curso los movimientos nuevos se sigan sumando.
+ */
+export interface MonthlyAdjustments {
+  piezasEntregadas?: number;
+  prestamos?: number;
+  parosMaquina?: number;
+  minutosParados?: number;
+  alertasStock?: number;
+  /** Puntos de eficiencia por operador (id de la cuenta) */
+  eficiencia?: Record<string, number>;
+}
+
 export interface MonthlyMetrics {
   year: number;
   month: number; // 0 - 11
@@ -65,6 +80,7 @@ export interface MonthlyMetrics {
   herramientasConsumidas?: Record<string, ToolConsumptionCounter>;
   alertasPorArticulo?: Record<string, StockAlertCounter>;
   parosPorMaquina?: Record<string, MachineCounter>;
+  ajustes?: MonthlyAdjustments;
 }
 
 export const monthKeyOf = (year: number, month: number): string =>

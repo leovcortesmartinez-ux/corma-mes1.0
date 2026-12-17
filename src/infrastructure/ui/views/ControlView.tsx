@@ -5,7 +5,7 @@ import { callAccountsApi } from '../../auth/accountsApi';
 import { normalizeUsername, validatePassword, validateUsername } from '../../../domain/accountIdentity';
 import { useSubmitLock } from '../hooks/useSubmitLock';
 import { logSystemEvent } from '../../services/systemLogger';
-import { RefreshCw, UserPlus, UsersRound } from 'lucide-react';
+import { DatabaseZap, RefreshCw, UserPlus, UsersRound } from 'lucide-react';
 import { ToastBanner } from '../components/ToastBanner';
 import { SkeletonRows } from '../components/Skeleton';
 import { EmptyState } from '../components/EmptyState';
@@ -14,6 +14,7 @@ import { revealDelay } from '../components/Motion';
 import { ModalCloseButton } from '../components/ModalCloseButton';
 import { StorageUsageCard } from '../components/StorageUsageCard';
 import { ClientsManager } from '../components/ClientsManager';
+import { DataMaintenanceModal } from '../components/DataMaintenanceModal';
 import { Select } from '../components/Select';
 import { ContextMenu } from '../components/ContextMenu';
 import { Avatar } from '../components/Avatar';
@@ -28,6 +29,7 @@ interface ControlViewProps {
 export const ControlView = ({ userName = '' }: ControlViewProps) => {
   const { photoFor } = useProfilePhotos();
   const [isClientsOpen, setIsClientsOpen] = useState(false);
+  const [isDataOpen, setIsDataOpen] = useState(false);
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -268,6 +270,25 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
       {isClientsOpen && (
         <ClientsManager onClose={() => setIsClientsOpen(false)} canEdit canDelete userName={userName} />
       )}
+
+      {/* CONTROL MANUAL DE DATOS: corregir el Panel y borrar registros por sección */}
+      <section className="mb-4 shrink-0 rounded-2xl border border-line bg-white p-4 shadow-sm flex flex-wrap items-center justify-between gap-3" onClick={e => e.stopPropagation()} aria-label="Control manual de datos">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-800">
+            <DatabaseZap className="size-4 text-orange-600" strokeWidth={2.2} aria-hidden="true" />
+            Control manual de datos
+          </h2>
+          <p className="mt-1 text-sm text-muted">Corrige los números del Panel o borra registros de Producción, Inventario, Historial y RH.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsDataOpen(true)}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line bg-white px-4 text-sm font-bold text-ink transition hover:bg-soft cursor-pointer"
+        >
+          Manipular datos
+        </button>
+      </section>
+      {isDataOpen && <DataMaintenanceModal onClose={() => setIsDataOpen(false)} userName={userName} />}
 
       {/* TABLA PRINCIPAL DE USUARIOS */}
       <div className="rounded-2xl border border-line bg-white shadow-sm flex-1 flex flex-col overflow-hidden" onContextMenu={(e) => handleContextMenu(e)}>

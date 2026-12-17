@@ -17,9 +17,21 @@ import {
   monthEnd,
   monthKeyOf,
   monthStart,
-  overlapMinutes,
   type MonthlyMetrics
 } from '../../services/periodMetrics';
+import {
+  adjustedCounters,
+  computeOperatorMetrics,
+  downtimeAdjustment,
+  efficiencyAdjustmentsOf,
+  formatHours,
+  isFinishLog,
+  machineDowntimeFor,
+  mergeMonthly,
+  piecesForMonth,
+  piecesOfFinishLog,
+  type OperatorMetric
+} from '../../services/panelMetrics';
 
 import { describeFirestoreError } from '../../services/firestoreErrors';
 import { useCommandIntent } from '../commandIntents';
@@ -61,17 +73,6 @@ interface DashboardOverviewProps {
   onNavigateToHistorial?: () => void;
 }
 
-interface OperatorMetric {
-  id: string;
-  name: string;
-  avanzados: number;
-  terminados: number;
-  herramientasOk: number;
-  matReg: number;
-  rotas: number;
-  efficiency: number;
-}
-
 interface PdfConfigState {
   fromMonth: number;
   fromYear: number;
@@ -97,158 +98,6 @@ const escapeHtml = (unsafe: string): string =>
 // Circunferencia de la máscara que dibuja el pastel (r = 47)
 const PIE_SWEEP_CIRC = 2 * Math.PI * 47;
 
-const isFinishLog = (l: SystemLogEntry) => l.module === 'KANBAN' && l.action === 'TERMINAR TRABAJO';
-
-/**
- * Orden a la que se refiere un registro "TERMINAR TRABAJO".
- * Los registros nuevos guardan el id; los anteriores solo traen el texto
- * "trabajo: <pieza> (Cliente: ...)", así que se busca el nombre exacto.
- */
-const findFinishedOrder = (log: SystemLogEntry, orders: WorkOrder[]): WorkOrder | undefined => {
-  if (log.workOrderId) return orders.find(wo => wo.id === log.workOrderId);
-  const detail = log.detail.toLowerCase();
-  return orders.find(
-    wo => wo.status === 'Terminada' && detail.includes(`trabajo: ${wo.partName.toLowerCase()} (`)
-  );
-};
-
-/** Piezas que entregó un registro de orden terminada. */
-const piecesOfFinishLog = (log: SystemLogEntry, orders: WorkOrder[]): number => {
-  if (typeof log.quantity === 'number') return log.quantity;
-  const order = findFinishedOrder(log, orders);
-  return order ? Number(order.quantity || 1) : 1;
-};
-
-const sumPieces = (logs: SystemLogEntry[], orders: WorkOrder[]) =>
-  logs.filter(isFinishLog).reduce((sum, log) => sum + piecesOfFinishLog(log, orders), 0);
-
-/**
- * Piezas de un mes: si los contadores del mes cubren todas las órdenes cerradas
- * (se guardan en la misma transacción que el cierre) se usan; si no, se suman los registros.
- */
-const piecesForMonth = (
-  monthlyDoc: MonthlyMetrics | null | undefined,
-  monthLogs: SystemLogEntry[],
-  orders: WorkOrder[]
-): number => {
-  const finishCount = monthLogs.filter(isFinishLog).length;
-  if (
-    monthlyDoc &&
-    typeof monthlyDoc.piezasEntregadas === 'number' &&
-    (monthlyDoc.ordenesTerminadas ?? 0) >= finishCount
-  ) {
-    return monthlyDoc.piezasEntregadas;
-  }
-  return sumPieces(monthLogs, orders);
-};
-
-const formatHours = (minutes: number): string => {
-  if (minutes <= 0) return '0 h';
-  if (minutes < 60) return `${minutes} min`;
-  const hours = minutes / 60;
-  return `${hours < 10 ? hours.toFixed(1) : Math.round(hours)} h`;
-};
-
-/** Suma los contadores de varios meses (para el PDF por rango). */
-const mergeMonthly = (list: MonthlyMetrics[]): MonthlyMetrics => {
-  const out: MonthlyMetrics = {
-    year: 0, month: 0, piezasEntregadas: 0, ordenesTerminadas: 0, prestamos: 0, devoluciones: 0,
-    herramientasRotas: 0, parosMaquina: 0, minutosParados: 0, alertasStock: 0,
-    consumoPorArticulo: {}, alertasPorArticulo: {}, parosPorMaquina: {}, herramientasConsumidas: {}
-  };
-  const num = (v: unknown) => (typeof v === 'number' ? v : 0);
-  for (const m of list) {
-    out.piezasEntregadas! += num(m.piezasEntregadas);
-    out.ordenesTerminadas! += num(m.ordenesTerminadas);
-    out.prestamos! += num(m.prestamos);
-    out.devoluciones! += num(m.devoluciones);
-    out.herramientasRotas! += num(m.herramientasRotas);
-    out.parosMaquina! += num(m.parosMaquina);
-    out.minutosParados! += num(m.minutosParados);
-    out.alertasStock! += num(m.alertasStock);
-    for (const [id, c] of Object.entries(m.consumoPorArticulo ?? {})) {
-      const prev = out.consumoPorArticulo![id];
-      out.consumoPorArticulo![id] = {
-        ...c,
-        cantidad: num(prev?.cantidad) + num(c.cantidad),
-        movimientos: num(prev?.movimientos) + num(c.movimientos)
-      };
-    }
-    for (const [id, c] of Object.entries(m.herramientasConsumidas ?? {})) {
-      const prev = out.herramientasConsumidas![id];
-      out.herramientasConsumidas![id] = {
-        ...c,
-        unidades: num(prev?.unidades) + num(c.unidades),
-        desgaste: num(prev?.desgaste) + num(c.desgaste)
-      };
-    }
-    for (const [id, c] of Object.entries(m.alertasPorArticulo ?? {})) {
-      const prev = out.alertasPorArticulo![id];
-      out.alertasPorArticulo![id] = { ...c, alertas: num(prev?.alertas) + num(c.alertas) };
-    }
-    for (const [id, c] of Object.entries(m.parosPorMaquina ?? {})) {
-      const prev = out.parosPorMaquina![id];
-      out.parosPorMaquina![id] = {
-        ...c,
-        paros: num(prev?.paros) + num(c.paros),
-        minutos: num(prev?.minutos) + num(c.minutos)
-      };
-    }
-  }
-  return out;
-};
-
-interface MachineDowntimeRow {
-  id: string;
-  label: string;
-  paros: number;
-  minutos: number;
-  ongoing: boolean;
-}
-
-/**
- * Paros por máquina en un periodo: lo guardado en los contadores del mes más,
- * para las máquinas que siguen paradas hoy, los minutos que van dentro del periodo.
- */
-const machineDowntimeFor = (
-  monthlyList: MonthlyMetrics[],
-  inventory: InventoryItem[],
-  from: number,
-  to: number,
-  months: { year: number; month: number }[]
-): MachineDowntimeRow[] => {
-  const merged = mergeMonthly(monthlyList);
-  const rows = new Map<string, MachineDowntimeRow>();
-  for (const [id, c] of Object.entries(merged.parosPorMaquina ?? {})) {
-    rows.set(id, {
-      id,
-      label: `${c.code ?? ''} ${c.description ?? ''}`.trim() || id,
-      paros: c.paros ?? 0,
-      minutos: c.minutos ?? 0,
-      ongoing: false
-    });
-  }
-  const now = Date.now();
-  for (const item of inventory) {
-    const since = item.stoppedSince;
-    if (item.category !== 'Máquinas' || item.status !== 'PARADA' || typeof since !== 'number') continue;
-    if (since >= to) continue;
-    const extra = months.reduce(
-      (sum, m) => sum + overlapMinutes(since, Math.min(now, to), m.year, m.month),
-      0
-    );
-    if (extra <= 0 && since < from) continue;
-    const prev = rows.get(item.id);
-    rows.set(item.id, {
-      id: item.id,
-      label: prev?.label ?? `${item.code} ${item.description}`.trim(),
-      paros: prev?.paros ?? 0,
-      minutos: (prev?.minutos ?? 0) + Math.max(0, extra),
-      ongoing: true
-    });
-  }
-  return [...rows.values()].sort((a, b) => b.minutos - a.minutos || b.paros - a.paros);
-};
 
 export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigateToHistorial }) => {
   const now = new Date();
@@ -449,79 +298,6 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
   // Ctrl + K → "Exportar reporte PDF"
   useCommandIntent('DASHBOARD', handleOpenPdfModal);
 
-  const computeOperatorMetrics = (logsSource: SystemLogEntry[]): OperatorMetric[] => {
-    const operatorsList = users.filter(u => u.role === 'Operador');
-
-    return operatorsList
-      .map(op => {
-        const nameLower = op.name.trim().toLowerCase();
-
-        const avanzados = logsSource.filter(
-          l =>
-            l.module === 'KANBAN' &&
-            l.action === 'AVANZAR' &&
-            l.operator.trim().toLowerCase() === nameLower
-        ).length;
-
-        // Cuenta para quien la cerró y para los operadores asignados a ESA orden
-        const terminados = logsSource.filter(l => {
-          if (!isFinishLog(l)) return false;
-          if (l.operator.trim().toLowerCase() === nameLower) return true;
-          const assigned = l.operators ?? findFinishedOrder(l, workOrders)?.assignedOperators ?? [];
-          return assigned.some(a => a.trim().toLowerCase() === nameLower);
-        }).length;
-
-        const herramientasOk = logsSource.filter(
-          l =>
-            l.module === 'HERRAMIENTAS' &&
-            l.action.includes('CHECK-IN') &&
-            l.operator.trim().toLowerCase() === nameLower &&
-            l.detail.toLowerCase().includes('estado: ok')
-        ).length;
-
-        const rotas = logsSource.filter(
-          l =>
-            l.module === 'HERRAMIENTAS' &&
-            l.action.includes('CHECK-IN') &&
-            l.operator.trim().toLowerCase() === nameLower &&
-            l.detail.toLowerCase().includes('estado: rota')
-        ).length;
-
-        const matReg = logsSource.filter(
-          l =>
-            l.module === 'INVENTARIO' &&
-            l.action === 'CONSUMO MATERIAL' &&
-            (l.detail.trim().toLowerCase().startsWith(nameLower) ||
-              l.operator.trim().toLowerCase() === nameLower)
-        ).length;
-
-        const rawEfficiency =
-          avanzados * 1 +
-          terminados * 5 +
-          herramientasOk * 1 +
-          matReg * 1 -
-          rotas * 5;
-
-        const efficiency = Math.min(100, Math.max(0, rawEfficiency));
-
-        return {
-          id: op.id,
-          name: op.name,
-          avanzados,
-          terminados,
-          herramientasOk,
-          matReg,
-          rotas,
-          efficiency
-        };
-      })
-      .sort(
-        (a, b) =>
-          b.efficiency - a.efficiency ||
-          b.terminados - a.terminados ||
-          b.avanzados - a.avanzados
-      );
-  };
 
   const loanedCountByCode = (code: string) =>
     loans.filter(l => l.code.toLowerCase() === code.toLowerCase()).length;
@@ -553,11 +329,12 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
       loanedTools: loans.reduce((sum, loan) => sum + Number(loan.quantity || 1), 0),
       stoppedMachines: liveStoppedMachines.length,
       lowStockAlerts: liveLowStock.length,
-      prestamos: monthly?.prestamos ?? 0,
+      // Con los ajustes manuales hechos en Control
+      prestamos: adjustedCounters(monthly).prestamos,
       devoluciones: monthly?.devoluciones ?? 0,
       rotas: monthly?.herramientasRotas ?? 0,
-      paros: monthly?.parosMaquina ?? 0,
-      alertasMes: monthly?.alertasStock ?? 0
+      paros: adjustedCounters(monthly).parosMaquina,
+      alertasMes: adjustedCounters(monthly).alertasStock
     };
   }, [periodLogs, workOrders, loans, monthly, liveStoppedMachines, liveLowStock]);
 
@@ -592,7 +369,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
         desgaste: c.desgaste ?? 0
       }))
       .sort((a, b) => b.unidades - a.unidades || b.desgaste - a.desgaste);
-    const downtimeMinutes = machines.reduce((sum, m) => sum + m.minutos, 0);
+    const downtimeMinutes = Math.max(
+      0,
+      machines.reduce((sum, m) => sum + m.minutos, 0) + downtimeAdjustment([monthly])
+    );
     return { machines, alerts, consumption, toolConsumption, downtimeMinutes };
   }, [monthly, inventory, selectedMonth, selectedYear]);
 
@@ -633,8 +413,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
   }, [workOrders]);
 
   const operatorMetrics: OperatorMetric[] = useMemo(
-    () => computeOperatorMetrics(periodLogs),
-    [users, periodLogs, workOrders]
+    () => computeOperatorMetrics(periodLogs, users, workOrders, efficiencyAdjustmentsOf([monthly])),
+    [users, periodLogs, workOrders, monthly]
   );
 
   const top5Operators = useMemo(() => operatorMetrics.slice(0, 5), [operatorMetrics]);
@@ -726,12 +506,20 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
         .sort((a, b) => (b.alertas ?? 0) - (a.alertas ?? 0));
       const pdfConsumption = Object.values(rangeTotals.consumoPorArticulo ?? {})
         .sort((a, b) => (b.cantidad ?? 0) - (a.cantidad ?? 0));
-      const pdfDowntime = pdfMachines.reduce((sum, m) => sum + m.minutos, 0);
+      const pdfDowntime = Math.max(
+        0,
+        pdfMachines.reduce((sum, m) => sum + m.minutos, 0) + downtimeAdjustment(rangeMonthly)
+      );
       const pdfToolConsumption = Object.values(rangeTotals.herramientasConsumidas ?? {})
         .sort((a, b) => (b.unidades ?? 0) - (a.unidades ?? 0) || (b.desgaste ?? 0) - (a.desgaste ?? 0));
       const noData = '<span class="kpi-unit">sin datos</span>';
 
-      const pdfOperatorMetrics = computeOperatorMetrics(rangeLogs);
+      const pdfOperatorMetrics = computeOperatorMetrics(
+        rangeLogs,
+        users,
+        workOrders,
+        efficiencyAdjustmentsOf(rangeMonthly)
+      );
       const pdfTop5 = pdfOperatorMetrics.slice(0, 5);
 
       const filteredLogs = rangeLogs.filter(log => {
