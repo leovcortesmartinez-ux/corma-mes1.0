@@ -927,7 +927,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
                   <EmptyState
                     icon={ArrowLeftRight}
                     compact
-                    layout="row"
+                    layout="tight"
                     title="No hay herramientas prestadas"
                     description="Todo el herramental está en almacén. Para prestar, selecciona una herramienta en la tabla de arriba y toca Prestar."
                     actions={inventory.some(i => i.category === 'Herramientas' && i.quantity > 0) ? [{
