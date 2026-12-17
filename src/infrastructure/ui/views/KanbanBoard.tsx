@@ -1206,7 +1206,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
             <DroppableColumn
               key={col}
               id={col}
-              className="flex flex-col sm:min-w-[260px] sm:flex-1 sm:snap-start overflow-hidden rounded-2xl bg-[#E9E1DA]/55 p-3.5 transition-[box-shadow,background-color] duration-150"
+              className="flex flex-col sm:min-w-[260px] sm:flex-1 sm:snap-start overflow-hidden rounded-2xl bg-column/55 p-3.5 transition-[box-shadow,background-color] duration-150"
             >
               <button
                 type="button"
@@ -1238,7 +1238,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
               <div className={`-mx-1.5 -mb-1.5 flex-1 space-y-3 overflow-y-auto px-1.5 pb-1.5 pt-0.5 ${isCollapsed ? 'max-sm:hidden' : ''}`}>
                 {isLoading && <SkeletonCards count={col === 'Pendiente' ? 3 : 2} />}
                 {!isLoading && count === 0 && visibleOrders.length > 0 && (
-                  <div className="flex flex-col items-center gap-1.5 rounded-xl border-2 border-dashed border-[#D9CEC5] px-3 py-6 text-center text-muted">
+                  <div className="flex flex-col items-center gap-1.5 rounded-xl border-2 border-dashed border-column-line px-3 py-6 text-center text-muted">
                     <Inbox className="size-5" strokeWidth={1.9} aria-hidden="true" />
                     <span className="text-[13px] font-semibold">
                       {draggingId ? 'Suelta aquí la orden' : filtersOn ? 'Ninguna coincide en esta etapa' : 'Sin órdenes en esta etapa'}

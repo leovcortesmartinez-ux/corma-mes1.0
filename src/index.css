@@ -56,6 +56,9 @@
   --color-line: #eee6e0;
   --color-soft: #f6f1ed;
   --color-canvas: #faf6f3;
+  /* Columnas del tablero Kanban */
+  --color-column: #e9e1da;
+  --color-column-line: #d9cec5;
 
   /* Tipografía más legible en piso de producción */
   --text-xs: 0.8125rem;
@@ -211,7 +214,7 @@
       padding: 0.875rem 1rem;
       border: 1px solid var(--color-line);
       border-radius: var(--radius-lg);
-      background-color: #fff;
+      background-color: var(--color-white);
     }
     .ui-rtable td {
       display: flex;
@@ -316,7 +319,7 @@
   position: sticky;
   top: var(--modal-head-top, 0);
   z-index: 10;
-  background-color: #fff;
+  background-color: var(--color-white);
 }
 
 /* Al saltar a un campo con el teclado, que no quede escondido bajo el encabezado fijo */
@@ -527,7 +530,7 @@
 }
 /* El botón tiene fondo suave al pasar el cursor: las "C" lo usan de relleno */
 .corma-toggle {
-  --corma-mark-bg: #fff;
+  --corma-mark-bg: var(--color-white);
 }
 .corma-toggle:is(:hover, :focus-visible) {
   --corma-mark-bg: var(--color-soft);
@@ -608,7 +611,7 @@
 /* Al pasar el cursor: solo un ligero sombreado sobre el botón */
 @media (hover: hover) {
   .sidebar-item:not([aria-current='page']):hover {
-    background-color: rgb(28 23 20 / 0.035);
+    background-color: color-mix(in srgb, var(--color-ink) 4%, transparent);
     box-shadow: 0 4px 12px -8px rgb(28 23 20 / 0.28);
   }
 }
@@ -638,9 +641,9 @@
   z-index: -1;
   pointer-events: none;
   border-radius: 11px;
-  background: linear-gradient(180deg, #fff, rgb(255 255 255 / 0.92));
+  background: linear-gradient(180deg, var(--color-white), color-mix(in srgb, var(--color-white) 92%, transparent));
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    inset 0 1px 0 color-mix(in srgb, var(--color-white) 95%, transparent),
     inset 0 -4px 10px -6px rgb(238 106 31 / 0.22),
     0 1px 2px rgb(28 23 20 / 0.08),
     0 6px 14px -8px rgb(28 23 20 / 0.3);
@@ -678,7 +681,7 @@
   border-radius: 999px;
   padding: 0 6px;
   font-size: 11px;
-  background: rgb(255 255 255 / 0.7);
+  background: color-mix(in srgb, var(--color-white) 70%, transparent);
   color: var(--color-muted);
   transition: background-color 0.25s ease, color 0.25s ease;
 }
@@ -778,7 +781,7 @@
   padding: 6px;
   border-radius: 16px;
   border: 1px solid var(--color-line);
-  background: rgb(255 255 255 / 0.96);
+  background: color-mix(in srgb, var(--color-white) 96%, transparent);
   backdrop-filter: blur(14px) saturate(1.4);
   -webkit-backdrop-filter: blur(14px) saturate(1.4);
   box-shadow: 0 1px 2px rgb(60 30 10 / 0.06), 0 16px 40px rgb(60 30 10 / 0.16);
@@ -822,7 +825,7 @@
   padding: 6px;
   border-radius: 16px;
   border: 1px solid var(--color-line);
-  background: rgb(255 255 255 / 0.96);
+  background: color-mix(in srgb, var(--color-white) 96%, transparent);
   backdrop-filter: blur(14px) saturate(1.4);
   -webkit-backdrop-filter: blur(14px) saturate(1.4);
   box-shadow: 0 1px 2px rgb(60 30 10 / 0.06), 0 16px 40px rgb(60 30 10 / 0.16);
@@ -882,7 +885,7 @@
   min-height: 64px;
   border-radius: 999px;
   border: 1.5px solid var(--color-line);
-  background: color-mix(in srgb, var(--color-soft) 70%, white);
+  background: color-mix(in srgb, var(--color-soft) 70%, var(--color-white));
   transition:
     width 0.38s var(--ease-out-expo),
     min-height 0.38s var(--ease-out-expo),
@@ -893,7 +896,7 @@
 }
 .ui-upload:hover:not([data-phase='chip']):not([data-phase='check']) {
   border-color: var(--color-orange-300);
-  background: white;
+  background: var(--color-white);
 }
 .ui-upload[data-over] {
   border-style: dashed;
@@ -914,7 +917,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: #d1fae5;
+  background: var(--color-emerald-100);
   clip-path: inset(0 calc(100% - var(--upload-fill, 0%)) 0 0 round 999px);
   transition: clip-path 0.7s cubic-bezier(0.65, 0, 0.35, 1), background-color 0.25s ease;
   pointer-events: none;
@@ -1033,5 +1036,301 @@
   .ui-upload[data-phase] .ui-upload-file,
   .ui-upload[data-phase] .ui-upload-check {
     animation: none;
+  }
+}
+
+/* =====================================================================
+   Temas y accesibilidad (Ajustes)
+   ---------------------------------------------------------------------
+   preferences.ts escribe en <html>: data-theme (light | dark | night),
+   data-contrast, data-motion y data-focus. Los temas oscuros solo
+   redefinen los colores base: "white" pasa a ser la superficie de las
+   tarjetas, la escala slate/gray se invierte y los tonos claros de
+   rojo/verde/ámbar/azul se vuelven tintes oscuros. Solo en pantalla: al
+   imprimir (hoja de ruta) siempre sale en claro.
+   ===================================================================== */
+@media screen {
+  /* ── Tintes de color compartidos por los dos temas oscuros ── */
+  :root:is([data-theme='dark'], [data-theme='night']) {
+    color-scheme: dark;
+
+    --color-orange-50: #3a2112;
+    --color-orange-100: #4a2914;
+    --color-orange-200: #6e3a17;
+    --color-orange-300: #a4531f;
+    --color-orange-700: #ff9a5c;
+    --color-orange-800: #ffb784;
+    --color-orange-900: #ffd2b0;
+    --color-brand-ink: #ff9a5c;
+
+    --color-red-50: #3d1816;
+    --color-red-100: #4e1d1a;
+    --color-red-200: #742a25;
+    --color-red-300: #a8413a;
+    --color-red-700: #fca5a5;
+    --color-red-800: #fecaca;
+    --color-red-900: #fee2e2;
+
+    --color-emerald-50: #0f2e24;
+    --color-emerald-100: #12392b;
+    --color-emerald-200: #1c5a43;
+    --color-emerald-600: #34d399;
+    --color-emerald-700: #6ee7b7;
+    --color-emerald-800: #a7f3d0;
+    --color-emerald-900: #d1fae5;
+
+    --color-amber-50: #352710;
+    --color-amber-100: #453212;
+    --color-amber-200: #6b4d15;
+    --color-amber-600: #fbbf24;
+    --color-amber-700: #fcd34d;
+    --color-amber-800: #fde68a;
+    --color-amber-900: #fef3c7;
+
+    --color-sky-50: #0d2838;
+    --color-sky-100: #113447;
+    --color-sky-200: #1a4d68;
+    --color-sky-700: #7dd3fc;
+
+    --shadow-2xs: 0 1px 2px rgb(0 0 0 / 0.3);
+    --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 12px rgb(0 0 0 / 0.2);
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.22);
+    --shadow-md: 0 2px 4px rgb(0 0 0 / 0.3), 0 14px 32px rgb(0 0 0 / 0.32);
+    --shadow-lg: 0 4px 8px rgb(0 0 0 / 0.35), 0 20px 44px rgb(0 0 0 / 0.4);
+  }
+
+  /* ── Oscuro: grafito cálido, mismo naranja CORMA ── */
+  :root[data-theme='dark'] {
+    --color-white: #1f1a17;
+    --color-canvas: #151210;
+    --color-soft: #2a2420;
+    --color-line: #372f2a;
+    --color-ink: #f3ece6;
+    --color-muted: #ada198;
+    --color-column: #231e1b;
+    --color-column-line: #463c35;
+
+    --color-slate-50: #1a1613;
+    --color-slate-100: #241f1b;
+    --color-slate-200: #302924;
+    --color-slate-300: #433a33;
+    --color-slate-400: #7f736b;
+    --color-slate-500: #a3978f;
+    --color-slate-600: #bfb4ac;
+    --color-slate-700: #d8cec7;
+    --color-slate-800: #e9e1db;
+    --color-slate-900: #f3ece6;
+    --color-slate-950: #ffffff;
+    --color-gray-50: #1a1613;
+    --color-gray-100: #241f1b;
+    --color-gray-200: #302924;
+    --color-gray-300: #433a33;
+    --color-gray-400: #7f736b;
+    --color-gray-500: #a3978f;
+    --color-gray-600: #bfb4ac;
+    --color-gray-700: #d8cec7;
+    --color-gray-800: #e9e1db;
+    --color-gray-900: #f3ece6;
+  }
+
+  /* ── Alternativo: azul noche (turnos nocturnos), acento naranja ── */
+  :root[data-theme='night'] {
+    --color-white: #13203a;
+    --color-canvas: #0c1524;
+    --color-soft: #1a2a46;
+    --color-line: #263958;
+    --color-ink: #e6eef9;
+    --color-muted: #94a7c2;
+    --color-column: #111d33;
+    --color-column-line: #314766;
+
+    --color-slate-50: #0f1a2d;
+    --color-slate-100: #16233b;
+    --color-slate-200: #1f2f4c;
+    --color-slate-300: #2e4364;
+    --color-slate-400: #6a7f9f;
+    --color-slate-500: #94a7c2;
+    --color-slate-600: #b2c2d8;
+    --color-slate-700: #cdd8e7;
+    --color-slate-800: #dfe7f2;
+    --color-slate-900: #e6eef9;
+    --color-slate-950: #ffffff;
+    --color-gray-50: #0f1a2d;
+    --color-gray-100: #16233b;
+    --color-gray-200: #1f2f4c;
+    --color-gray-300: #2e4364;
+    --color-gray-400: #6a7f9f;
+    --color-gray-500: #94a7c2;
+    --color-gray-600: #b2c2d8;
+    --color-gray-700: #cdd8e7;
+    --color-gray-800: #dfe7f2;
+    --color-gray-900: #e6eef9;
+  }
+
+  /* Gráficas del Panel: los estados casi negros se aclaran para verse en fondo oscuro */
+  :root:is([data-theme='dark'], [data-theme='night']) {
+    --chart-asignado: #64748b;
+    --chart-inspeccion: #8b5cf6;
+  }
+
+  /* El texto blanco sobre botones de color sigue siendo blanco */
+  :root:is([data-theme='dark'], [data-theme='night']) :is(.text-white, .hover\:text-white:hover, .group:hover .group-hover\:text-white) {
+    color: #fff;
+  }
+  /* Fondos "tinta" (botón principal, etiquetas oscuras): en tema oscuro son
+     claros, así que su texto pasa a oscuro para conservar el contraste */
+  :root:is([data-theme='dark'], [data-theme='night']) :is(.ui-btn-primary, .bg-ink, .bg-slate-700, .bg-slate-800, .bg-slate-900),
+  :root:is([data-theme='dark'], [data-theme='night']) :is(.bg-ink, .bg-slate-700, .bg-slate-800, .bg-slate-900).text-white {
+    color: var(--color-canvas);
+  }
+  /* Pastilla de los selectores: un tono más clara que el canal para que se distinga */
+  :root:is([data-theme='dark'], [data-theme='night']) .ui-liquid-thumb {
+    background: linear-gradient(180deg, var(--color-slate-300), color-mix(in srgb, var(--color-slate-300) 85%, var(--color-soft)));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 14px -8px rgb(0 0 0 / 0.6);
+  }
+  :root:is([data-theme='dark'], [data-theme='night']) .shadow-black\/5 {
+    --tw-shadow-color: rgb(0 0 0 / 0.3);
+  }
+
+  /* ── Alto contraste ── */
+  :root[data-contrast='more'] {
+    --color-ink: #000000;
+    --color-muted: #3d3530;
+    --color-line: #a89a8f;
+    --color-slate-400: #6b605a;
+    --color-slate-500: #4a413b;
+    --color-column-line: #8f8178;
+  }
+  :root[data-contrast='more'][data-theme='dark'] {
+    --color-ink: #ffffff;
+    --color-muted: #ddd3cb;
+    --color-line: #6f625a;
+    --color-slate-400: #b8ada5;
+    --color-slate-500: #d0c6be;
+    --color-column-line: #7d6f66;
+  }
+  :root[data-contrast='more'][data-theme='night'] {
+    --color-ink: #ffffff;
+    --color-muted: #cdd9ea;
+    --color-line: #536a8f;
+    --color-slate-400: #a6b6cd;
+    --color-slate-500: #c4d1e3;
+    --color-column-line: #5d7499;
+  }
+  :root[data-contrast='more'] :is(.ui-card, .ui-input, .ui-btn-ghost, .ui-btn-danger) {
+    border-width: 1.5px;
+  }
+}
+
+/* ── Resaltar la selección del teclado ── */
+:root[data-focus='strong'] :focus-visible {
+  outline: 3px solid var(--color-orange-500) !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 7px rgb(238 106 31 / 0.25) !important;
+}
+
+/* ── Reducir animaciones (además de lo que pida el dispositivo) ── */
+:root[data-motion='reduce'] *,
+:root[data-motion='reduce'] *::before,
+:root[data-motion='reduce'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+:root[data-motion='reduce'] .animate-spin,
+:root[data-motion='reduce'] .animate-pulse {
+  animation-duration: 1.5s !important;
+  animation-iteration-count: infinite !important;
+}
+
+/* ── Cambio de tema: la página nueva se descubre en círculo desde el botón ── */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* ── Botón de perfil (abre Ajustes) ── */
+.profile-button {
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+@media (hover: hover) {
+  .profile-button:hover {
+    background-color: color-mix(in srgb, var(--color-ink) 4%, transparent);
+    box-shadow: 0 4px 12px -8px rgb(28 23 20 / 0.28);
+  }
+}
+.profile-gear {
+  transition: transform 0.5s cubic-bezier(0.34, 1.4, 0.5, 1), color 0.2s ease;
+}
+.profile-button:is(:hover, :focus-visible) .profile-gear {
+  transform: rotate(90deg);
+  color: var(--color-orange-600);
+}
+
+/* ── Interruptor (Toggle) con perilla líquida ── */
+.ui-toggle-row {
+  transition: background-color 0.2s ease;
+}
+@media (hover: hover) {
+  .ui-toggle-row:not(:disabled):hover {
+    background-color: var(--color-soft);
+  }
+}
+.ui-toggle {
+  position: relative;
+  flex-shrink: 0;
+  width: 52px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--color-slate-300);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.12);
+  transition: background-color 0.3s ease;
+}
+.ui-toggle[data-checked='true'] {
+  background: var(--color-orange-500);
+}
+.ui-toggle-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18), 0 4px 10px -4px rgb(0 0 0 / 0.3);
+  transition:
+    transform 0.42s cubic-bezier(0.34, 1.45, 0.5, 1),
+    width 0.3s cubic-bezier(0.34, 1.45, 0.5, 1);
+}
+.ui-toggle[data-checked='true'] .ui-toggle-thumb {
+  transform: translateX(20px);
+}
+/* Al presionar, la perilla se estira como una gota hacia donde va a ir */
+.ui-toggle-row:not(:disabled):active .ui-toggle-thumb {
+  width: 33px;
+}
+.ui-toggle-row:not(:disabled):active .ui-toggle[data-checked='true'] .ui-toggle-thumb {
+  transform: translateX(13px);
+}
+
+/* Tarjetas de tema: leve elevación al pasar el cursor */
+.ui-theme-card {
+  transition: border-color 0.2s ease, box-shadow 0.25s ease, transform 0.3s cubic-bezier(0.34, 1.5, 0.5, 1);
+}
+@media (hover: hover) {
+  .ui-theme-card:hover {
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-gear,
+  .ui-toggle-thumb,
+  .ui-theme-card {
+    transition: none;
   }
 }
