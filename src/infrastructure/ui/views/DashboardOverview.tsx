@@ -615,7 +615,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
 
             return `
               <rect x="${(centerX - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="3" fill="#0f172a"/>
-              <text x="${centerX.toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" fill="#1e293b">${op.efficiency}%</text>
+              <text x="${centerX.toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" fill="${op.efficiency < 0 ? '#dc2626' : '#1e293b'}">${op.efficiency}%</text>
               <text x="${centerX.toFixed(1)}" y="${height - 8}" text-anchor="middle" font-size="9.5" font-weight="600" fill="#475569">${safeName}</text>
             `;
           })
@@ -982,9 +982,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                 <td style="text-align:right;">
                   <div style="display:inline-flex;align-items:center;gap:6px;">
                     <div style="width:55px;height:6px;background:#e2e8f0;border-radius:99px;overflow:hidden;">
-                      <div style="width:${op.efficiency}%;height:100%;background:#0f172a;"></div>
+                      <div style="width:${Math.max(0, op.efficiency)}%;height:100%;background:#0f172a;"></div>
                     </div>
-                    <strong style="color:#0f172a;font-size:12px;">${op.efficiency}%</strong>
+                    <strong style="color:${op.efficiency < 0 ? '#dc2626' : '#0f172a'};font-size:12px;">${op.efficiency}%</strong>
                   </div>
                 </td>
               </tr>`
@@ -1458,7 +1458,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                 </div>
               ) : (
                 <div className="w-full h-full grid grid-flow-col auto-cols-fr gap-4 items-end z-10 px-4">
-                  {top5Operators.map((op, index) => (
+                  {top5Operators.map((op, index) => {
+                    // Barra: lo negativo se queda en 0 (el número sí se ve en rojo)
+                    const base = Math.max(0, op.efficiency);
+                    const pend = Math.max(0, op.efficiency + op.pendingEfficiency) - base;
+                    return (
                     <div key={op.id} className="h-full flex flex-col justify-end items-center relative group">
                       <div className="absolute inset-y-0 w-px bg-gray-100 -z-10" />
 
@@ -1468,7 +1472,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                             +{op.pendingEfficiency}%
                           </span>
                         )}
-                        <CountUp value={op.efficiency} suffix="%" />
+                        <span className={op.efficiency < 0 ? 'text-red-600' : undefined} title={op.efficiency < 0 ? 'Eficiencia negativa: herramientas rotas o ajuste en Control' : undefined}>
+                          <CountUp value={op.efficiency} suffix="%" />
+                        </span>
                       </span>
 
                       {/* Barra confirmada y, encima, lo que suman los borradores por aprobar
@@ -1477,20 +1483,20 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                         className="ui-grow-y flex w-12 max-w-[70%] flex-col justify-end"
                         style={{
                           ...revealDelay(index),
-                          height: op.efficiency + op.pendingEfficiency > 0 ? `${op.efficiency + op.pendingEfficiency}%` : '2px',
+                          height: base + pend > 0 ? `${base + pend}%` : '2px',
                           transform: barsReady ? 'none' : 'scaleY(0)'
                         }}
                       >
-                        {op.pendingEfficiency > 0 && (
+                        {pend > 0 && (
                           <div
-                            className={`w-full border-2 border-dashed border-orange-500 bg-orange-500/10 ${op.efficiency > 0 ? 'rounded-t border-b-0' : 'rounded-t'}`}
-                            style={{ height: `${(op.pendingEfficiency / (op.efficiency + op.pendingEfficiency)) * 100}%` }}
+                            className={`w-full border-2 border-dashed border-orange-500 bg-orange-500/10 ${base > 0 ? 'rounded-t border-b-0' : 'rounded-t'}`}
+                            style={{ height: `${(pend / (base + pend)) * 100}%` }}
                             title={`${op.name}: +${op.pendingEfficiency}% por tareas borrador que falta aprobar`}
                           />
                         )}
                         <div
-                          className={`w-full bg-slate-800 group-hover:bg-orange-600 ${op.pendingEfficiency > 0 ? '' : 'rounded-t'}`}
-                          style={{ height: op.efficiency + op.pendingEfficiency > 0 ? `${(op.efficiency / (op.efficiency + op.pendingEfficiency)) * 100}%` : '100%' }}
+                          className={`w-full bg-slate-800 group-hover:bg-orange-600 ${pend > 0 ? '' : 'rounded-t'}`}
+                          style={{ height: base + pend > 0 ? `${(base / (base + pend)) * 100}%` : '100%' }}
                           title={`${op.name}: ${op.efficiency}% eficiencia`}
                         />
                       </div>
@@ -1499,7 +1505,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                         {op.name}
                       </span>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1670,7 +1677,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                         +{op.pendingEfficiency}% por aprobar
                       </span>
                     )}
-                    <span className="text-lg font-extrabold text-slate-900">
+                    <span
+                      className={`text-lg font-extrabold ${op.efficiency < 0 ? 'text-red-600' : 'text-slate-900'}`}
+                      title={op.efficiency < 0 ? 'Eficiencia negativa: herramientas rotas o ajuste en Control' : undefined}
+                    >
                       <CountUp value={op.efficiency} suffix="%" />
                     </span>
                   </span>
