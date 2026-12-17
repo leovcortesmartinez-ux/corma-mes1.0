@@ -183,3 +183,12 @@
 .ui-date-link:hover {
   background: var(--color-soft);
 }
+
+/* La hoja de ruta se imprime sin restos de la animación de entrada */
+@media print {
+  .traveler-sheet {
+    animation: none !important;
+    transform: none !important;
+    clip-path: none !important;
+  }
+}
