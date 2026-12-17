@@ -274,9 +274,9 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
     }, 180);
   };
 
-  const handleOperatorSelection = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const selected = Array.from(e.target.selectedOptions, option => option.value);
-    setAssignedOperators(selected);
+  // Casillas de operadores: tocar uno lo agrega o lo quita (sin Ctrl+Clic)
+  const toggleOperator = (op: string) => {
+    setAssignedOperators(prev => (prev.includes(op) ? prev.filter(o => o !== op) : [...prev, op]));
   };
 
   const selectedOrder = workOrders.find(wo => wo.id === selectedId);
@@ -1333,12 +1333,41 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">Operadores Asignados (Ctrl+Clic para varios):</label>
-                <select multiple value={assignedOperators} onChange={handleOperatorSelection} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 h-20 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition">
-                  {dbOperators.map(op => (
-                    <option key={op} value={op}>{op}</option>
-                  ))}
-                </select>
+                <div className="mb-1 flex items-baseline justify-between gap-2">
+                  <span id="wo-operators-label" className="block text-xs font-bold text-slate-600">Operadores asignados (toca para marcar uno o varios):</span>
+                  {assignedOperators.length > 0 && (
+                    <span className="shrink-0 whitespace-nowrap text-xs font-bold text-muted">{assignedOperators.length} {assignedOperators.length === 1 ? 'marcado' : 'marcados'}</span>
+                  )}
+                </div>
+                {(() => {
+                  // Incluye asignados que ya no están en la lista (ej. cuenta dada de baja) para poder quitarlos
+                  const options = [...dbOperators, ...assignedOperators.filter(op => !dbOperators.includes(op))];
+                  if (options.length === 0) {
+                    return <p className="rounded-lg border border-dashed border-gray-300 p-3 text-sm text-muted">No hay operadores registrados. Dalos de alta en Control.</p>;
+                  }
+                  return (
+                    <div role="group" aria-labelledby="wo-operators-label" className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:grid-cols-3">
+                      {options.map(op => {
+                        const checked = assignedOperators.includes(op);
+                        return (
+                          <label
+                            key={op}
+                            className={`flex min-h-11 cursor-pointer select-none items-center gap-2.5 rounded-lg border px-3 py-2 text-sm font-bold transition ${checked ? 'border-orange-500 bg-orange-50 text-ink' : 'border-gray-300 bg-white text-slate-700 hover:bg-soft'}`}
+                          >
+                            <input type="checkbox" checked={checked} onChange={() => toggleOperator(op)} className="sr-only peer" />
+                            <span
+                              aria-hidden="true"
+                              className={`grid size-5 shrink-0 place-items-center rounded-[5px] border-2 transition peer-focus-visible:ring-2 peer-focus-visible:ring-orange-500/50 ${checked ? 'border-orange-600 bg-orange-600 text-white' : 'border-gray-300 bg-white'}`}
+                            >
+                              {checked && <Check className="size-3.5" strokeWidth={3} />}
+                            </span>
+                            <span className="min-w-0 truncate">{op}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
 
               <div>
