@@ -11,6 +11,7 @@ import {
   type ProductionSort
 } from '../productionFilters';
 import { isTypingOrModalOpen } from '../shortcuts';
+import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 
 interface ProductionFilterBarProps {
   filters: ProductionFilterState;
@@ -22,7 +23,7 @@ interface ProductionFilterBarProps {
   totalCount: number;
 }
 
-const ATTACHMENT_OPTIONS: { value: AttachmentFilter; label: string }[] = [
+const ATTACHMENT_OPTIONS: SegmentOption<AttachmentFilter>[] = [
   { value: 'todas', label: 'Todas' },
   { value: 'con', label: 'Con archivos' },
   { value: 'sin', label: 'Sin archivos' }
@@ -183,20 +184,13 @@ export const ProductionFilterBar = ({ filters, onChange, onClear, operators, sho
                 <Paperclip className="size-3.5" strokeWidth={2.4} aria-hidden="true" />
                 Planos y archivos
               </legend>
-              <div className="ui-segment" role="radiogroup" aria-label="Planos y archivos adjuntos">
-                {ATTACHMENT_OPTIONS.map(o => (
-                  <button
-                    key={o.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={filters.attachments === o.value}
-                    onClick={() => set('attachments', o.value)}
-                    className={`ui-segment-item px-3 cursor-pointer ${filters.attachments === o.value ? 'ui-segment-item-active' : ''}`}
-                  >
-                    {o.label}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl
+                value={filters.attachments}
+                options={ATTACHMENT_OPTIONS}
+                onChange={value => set('attachments', value)}
+                ariaLabel="Planos y archivos adjuntos"
+                role="radio"
+              />
             </fieldset>
           </div>
         </div>
