@@ -16,6 +16,8 @@ import { StorageUsageCard } from '../components/StorageUsageCard';
 import { ClientsManager } from '../components/ClientsManager';
 import { Select } from '../components/Select';
 import { ContextMenu } from '../components/ContextMenu';
+import { Avatar } from '../components/Avatar';
+import { useProfilePhotos } from '../../services/profilePhotos';
 
 const userRepository = new FirestoreUserRepository();
 
@@ -24,6 +26,7 @@ interface ControlViewProps {
 }
 
 export const ControlView = ({ userName = '' }: ControlViewProps) => {
+  const { photoFor } = useProfilePhotos();
   const [isClientsOpen, setIsClientsOpen] = useState(false);
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -325,7 +328,12 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
                       <td data-label="Usuario" className="p-3 text-xs text-slate-700 font-mono truncate" title={`ID del sistema: ${user.id}`}>
                         {user.hasAccess ? user.username : <span className="text-muted">—</span>}
                       </td>
-                      <td data-label="Nombre" className="p-3 text-xs font-bold text-slate-900 truncate">{user.name}</td>
+                      <td data-label="Nombre" className="p-3 text-xs font-bold text-slate-900 truncate">
+                        <span className="flex min-w-0 items-center gap-2">
+                          <Avatar name={user.name} photo={photoFor(user.id)} className="size-7 text-[11px]" />
+                          <span className="truncate">{user.name}</span>
+                        </span>
+                      </td>
                       <td data-label="Rol" className="p-3 text-xs font-medium truncate">
                         <span className={`px-2 py-0.5 rounded border text-xs font-bold ${
                           user.role === 'Administrador'

@@ -69,6 +69,14 @@ export const saveRememberPreference = (remember: boolean) => {
 
 export const signOutUser = () => signOut(auth);
 
+/**
+ * Cambia la persistencia de la sesión abierta sin volver a pedir contraseña
+ * (Recordarme en este equipo desde Ajustes).
+ */
+export const setSessionPersistence = (remember: boolean) =>
+  setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
+
+
 export type SessionState =
   | { status: 'checking' }
   | { status: 'signed-out'; notice?: string }

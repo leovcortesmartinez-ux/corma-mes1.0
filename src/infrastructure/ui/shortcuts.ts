@@ -26,6 +26,8 @@ export interface ActionShortcut {
   /** Coincide con la clave de la acción en la búsqueda rápida */
   key: string;
   letter: string;
+  /** Texto que se muestra en la lista de atajos de Ajustes */
+  label: string;
   view: ShortcutView;
   adminOnly?: boolean;
   /** Acción directa: abre el modal de la vista */
@@ -35,18 +37,18 @@ export interface ActionShortcut {
 }
 
 export const ACTION_SHORTCUTS: ActionShortcut[] = [
-  { key: 'pdf', letter: 'e', view: 'DASHBOARD', intent: { view: 'DASHBOARD', action: 'exportPdf' } },
-  { key: 'new-order', letter: 'n', view: 'PRODUCCION', adminOnly: true, intent: { view: 'PRODUCCION', action: 'newOrder' } },
-  { key: 'loan', letter: 'p', view: 'INVENTARIO', refine: 'prestar ' },
-  { key: 'consume', letter: 'c', view: 'INVENTARIO', refine: 'consumir ' },
-  { key: 'return', letter: 'd', view: 'INVENTARIO', refine: 'devolver ' },
-  { key: 'add-item', letter: 'r', view: 'INVENTARIO', intent: { view: 'INVENTARIO', action: 'addItem' } },
-  { key: 'new-account', letter: 'u', view: 'CONTROL', intent: { view: 'CONTROL', action: 'createAccount' } },
-  { key: 'edit-account', letter: 'm', view: 'CONTROL', refine: 'editar cuenta ' },
-  { key: 'drop-account', letter: 'b', view: 'CONTROL', refine: 'dar de baja ' },
-  { key: 'absence', letter: 'a', view: 'RH', intent: { view: 'RH', action: 'scheduleAbsence' } },
-  { key: 'records', letter: 'x', view: 'RH', refine: 'expediente ' },
-  { key: 'absence-history', letter: 'h', view: 'RH', refine: 'historial de ausencias ' }
+  { key: 'pdf', letter: 'e', label: 'Exportar reporte PDF', view: 'DASHBOARD', intent: { view: 'DASHBOARD', action: 'exportPdf' } },
+  { key: 'new-order', letter: 'n', label: 'Crear orden de trabajo', view: 'PRODUCCION', adminOnly: true, intent: { view: 'PRODUCCION', action: 'newOrder' } },
+  { key: 'loan', letter: 'p', label: 'Prestar herramienta', view: 'INVENTARIO', refine: 'prestar ' },
+  { key: 'consume', letter: 'c', label: 'Consumir material', view: 'INVENTARIO', refine: 'consumir ' },
+  { key: 'return', letter: 'd', label: 'Devolver préstamo', view: 'INVENTARIO', refine: 'devolver ' },
+  { key: 'add-item', letter: 'r', label: 'Registrar artículo', view: 'INVENTARIO', intent: { view: 'INVENTARIO', action: 'addItem' } },
+  { key: 'new-account', letter: 'u', label: 'Crear cuenta', view: 'CONTROL', intent: { view: 'CONTROL', action: 'createAccount' } },
+  { key: 'edit-account', letter: 'm', label: 'Editar una cuenta', view: 'CONTROL', refine: 'editar cuenta ' },
+  { key: 'drop-account', letter: 'b', label: 'Dar de baja una cuenta', view: 'CONTROL', refine: 'dar de baja ' },
+  { key: 'absence', letter: 'a', label: 'Programar ausencia', view: 'RH', intent: { view: 'RH', action: 'scheduleAbsence' } },
+  { key: 'records', letter: 'x', label: 'Ver expediente', view: 'RH', refine: 'expediente ' },
+  { key: 'absence-history', letter: 'h', label: 'Historial de ausencias', view: 'RH', refine: 'historial de ausencias ' }
 ];
 
 export const isMacPlatform = () =>

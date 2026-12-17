@@ -53,6 +53,10 @@ const KANBAN_STATUS_CONFIG: Record<string, { label: string; color: string }> = {
   Inspección: { label: 'INSPECCION', color: '#0f172a' }
 };
 
+/** Color en pantalla: en temas oscuros los tonos casi negros se cambian por variables (ver index.css) */
+const screenColor = (color: string) =>
+  color === '#0f172a' ? 'var(--chart-inspeccion, #0f172a)' : color === '#475569' ? 'var(--chart-asignado, #475569)' : color;
+
 interface DashboardOverviewProps {
   onNavigateToHistorial?: () => void;
 }
@@ -1309,7 +1313,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
     if (total === 0) {
       return (
         <g>
-          <circle cx={cx} cy={cy} r={r} fill="#e2e8f0" />
+          <circle cx={cx} cy={cy} r={r} fill="var(--color-slate-200)" />
           <text x={cx} y={cy + 4} textAnchor="middle" className="text-xs fill-slate-500 font-bold">
             Sin órdenes activas
           </text>
@@ -1332,8 +1336,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           }
           onMouseLeave={() => setHoveredSlice(null)}
         >
-          <circle cx={cx} cy={cy} r={r} fill={only.color} />
-          <line x1={cx} y1={cy} x2={cx + r * 0.7} y2={cy - r * 0.7} stroke="#ffffff" strokeWidth="1.5" />
+          <circle cx={cx} cy={cy} r={r} fill={screenColor(only.color)} />
+          <line x1={cx} y1={cy} x2={cx + r * 0.7} y2={cy - r * 0.7} stroke="var(--color-white)" strokeWidth="1.5" />
           <text
             x={cx - 26}
             y={cy + 26}
@@ -1385,7 +1389,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           }
           onMouseLeave={() => setHoveredSlice(null)}
         >
-          <path d={pathData} fill={slice.color} stroke="#ffffff" strokeWidth="1.5" />
+          <path d={pathData} fill={screenColor(slice.color)} stroke="var(--color-white)" strokeWidth="1.5" />
           <text
             x={labelX}
             y={labelY + 4}
@@ -1578,7 +1582,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                 <span
                   className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
                   style={{
-                    backgroundColor: (hoveredSlice || kanbanDistribution.slices[0]).color
+                    backgroundColor: screenColor((hoveredSlice || kanbanDistribution.slices[0]).color)
                   }}
                 />
                 <span className="font-bold text-slate-700">
@@ -1604,7 +1608,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                 <div key={slice.statusKey} className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
                   <span
                     className="w-2.5 h-2.5 rounded-full inline-block"
-                    style={{ backgroundColor: slice.color }}
+                    style={{ backgroundColor: screenColor(slice.color) }}
                   />
                   <span>{slice.label}</span>
                 </div>

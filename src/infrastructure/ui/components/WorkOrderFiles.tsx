@@ -125,6 +125,8 @@ const morphIntoRows = async (chip: HTMLElement | null, names: string[], onLaunch
     })
     .filter((row): row is HTMLElement => Boolean(row));
 
+  // Color de las tarjetas del tema activo (blanco en claro, grafito en oscuro)
+  const surface = getComputedStyle(document.documentElement).getPropertyValue('--color-white').trim() || '#ffffff';
   const flights = rows.map((row, i) => {
     const to = row.getBoundingClientRect();
     const ghost = document.createElement('div');
@@ -136,8 +138,8 @@ const morphIntoRows = async (chip: HTMLElement | null, names: string[], onLaunch
     const flight = ghost.animate(
       [
         { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`, borderRadius: '999px', backgroundColor: '#15803d', opacity: 1 },
-        { left: `${to.left}px`, top: `${to.top}px`, width: `${to.width}px`, height: `${to.height}px`, borderRadius: '12px', backgroundColor: '#ffffff', opacity: 1, offset: 0.8 },
-        { left: `${to.left}px`, top: `${to.top}px`, width: `${to.width}px`, height: `${to.height}px`, borderRadius: '12px', backgroundColor: '#ffffff', opacity: 0 }
+        { left: `${to.left}px`, top: `${to.top}px`, width: `${to.width}px`, height: `${to.height}px`, borderRadius: '12px', backgroundColor: surface, opacity: 1, offset: 0.8 },
+        { left: `${to.left}px`, top: `${to.top}px`, width: `${to.width}px`, height: `${to.height}px`, borderRadius: '12px', backgroundColor: surface, opacity: 0 }
       ],
       { duration: 560, delay, easing, fill: 'both' }
     );

@@ -40,6 +40,8 @@ import { describeFirestoreError } from '../../services/firestoreErrors';
 import { useCommandIntent } from '../commandIntents';
 import { FloatingBarSlot, MobileCollapse, revealDelay } from '../components/Motion';
 import { ModalCloseButton } from '../components/ModalCloseButton';
+import { Avatar } from '../components/Avatar';
+import { useProfilePhotos } from '../../services/profilePhotos';
 import { FilePicker, FileRow, WorkOrderFilesModal, attachmentDetail, pickValidFiles } from '../components/WorkOrderFiles';
 import { ATTACHMENT_MAX_PER_ORDER, formatFileSize, type WorkOrderAttachment } from '../../../domain/entities/WorkOrderAttachment';
 import { deleteAttachmentFiles, openAttachment, uploadAttachment } from '../../services/attachmentsApi';
@@ -146,6 +148,7 @@ interface ToolWearEntry {
 }
 
 export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' }: KanbanBoardProps) => {
+  const { photoForName } = useProfilePhotos();
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [availableTools, setAvailableTools] = useState<InventoryItem[]>([]);
   // Préstamos activos por herramienta: no cuentan como faltante en la alerta de stock
@@ -870,8 +873,16 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
 
         <p className="mb-2.5 line-clamp-2 break-all text-[13px] leading-snug text-muted">{wo.description || 'Sin notas adicionales'}</p>
         <p className="mb-3 flex items-center gap-2 truncate text-sm font-bold text-ink">
-          <UserRound className="size-4 shrink-0 text-muted" strokeWidth={2} aria-hidden="true" />
-          {wo.assignedOperators.join(', ') || 'Sin operador'}
+          {wo.assignedOperators.some(op => photoForName(op)) ? (
+            <span className="flex shrink-0 -space-x-1.5" aria-hidden="true">
+              {wo.assignedOperators.slice(0, 3).map(op => (
+                <Avatar key={op} name={op} photo={photoForName(op)} className="size-6 text-[10px] ring-2 ring-white" />
+              ))}
+            </span>
+          ) : (
+            <UserRound className="size-4 shrink-0 text-muted" strokeWidth={2} aria-hidden="true" />
+          )}
+          <span className="truncate">{wo.assignedOperators.join(', ') || 'Sin operador'}</span>
         </p>
         
         <div className="flex items-center justify-between gap-2 border-t border-line pt-2.5">
@@ -1206,7 +1217,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
             <DroppableColumn
               key={col}
               id={col}
-              className="flex flex-col sm:min-w-[260px] sm:flex-1 sm:snap-start overflow-hidden rounded-2xl bg-[#E9E1DA]/55 p-3.5 transition-[box-shadow,background-color] duration-150"
+              className="flex flex-col sm:min-w-[260px] sm:flex-1 sm:snap-start overflow-hidden rounded-2xl bg-column/55 p-3.5 transition-[box-shadow,background-color] duration-150"
             >
               <button
                 type="button"
@@ -1238,7 +1249,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
               <div className={`-mx-1.5 -mb-1.5 flex-1 space-y-3 overflow-y-auto px-1.5 pb-1.5 pt-0.5 ${isCollapsed ? 'max-sm:hidden' : ''}`}>
                 {isLoading && <SkeletonCards count={col === 'Pendiente' ? 3 : 2} />}
                 {!isLoading && count === 0 && visibleOrders.length > 0 && (
-                  <div className="flex flex-col items-center gap-1.5 rounded-xl border-2 border-dashed border-[#D9CEC5] px-3 py-6 text-center text-muted">
+                  <div className="flex flex-col items-center gap-1.5 rounded-xl border-2 border-dashed border-column-line px-3 py-6 text-center text-muted">
                     <Inbox className="size-5" strokeWidth={1.9} aria-hidden="true" />
                     <span className="text-[13px] font-semibold">
                       {draggingId ? 'Suelta aquí la orden' : filtersOn ? 'Ninguna coincide en esta etapa' : 'Sin órdenes en esta etapa'}

@@ -10,6 +10,7 @@ import {
   Menu,
   X,
   Search,
+  Settings,
   type LucideProps
 } from 'lucide-react';
 import { User } from '../../../domain/entities/User';
@@ -28,6 +29,10 @@ import { ToastBanner, type ToastData } from '../components/ToastBanner';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useEscapeClosesModals } from '../hooks/useEscapeClosesModals';
 import { dispatchCommandIntent, type CommandIntent } from '../commandIntents';
+import { SettingsPanel } from '../components/SettingsPanel';
+import { Avatar } from '../components/Avatar';
+import { useProfilePhotos } from '../../services/profilePhotos';
+import { usePreferences } from '../hooks/usePreferences';
 import { ACTION_SHORTCUTS, VIEW_SHORTCUTS, digitFromEvent, isMacPlatform, isTypingOrModalOpen, viewShortcutLabel } from '../shortcuts';
 
 // Cada pestaña se descarga solo cuando el usuario la abre (code splitting).
@@ -101,6 +106,12 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
   const isOnline = useOnlineStatus();
   useEscapeClosesModals();
 
+  // Ajustes de apariencia y accesibilidad de esta persona en este equipo
+  const { prefs, update: updatePrefs, reset: resetPrefs } = usePreferences(user.id);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { photoFor } = useProfilePhotos();
+  const myPhoto = photoFor(user.id);
+
   // Barra lateral colapsable en escritorio (se recuerda en este equipo)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try {
@@ -144,6 +155,12 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
         setPaletteQuery(q => ({ text: '', n: q.n + 1 }));
         setPaletteOrigin(null);
         setPaletteOpen(open => !open);
+      }
+      // Ctrl + , (o Cmd + ,) abre Ajustes, como en la mayoría de los programas
+      if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+        e.preventDefault();
+        setPaletteOpen(false);
+        setSettingsOpen(true);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -302,13 +319,6 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
     scrollAreaRef.current?.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
     window.scrollTo(0, 0);
   }, [activeTab]);
-  const initials = user.name
-    .replace(/^Ing\.?\s*/i, '')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(part => part[0]?.toUpperCase())
-    .join('');
 
   const totalBadges = visibleMenu.reduce((sum, item) => sum + (item.badge ?? 0), 0);
 
@@ -465,15 +475,31 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
           ) : (
             <div className="sidebar-label">{connectionDot}</div>
           )}
-          <div className={`flex min-w-0 items-center gap-3 ${sidebarCollapsed ? 'justify-center' : 'px-2'}`} title={sidebarCollapsed ? `${user.name} · ${user.role}` : undefined}>
-            <span className="ui-avatar size-10 bg-orange-500/15 text-sm text-orange-700">{initials}</span>
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            aria-label={`Ajustes de ${user.name}`}
+            title={sidebarCollapsed ? `${user.name} · ${user.role} · Ajustes` : 'Ajustes de tu cuenta, tema y accesibilidad'}
+            className={`profile-button group flex min-h-14 w-full min-w-0 items-center gap-3 rounded-xl text-left ${sidebarCollapsed ? 'justify-center px-0' : 'px-2'}`}
+          >
+            <span className="relative">
+              <Avatar name={user.name} photo={myPhoto} className="size-10 text-sm" />
+              {sidebarCollapsed && (
+                <span className="profile-gear absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full border border-line bg-white text-muted" aria-hidden="true">
+                  <Settings className="size-3" strokeWidth={2.4} />
+                </span>
+              )}
+            </span>
             {!sidebarCollapsed && (
-              <div className="sidebar-label min-w-0 leading-tight">
-                <div className="truncate text-sm font-bold">{user.name}</div>
-                <div className="text-xs text-muted">{user.role}</div>
-              </div>
+              <>
+                <div className="sidebar-label min-w-0 flex-1 leading-tight">
+                  <div className="truncate text-sm font-bold">{user.name}</div>
+                  <div className="text-xs text-muted">{user.role}</div>
+                </div>
+                <Settings className="profile-gear sidebar-label size-[18px] shrink-0 text-muted" strokeWidth={2} aria-hidden="true" />
+              </>
             )}
-          </div>
+          </button>
           <button
             type="button"
             onClick={onLogout}
@@ -560,13 +586,19 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
             </nav>
             <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
               {connectionDot}
-              <div className="flex items-center gap-3 px-2">
-                <span className="ui-avatar size-10 bg-orange-500/15 text-sm text-orange-700">{initials}</span>
-                <div className="min-w-0 leading-tight">
+              <button
+                type="button"
+                onClick={() => { setMenuOpen(false); setSettingsOpen(true); }}
+                aria-label={`Ajustes de ${user.name}`}
+                className="profile-button flex min-h-14 w-full items-center gap-3 rounded-xl px-2 text-left"
+              >
+                <Avatar name={user.name} photo={myPhoto} className="size-10 text-sm" />
+                <div className="min-w-0 flex-1 leading-tight">
                   <div className="truncate text-sm font-bold">{user.name}</div>
-                  <div className="text-xs text-muted">{user.role}</div>
+                  <div className="text-xs text-muted">{user.role} · Ajustes</div>
                 </div>
-              </div>
+                <Settings className="profile-gear size-5 shrink-0 text-muted" strokeWidth={2} aria-hidden="true" />
+              </button>
               <button
                 type="button"
                 onClick={onLogout}
@@ -657,6 +689,20 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
           order={travelerOrder}
           onClose={closeTraveler}
           canEdit={user.role === 'Administrador' || user.role === 'Operador'}
+        />
+      )}
+
+      {settingsOpen && (
+        <SettingsPanel
+          user={user}
+          prefs={prefs}
+          onUpdate={updatePrefs}
+          onReset={resetPrefs}
+          onClose={() => setSettingsOpen(false)}
+          onLogout={() => { setSettingsOpen(false); onLogout(); }}
+          sidebarCollapsed={sidebarCollapsed}
+          onToggleSidebar={toggleSidebar}
+          views={visibleMenu.map(({ id, label }) => ({ id, label }))}
         />
       )}
 
