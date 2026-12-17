@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { User } from '../../../domain/entities/User';
 import { CormaMark } from '../components/CormaLogo';
-import { revealFromPoint, useDockMagnify, useSlidingIndicator } from '../components/Motion';
+import { prefersReducedMotion, revealFromPoint, useDockMagnify, useSlidingIndicator } from '../components/Motion';
 import { FirestoreInventoryRepository } from '../../../adapters/repositories/FirestoreInventoryRepository';
 import { FirestoreWorkOrderRepository } from '../../../adapters/repositories/FirestoreWorkOrderRepository';
 import { FirestoreLoanRepository } from '../../../adapters/repositories/FirestoreLoanRepository';
@@ -109,17 +109,32 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
       return false;
     }
   });
+  // Mientras el menú cambia de ancho, el contenido conserva el ancho final desde
+  // el primer cuadro y solo se desliza: así las tarjetas no se reacomodan en
+  // cada cuadro de la animación (eso se veía como brincos).
+  const contentColumnRef = useRef<HTMLDivElement>(null);
+  const contentFreezeTimer = useRef<number | undefined>(undefined);
   const toggleSidebar = () => {
-    setSidebarCollapsed(prev => {
-      const next = !prev;
-      try {
-        localStorage.setItem('corma.sidebarCollapsed', next ? '1' : '0');
-      } catch {
-        /* almacenamiento no disponible: solo se pierde la preferencia */
-      }
-      return next;
-    });
+    const next = !sidebarCollapsed;
+    const column = contentColumnRef.current;
+    if (column && !prefersReducedMotion()) {
+      const finalWidth = window.innerWidth - (next ? 84 : 256);
+      column.style.flex = 'none';
+      column.style.width = `${finalWidth}px`;
+      window.clearTimeout(contentFreezeTimer.current);
+      contentFreezeTimer.current = window.setTimeout(() => {
+        column.style.flex = '';
+        column.style.width = '';
+      }, 340);
+    }
+    setSidebarCollapsed(next);
+    try {
+      localStorage.setItem('corma.sidebarCollapsed', next ? '1' : '0');
+    } catch {
+      /* almacenamiento no disponible: solo se pierde la preferencia */
+    }
   };
+  useEffect(() => () => window.clearTimeout(contentFreezeTimer.current), []);
 
   // Ctrl + K (o Cmd + K) abre la búsqueda rápida desde cualquier pantalla
   useEffect(() => {
@@ -370,7 +385,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
         }`}
       >
         <Icon className="size-5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-        {!compact && <span>{item.label}</span>}
+        {!compact && <span className="sidebar-label">{item.label}</span>}
         {item.badge !== undefined && item.badge > 0 && (
           <span
             className={
@@ -391,11 +406,12 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
       {/* 100dvh = alto visible real: en iPhone 100vh incluye la zona de la barra del navegador y la página se desplazaba entera */}
       {/* MENÚ LATERAL (escritorio y tableta horizontal), colapsable a solo íconos */}
       <aside
-        className={`z-10 hidden shrink-0 flex-col gap-7 border-r border-line bg-white py-6 transition-[width] duration-300 ease-out-expo lg:flex ${
+        className={`sidebar-shell z-10 hidden shrink-0 flex-col gap-7 border-r border-line bg-white py-6 transition-[width] duration-300 ease-out-expo lg:flex ${
           sidebarCollapsed ? 'w-[84px] px-3' : 'w-64 px-4'
         }`}
       >
-        <div className={`flex items-center gap-3 ${sidebarCollapsed ? 'justify-center px-0' : 'px-1'}`}>
+        {/* Mismas posiciones colapsado y abierto: al abrir solo aparecen los textos (sin brincos) */}
+        <div className={`flex min-w-0 items-center gap-3 ${sidebarCollapsed ? 'justify-center' : '-ml-0.5'}`}>
           {/* El logo es el botón de colapsar: al pasar el cursor se transforma en el ícono */}
           <button
             type="button"
@@ -405,10 +421,10 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
             title={sidebarCollapsed ? 'Expandir menú' : 'Colapsar menú'}
             className="corma-toggle grid h-12 w-14 shrink-0 place-items-center rounded-xl text-muted transition-colors duration-300 hover:bg-soft hover:text-ink focus-visible:bg-soft focus-visible:text-ink"
           >
-            <CormaMark className="w-11" variant="outline" toggle={sidebarCollapsed ? 'open' : 'close'} />
+            <CormaMark className="w-11" toggle={sidebarCollapsed ? 'open' : 'close'} />
           </button>
           {!sidebarCollapsed && (
-            <div className="min-w-0 flex-1 leading-tight">
+            <div className="sidebar-label min-w-0 flex-1 leading-tight">
               <div className="text-lg font-extrabold tracking-tight">CORMA</div>
               <div className="text-xs font-bold tracking-[0.08em] text-muted">SISTEMA MES</div>
             </div>
@@ -427,7 +443,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
             <Search className="size-[18px]" strokeWidth={2} aria-hidden="true" />
           </button>
         ) : (
-          searchButton
+          <div className="sidebar-label -mt-2">{searchButton}</div>
         )}
 
         <nav
@@ -447,12 +463,12 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
               <span className="sr-only">{isOnline ? 'En línea' : 'Sin conexión'}</span>
             </div>
           ) : (
-            connectionDot
+            <div className="sidebar-label">{connectionDot}</div>
           )}
-          <div className={`flex items-center gap-3 ${sidebarCollapsed ? 'justify-center' : 'px-2'}`} title={sidebarCollapsed ? `${user.name} · ${user.role}` : undefined}>
+          <div className={`flex min-w-0 items-center gap-3 ${sidebarCollapsed ? 'justify-center' : 'px-2'}`} title={sidebarCollapsed ? `${user.name} · ${user.role}` : undefined}>
             <span className="ui-avatar size-10 bg-orange-500/15 text-sm text-orange-700">{initials}</span>
             {!sidebarCollapsed && (
-              <div className="min-w-0 leading-tight">
+              <div className="sidebar-label min-w-0 leading-tight">
                 <div className="truncate text-sm font-bold">{user.name}</div>
                 <div className="text-xs text-muted">{user.role}</div>
               </div>
@@ -466,13 +482,13 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
             className={`flex min-h-12 w-full items-center gap-3 rounded-lg text-left text-base font-semibold text-muted transition hover:bg-red-50 hover:text-red-700 ${sidebarCollapsed ? 'justify-center px-0' : 'px-4'}`}
           >
             <LogOut className="size-5" strokeWidth={1.8} aria-hidden="true" />
-            {!sidebarCollapsed && 'Cerrar sesión'}
+            {!sidebarCollapsed && <span className="sidebar-label">Cerrar sesión</span>}
           </button>
         </div>
       </aside>
 
       {/* CONTENIDO PRINCIPAL */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[radial-gradient(900px_420px_at_20%_-80px,rgb(238_106_31/0.14),transparent_70%),radial-gradient(700px_380px_at_95%_0,rgb(139_92_246/0.08),transparent_70%)]">
+      <div ref={contentColumnRef} className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[radial-gradient(900px_420px_at_20%_-80px,rgb(238_106_31/0.14),transparent_70%),radial-gradient(700px_380px_at_95%_0,rgb(139_92_246/0.08),transparent_70%)]">
         {/* Barra superior compacta (tableta vertical y teléfono). Va FUERA del área con scroll:
             así el rebote de iPhone al jalar hacia arriba no la despega ni deja ver el fondo. */}
         <div className="relative z-30 flex shrink-0 items-center gap-3 border-b border-line bg-white/90 px-4 py-2.5 backdrop-blur lg:hidden">
