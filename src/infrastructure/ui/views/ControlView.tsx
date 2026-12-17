@@ -78,13 +78,17 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
   };
 
   const closeModal = () => {
-    setIsClosingModal(true);
-    setTimeout(() => { setIsModalOpen(false); setIsClosingModal(false); }, 180);
+    // Se quita al instante: la animación global (useGlobalMotion) deja una copia
+    // que se encoge a 0.95 y se cierra de regreso hacia el botón que abrió la ventana.
+    setIsModalOpen(false);
+    setIsClosingModal(false);
   };
 
   const closeDeleteModal = () => {
-    setIsClosingDelete(true);
-    setTimeout(() => { setIsDeleteModalOpen(false); setIsClosingDelete(false); }, 180);
+    // Se quita al instante: la animación global (useGlobalMotion) deja una copia
+    // que se encoge a 0.95 y se cierra de regreso hacia el botón que abrió la ventana.
+    setIsDeleteModalOpen(false);
+    setIsClosingDelete(false);
   };
 
   const handleOpenEdit = (user: User) => {
