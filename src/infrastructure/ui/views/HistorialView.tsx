@@ -115,7 +115,7 @@ export const HistorialView: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="ui-stagger-x flex items-center gap-2.5 flex-wrap">
           <Select
             value={selectedMonth}
             onChange={e => setSelectedMonth(Number(e.target.value))}

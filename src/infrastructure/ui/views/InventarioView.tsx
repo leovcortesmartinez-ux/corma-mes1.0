@@ -655,7 +655,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
           </div>
         </div>
 
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+        <div className="ui-stagger-x grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           <button onClick={handleOpenEdit} disabled={!selectedItem} className={`min-h-11 px-3.5 py-1.5 rounded-lg text-sm font-bold transition justify-center inline-flex items-center ${selectedItem ? 'bg-white border border-line text-ink hover:bg-soft cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}>
             Editar
           </button>

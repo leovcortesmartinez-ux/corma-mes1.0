@@ -1429,7 +1429,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           )}
         </div>
 
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto print:hidden">
+        <div className="ui-stagger-x flex w-full flex-wrap items-center gap-2 sm:w-auto print:hidden">
           <Select
             value={selectedMonth}
             onChange={e => setSelectedMonth(Number(e.target.value))}

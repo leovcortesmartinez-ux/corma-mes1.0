@@ -1,0 +1,185 @@
+/* ───────── Movimiento global de botones y barras de desplazamiento ─────────
+   Va en un archivo aparte de index.css. Las reglas de botones van en
+   @layer base, así que cualquier clase (Tailwind o componente) que ya defina
+   su propio transform o transición manda sobre estas. */
+
+@layer base {
+  :where(button, [role='button'], a.ui-btn) {
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Rebote corto al presionar (nunca se encoge de más: 0.97) */
+  :where(button:not(:disabled), [role='button'], a.ui-btn) {
+    transition:
+      transform 0.28s cubic-bezier(0.34, 1.5, 0.5, 1),
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      color 0.2s ease,
+      box-shadow 0.2s ease,
+      opacity 0.2s ease;
+  }
+  :where(button:not(:disabled), [role='button'], a.ui-btn):active {
+    transform: scale(0.97);
+    transition-duration: 0.12s;
+  }
+}
+
+/* Brillo que nace desde el punto del clic (ver useGlobalMotion) */
+.ui-ripple-clip {
+  position: fixed;
+  z-index: 9999;
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.ui-ripple-clip--out {
+  opacity: 0;
+}
+.ui-ripple {
+  position: absolute;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgb(238 106 31 / 0.2) 0%, rgb(238 106 31 / 0.12) 55%, rgb(238 106 31 / 0) 72%);
+  animation: uiRipple 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.ui-ripple--light {
+  background: radial-gradient(circle, rgb(255 255 255 / 0.36) 0%, rgb(255 255 255 / 0.2) 55%, rgb(255 255 255 / 0) 72%);
+}
+@keyframes uiRipple {
+  /* El brillo ya está centrado en el clic: solo crece de 0.95 a 1 y aparece */
+  from { transform: scale(0.95); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* Barras de botones: al entrar a la sección salen en cascada (50 ms) */
+.ui-stagger-x > * {
+  animation: uiPopIn 0.35s var(--ease-out-expo) backwards;
+}
+.ui-stagger-x > :nth-child(2) { animation-delay: 50ms; }
+.ui-stagger-x > :nth-child(3) { animation-delay: 100ms; }
+.ui-stagger-x > :nth-child(4) { animation-delay: 150ms; }
+.ui-stagger-x > :nth-child(5) { animation-delay: 200ms; }
+.ui-stagger-x > :nth-child(6) { animation-delay: 250ms; }
+.ui-stagger-x > :nth-child(7) { animation-delay: 300ms; }
+.ui-stagger-x > :nth-child(n + 8) { animation-delay: 350ms; }
+
+/* ───────── Barras de desplazamiento redondeadas ─────────
+   Delgadas, con la "píldora" separada del borde y sin canal gris. En
+   Safari/Chrome se dibujan con ::-webkit-scrollbar (permite esquinas
+   redondeadas); en Firefox con las propiedades estándar. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(119 108 101 / 0.35) transparent;
+  }
+}
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+  /* No pega con las esquinas redondeadas de tarjetas y ventanas */
+  margin-block: 14px;
+  margin-inline: 14px;
+}
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  border: 3.5px solid transparent;
+  background-clip: padding-box;
+  background-color: rgb(119 108 101 / 0.3);
+  min-height: 40px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(119 108 101 / 0.5);
+}
+::-webkit-scrollbar-thumb:active {
+  background-color: rgb(238 106 31 / 0.65);
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(button, [role='button'], a.ui-btn):active {
+    transform: none;
+  }
+  .ui-ripple,
+  .ui-stagger-x > * {
+    animation: none;
+  }
+}
+
+/* ───────── Calendario propio (DatePicker) ───────── */
+.ui-date-panel {
+  position: fixed;
+  z-index: 400;
+  width: min(300px, calc(100vw - 16px));
+  padding: 10px;
+  border-radius: 18px;
+  border: 1px solid var(--color-line);
+  background: rgb(255 255 255 / 0.97);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: 0 1px 2px rgb(60 30 10 / 0.06), 0 16px 40px rgb(60 30 10 / 0.16);
+}
+.ui-date-nav {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+.ui-date-nav:hover {
+  background: var(--color-soft);
+  color: var(--color-ink);
+}
+.ui-date-day {
+  display: grid;
+  place-items: center;
+  height: 38px;
+  margin: 1px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.ui-date-day:hover {
+  background: var(--color-orange-50);
+  color: var(--color-orange-800);
+}
+.ui-date-day:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-orange-500);
+}
+.ui-date-day[aria-current='date'] {
+  color: var(--color-orange-700);
+  font-weight: 800;
+  box-shadow: inset 0 0 0 1.5px var(--color-orange-300);
+}
+.ui-date-day[aria-selected='true'] {
+  background: var(--color-orange-600);
+  color: white;
+  font-weight: 800;
+  box-shadow: 0 6px 14px rgb(238 106 31 / 0.3);
+}
+.ui-date-link {
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--color-orange-700);
+  cursor: pointer;
+}
+.ui-date-link:hover {
+  background: var(--color-soft);
+}

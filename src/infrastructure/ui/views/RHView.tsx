@@ -11,6 +11,7 @@ import { revealDelay } from '../components/Motion';
 import { ModalCloseButton } from '../components/ModalCloseButton';
 import { DateRangePicker } from '../components/DateRangePicker';
 import { Select } from '../components/Select';
+import { DatePicker } from '../components/DatePicker';
 
 interface EmployeeHR {
   id: string;
@@ -1224,11 +1225,11 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Fecha de Ingreso:</label>
-                    <input
-                      type="date"
+                    <DatePicker
                       value={activeExpediente.hireDate}
-                      onChange={e => handleExpedienteChange('hireDate', e.target.value)}
-                      className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
+                      onChange={iso => handleExpedienteChange('hireDate', iso)}
+                      aria-label="Fecha de ingreso"
+                      className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white"
                     />
                   </div>
                   <div>
@@ -1266,11 +1267,11 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                 <div className="mb-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Fecha de Nacimiento:</label>
-                    <input
-                      type="date"
+                    <DatePicker
                       value={activeExpediente.birthDate}
-                      onChange={e => handleExpedienteChange('birthDate', e.target.value)}
-                      className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
+                      onChange={iso => handleExpedienteChange('birthDate', iso)}
+                      aria-label="Fecha de nacimiento" maxYear={new Date().getFullYear()}
+                      className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white"
                     />
                   </div>
                   <div>

@@ -44,6 +44,7 @@ import { FilePicker, FileRow, WorkOrderFilesModal, attachmentDetail, pickValidFi
 import { ATTACHMENT_MAX_PER_ORDER, formatFileSize, type WorkOrderAttachment } from '../../../domain/entities/WorkOrderAttachment';
 import { deleteAttachmentFiles, openAttachment, uploadAttachment } from '../../services/attachmentsApi';
 import { Select } from '../components/Select';
+import { DatePicker } from '../components/DatePicker';
 import { ContextMenu } from '../components/ContextMenu';
 
 // Nombre de la acción real de cada etapa (botones de tableta)
@@ -985,7 +986,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         </button>
         <span className="mr-1 hidden text-sm font-extrabold text-muted sm:inline">Acciones</span>
 
-        <MobileCollapse open={actionsOpen} outerClassName="col-span-2" className="grid grid-cols-2 gap-2 pt-1">
+        <MobileCollapse open={actionsOpen} outerClassName="col-span-2" className="ui-stagger-x grid grid-cols-2 gap-2 pt-1">
         
         <HoldToConfirmButton
           onConfirm={handleRevertPhase}
@@ -1325,7 +1326,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">Fecha de Entrega:</label>
-                  <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" required />
+                  <DatePicker value={dueDate} onChange={setDueDate} aria-label="Fecha de entrega" minYear={new Date().getFullYear() - 2} maxYear={new Date().getFullYear() + 5} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white" required />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">Prioridad:</label>

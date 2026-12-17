@@ -220,7 +220,7 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
         <div className="flex items-center gap-2">
           <span className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">Acciones de Control:</span>
         </div>
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
+        <div className="ui-stagger-x grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
           <button 
             onClick={() => { if (selectedUser) handleOpenEdit(selectedUser); }} 
             disabled={!selectedUser} 
