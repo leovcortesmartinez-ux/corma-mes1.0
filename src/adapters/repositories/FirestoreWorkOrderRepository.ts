@@ -4,18 +4,19 @@ import { db } from '../../infrastructure/database/firebase';
 import { collection, doc, setDoc, getDoc, getDocs, deleteDoc, runTransaction, updateDoc } from 'firebase/firestore';
 import { parseAttachments, type WorkOrderAttachment } from '../../domain/entities/WorkOrderAttachment';
 import { parseRoute, type RouteStep } from '../../domain/entities/WorkOrderRoute';
+import { FolioTakenError } from '../../domain/workOrderFolio';
 
 const withAttachments = (data: Record<string, unknown>, order: WorkOrder): WorkOrder => {
+  // Órdenes anteriores al folio manual no lo tienen: su folio es el id (WO-xxxx)
+  if (typeof data.folio === 'string' && data.folio.trim()) order.folio = data.folio;
   order.attachments = parseAttachments(data.attachments);
   order.route = parseRoute(data.route);
   return order;
 };
 
-export class FirestoreWorkOrderRepository implements IWorkOrderRepository {
-  public async save(workOrder: WorkOrder): Promise<void> {
-    const docRef = doc(db, 'workOrders', workOrder.id);
-    await setDoc(docRef, {
+const toDocData = (workOrder: WorkOrder) => ({
       id: workOrder.id,
+      folio: workOrder.folio || workOrder.id,
       partName: workOrder.partName,
       materialType: workOrder.materialType,
       quantity: workOrder.quantity,
@@ -27,7 +28,30 @@ export class FirestoreWorkOrderRepository implements IWorkOrderRepository {
       dueDate: workOrder.dueDate,
       priority: workOrder.priority,
       assignedOperators: workOrder.assignedOperators
-    }, { merge: true }); // merge: conserva campos de métricas (finishedAt, loanedUnits, alertas, paros)
+});
+
+export class FirestoreWorkOrderRepository implements IWorkOrderRepository {
+  public async save(workOrder: WorkOrder): Promise<void> {
+    const docRef = doc(db, 'workOrders', workOrder.id);
+    // merge: conserva campos de métricas (finishedAt, loanedUnits, alertas, paros)
+    await setDoc(docRef, toDocData(workOrder), { merge: true });
+  }
+
+  /**
+   * Alta de una orden nueva sin pisar otra: en una transacción revisa que no
+   * exista ya un documento con ese id (folio) y solo entonces lo crea.
+   * Si existe, lanza FolioTakenError y no escribe nada.
+   */
+  public async create(workOrder: WorkOrder): Promise<void> {
+    const docRef = doc(db, 'workOrders', workOrder.id);
+    await runTransaction(db, async tx => {
+      const snapshot = await tx.get(docRef);
+      if (snapshot.exists()) {
+        const existing = snapshot.data().folio;
+        throw new FolioTakenError(workOrder.folio, typeof existing === 'string' ? existing : snapshot.id);
+      }
+      tx.set(docRef, toDocData(workOrder));
+    });
   }
 
   public async findById(id: string): Promise<WorkOrder | null> {

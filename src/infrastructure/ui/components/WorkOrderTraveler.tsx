@@ -147,7 +147,7 @@ export const WorkOrderTraveler = ({ order, onClose, canEdit = false, onRouteSave
     window.addEventListener('keydown', onKey);
     const previousTitle = document.title;
     // El nombre sugerido del PDF sale del título de la página
-    document.title = `Hoja de ruta ${order.id}`;
+    document.title = `Hoja de ruta ${order.folio}`;
     return () => {
       window.removeEventListener('keydown', onKey);
       document.title = previousTitle;
@@ -179,7 +179,7 @@ export const WorkOrderTraveler = ({ order, onClose, canEdit = false, onRouteSave
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
-      aria-label={`Hoja de ruta de la orden ${order.id}`}
+      aria-label={`Hoja de ruta de la orden ${order.folio}`}
     >
       {/* Barra de herramientas (no se imprime) */}
       <div
@@ -187,7 +187,7 @@ export const WorkOrderTraveler = ({ order, onClose, canEdit = false, onRouteSave
         onClick={e => e.stopPropagation()}
       >
         <p className="hidden min-w-0 flex-1 px-2 text-sm font-extrabold sm:block">
-          Hoja de ruta · <span className="font-mono">{order.id}</span>
+          Hoja de ruta · <span className="font-mono">{order.folio}</span>
         </p>
         <div className="flex items-center gap-1.5" role="group" aria-label="Renglones de la ruta de operaciones">
           <label htmlFor="traveler-rows" className="px-1 text-xs font-extrabold text-muted">
@@ -261,7 +261,7 @@ export const WorkOrderTraveler = ({ order, onClose, canEdit = false, onRouteSave
         <section className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
           <div>
             <div className="text-[10px] font-extrabold uppercase tracking-wider text-muted">Folio</div>
-            <div className="break-all font-mono text-2xl font-extrabold">{order.id}</div>
+            <div className="break-all font-mono text-2xl font-extrabold">{order.folio}</div>
           </div>
           <div className="flex flex-wrap items-end gap-2">
             <span className="rounded-md border-2 border-ink px-2.5 py-1 text-xs font-extrabold uppercase">

@@ -20,6 +20,11 @@ import { FirestoreWorkOrderRepository } from '../../../adapters/repositories/Fir
 import { FirestoreInventoryRepository } from '../../../adapters/repositories/FirestoreInventoryRepository';
 import { CreateWorkOrderUseCase } from '../../../application/use-cases/CreateWorkOrderUseCase';
 import { FirestoreUserRepository } from '../../../adapters/repositories/FirestoreUserRepository';
+import { FirestoreClientRepository } from '../../../adapters/repositories/FirestoreClientRepository';
+import { ClientExistsError, type Client } from '../../../domain/entities/Client';
+import { FOLIO_MAX_LENGTH } from '../../../domain/workOrderFolio';
+import { ClientPicker } from '../components/ClientPicker';
+import { ClientsManager } from '../components/ClientsManager';
 import { logSystemEvent } from '../../services/systemLogger';
 import { finishWorkOrder } from '../../services/inventoryOperations';
 import { countUrgentOrders } from '../badgeCounts';
@@ -102,6 +107,7 @@ const userRepository = new FirestoreUserRepository();
 const workOrderRepository = new FirestoreWorkOrderRepository();
 const inventoryRepository = new FirestoreInventoryRepository();
 const loanRepository = new FirestoreLoanRepository();
+const clientRepository = new FirestoreClientRepository();
 const createWorkOrderUseCase = new CreateWorkOrderUseCase(workOrderRepository);
 
 interface KanbanBoardProps {
@@ -176,6 +182,12 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   const [quantity, setQuantity] = useState<number>(1);
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
+  // Folio opcional (ej. "Cotización 190"); vacío = automático WO-xxxx
+  const [folio, setFolio] = useState('');
+  // Catálogo de clientes guardados (se recarga al abrir el formulario)
+  const [clients, setClients] = useState<Client[]>([]);
+  const [isSavingClient, setIsSavingClient] = useState(false);
+  const [isClientsManagerOpen, setIsClientsManagerOpen] = useState(false);
   // Planos y archivos: los nuevos se suben al guardar; los quitados se borran al guardar
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [removedAttachmentIds, setRemovedAttachmentIds] = useState<string[]>([]);
@@ -262,9 +274,9 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
     }, 180);
   };
 
-  const handleOperatorSelection = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const selected = Array.from(e.target.selectedOptions, option => option.value);
-    setAssignedOperators(selected);
+  // Casillas de operadores: tocar uno lo agrega o lo quita (sin Ctrl+Clic)
+  const toggleOperator = (op: string) => {
+    setAssignedOperators(prev => (prev.includes(op) ? prev.filter(o => o !== op) : [...prev, op]));
   };
 
   const selectedOrder = workOrders.find(wo => wo.id === selectedId);
@@ -510,6 +522,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
     setQuantity(selectedOrder.quantity || 1);
     setCustomerPhone(selectedOrder.customerPhone || '');
     setCustomerEmail(selectedOrder.customerEmail || ''); 
+    setFolio(selectedOrder.folio);
     setPendingFiles([]); setRemovedAttachmentIds([]);
     setIsModalOpen(true);
   };
@@ -571,7 +584,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
             'KANBAN',
             'EDITAR TRABAJO',
             userName,
-            `editó el trabajo: ${partName} (Cliente: ${client})`
+            `editó el trabajo ${existing.folio}: ${partName} (Cliente: ${client})`
           );
           showToast('Trabajo actualizado exitosamente.', 'success');
         }
@@ -586,7 +599,8 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           materialType,
           quantity: Number(quantity),
           customerPhone,
-          customerEmail 
+          customerEmail,
+          folio
         });
         savedOrderId = created.id;
         savedPartName = created.partName;
@@ -594,7 +608,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           'KANBAN',
           'NUEVO TRABAJO',
           userName,
-          `creó el trabajo: ${partName} para el cliente ${client} (Prioridad: ${priority})`
+          `creó el trabajo ${created.folio}: ${partName} para el cliente ${client} (Prioridad: ${priority})`
         );
         showToast('Nuevo trabajo creado exitosamente.', 'success');
       }
@@ -607,7 +621,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       setIsModalOpen(false);
       setEditingId(null);
       setPartName(''); setClient(''); setDescription(''); setDueDate(''); setPriority('Baja'); setAssignedOperators([]);
-      setMaterialType(''); setQuantity(1); setCustomerPhone(''); setCustomerEmail(''); setPendingFiles([]); setRemovedAttachmentIds([]);
+      setMaterialType(''); setQuantity(1); setCustomerPhone(''); setCustomerEmail(''); setFolio(''); setPendingFiles([]); setRemovedAttachmentIds([]);
       loadOrders();
     } catch (error: any) {
       showToast(`Error: ${error.message}`, 'error');
@@ -705,8 +719,55 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   const openNewOrder = () => {
     setEditingId(null); 
     setPartName(''); setClient(''); setDescription(''); setDueDate(''); setPriority('Baja'); setAssignedOperators([]);
-    setMaterialType(''); setQuantity(1); setCustomerPhone(''); setCustomerEmail(''); setPendingFiles([]); setRemovedAttachmentIds([]);
+    setMaterialType(''); setQuantity(1); setCustomerPhone(''); setCustomerEmail(''); setFolio(''); setPendingFiles([]); setRemovedAttachmentIds([]);
     setIsModalOpen(true);
+  };
+
+  useEffect(() => {
+    if (!isModalOpen) return;
+    clientRepository.getAll()
+      .then(setClients)
+      .catch(err => console.warn('[clientes] no se pudo cargar el catálogo', err));
+  }, [isModalOpen]);
+
+  const handleSelectClient = (c: Client) => {
+    setCustomerPhone(c.phone);
+    setCustomerEmail(c.email);
+  };
+
+  const handleSaveNewClient = async () => {
+    if (isSavingClient) return;
+    setIsSavingClient(true);
+    try {
+      const created = await clientRepository.create({ name: client, phone: customerPhone, email: customerEmail });
+      setClients(prev => [...prev, created].sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' })));
+      setClient(created.name);
+      await logSystemEvent('KANBAN', 'NUEVO CLIENTE', userName, `dio de alta al cliente: ${created.name}`);
+      showToast(`Cliente "${created.name}" guardado.`, 'success');
+    } catch (error) {
+      if (error instanceof ClientExistsError) {
+        clientRepository.getAll().then(setClients).catch(() => {});
+      }
+      showToast(error instanceof Error ? error.message : 'No se pudo guardar el cliente.', 'error');
+    } finally {
+      setIsSavingClient(false);
+    }
+  };
+
+  const handleUpdateClientContact = async (c: Client) => {
+    if (isSavingClient) return;
+    setIsSavingClient(true);
+    try {
+      const contact = { phone: customerPhone.trim(), email: customerEmail.trim() };
+      await clientRepository.updateContact(c.id, contact);
+      setClients(prev => prev.map(x => (x.id === c.id ? { ...x, ...contact } : x)));
+      await logSystemEvent('KANBAN', 'EDITAR CLIENTE', userName, `actualizó el contacto del cliente: ${c.name}`);
+      showToast(`Contacto de "${c.name}" actualizado.`, 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'No se pudo actualizar el cliente.', 'error');
+    } finally {
+      setIsSavingClient(false);
+    }
   };
 
   // Ctrl + K → "Crear orden de trabajo"
@@ -773,7 +834,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
 
         <div className="flex justify-between items-start mb-1 gap-2">
           <h4 className="break-all text-base font-extrabold leading-tight text-ink">{wo.partName}</h4>
-          <span className="mt-0.5 shrink-0 font-mono text-xs text-muted">{wo.id}</span>
+          <span className="mt-0.5 max-w-[55%] shrink-0 text-right font-mono text-xs text-muted [overflow-wrap:anywhere]">{wo.folio}</span>
         </div>
 
         <p className="mb-2.5 line-clamp-2 break-all text-[13px] leading-snug text-muted">{wo.description || 'Sin notas adicionales'}</p>
@@ -836,7 +897,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                 setContextMenu(null); 
                 setEditingId(null); 
                 setPartName(''); setClient(''); setDescription(''); setDueDate(''); setPriority('Baja'); setAssignedOperators([]);
-                setMaterialType(''); setQuantity(1); setCustomerPhone(''); setCustomerEmail(''); setPendingFiles([]); setRemovedAttachmentIds([]);
+                setMaterialType(''); setQuantity(1); setCustomerPhone(''); setCustomerEmail(''); setFolio(''); setPendingFiles([]); setRemovedAttachmentIds([]);
                 setIsModalOpen(true); 
               }}
             >
@@ -1157,6 +1218,16 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         </button>
       )}
 
+      {isClientsManagerOpen && (
+        <ClientsManager
+          onClose={() => setIsClientsManagerOpen(false)}
+          canEdit={userRole === 'Administrador'}
+          canDelete={userRole === 'Administrador'}
+          userName={userName}
+          onChanged={setClients}
+        />
+      )}
+
       {/* MODAL FORMULARIO (Crear / Editar) */}
       {isModalOpen && (
         <div 
@@ -1175,23 +1246,41 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
             <form onSubmit={handleSubmitForm} className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Título / Pieza:</label>
-                  <input type="text" value={partName} onChange={e => setPartName(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" required />
+                  <label htmlFor="wo-folio" className="block text-xs font-bold text-slate-600 mb-1">
+                    Folio de la orden{editingId ? ':' : ' (opcional):'}
+                  </label>
+                  {editingId ? (
+                    <>
+                      <input id="wo-folio" type="text" value={folio} readOnly className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition bg-gray-50 font-mono text-muted" />
+                      <p className="mt-1.5 text-xs text-muted">El folio no se cambia después de crear la orden.</p>
+                    </>
+                  ) : (
+                    <>
+                      <input id="wo-folio" type="text" value={folio} maxLength={FOLIO_MAX_LENGTH} onChange={e => setFolio(e.target.value)} placeholder="Ej. Cotización 190" autoComplete="off" className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" />
+                      <p className="mt-1.5 text-xs text-muted">Si lo dejas vacío se genera solo (WO-1234).</p>
+                    </>
+                  )}
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Cliente:</label>
-                  <input type="text" value={client} onChange={e => setClient(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" required />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Tipo de Material:</label>
-                  <input type="text" placeholder="Ej. Acero 1045, Aluminio 6061" value={materialType} onChange={e => setMaterialType(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" required />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Cantidad de Piezas:</label>
-                  <input type="number" min="1" value={quantity} onChange={e => setQuantity(Number(e.target.value))} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" required />
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <label className="block text-xs font-bold text-slate-600">Cliente:</label>
+                    <button type="button" onClick={() => setIsClientsManagerOpen(true)} className="text-xs font-bold text-orange-700 hover:underline cursor-pointer">
+                      Clientes guardados
+                    </button>
+                  </div>
+                  <ClientPicker
+                    value={client}
+                    onChange={setClient}
+                    clients={clients}
+                    onSelect={handleSelectClient}
+                    phone={customerPhone}
+                    email={customerEmail}
+                    canManage={userRole === 'Administrador' || userRole === 'Operador'}
+                    busy={isSavingClient}
+                    onSaveNew={handleSaveNewClient}
+                    onUpdateContact={handleUpdateClientContact}
+                    inputClassName="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition"
+                  />
                 </div>
               </div>
 
@@ -1203,6 +1292,22 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">Correo Electrónico:</label>
                   <input type="email" placeholder="cliente@correo.com" value={customerEmail} onChange={e => setCustomerEmail(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Título / Pieza:</label>
+                <input type="text" value={partName} onChange={e => setPartName(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" required />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">Tipo de Material:</label>
+                  <input type="text" placeholder="Ej. Acero 1045, Aluminio 6061" value={materialType} onChange={e => setMaterialType(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" required />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">Cantidad de Piezas:</label>
+                  <input type="number" min="1" value={quantity} onChange={e => setQuantity(Number(e.target.value))} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" required />
                 </div>
               </div>
 
@@ -1228,12 +1333,41 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">Operadores Asignados (Ctrl+Clic para varios):</label>
-                <select multiple value={assignedOperators} onChange={handleOperatorSelection} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 h-20 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition">
-                  {dbOperators.map(op => (
-                    <option key={op} value={op}>{op}</option>
-                  ))}
-                </select>
+                <div className="mb-1 flex items-baseline justify-between gap-2">
+                  <span id="wo-operators-label" className="block text-xs font-bold text-slate-600">Operadores asignados (toca para marcar uno o varios):</span>
+                  {assignedOperators.length > 0 && (
+                    <span className="shrink-0 whitespace-nowrap text-xs font-bold text-muted">{assignedOperators.length} {assignedOperators.length === 1 ? 'marcado' : 'marcados'}</span>
+                  )}
+                </div>
+                {(() => {
+                  // Incluye asignados que ya no están en la lista (ej. cuenta dada de baja) para poder quitarlos
+                  const options = [...dbOperators, ...assignedOperators.filter(op => !dbOperators.includes(op))];
+                  if (options.length === 0) {
+                    return <p className="rounded-lg border border-dashed border-gray-300 p-3 text-sm text-muted">No hay operadores registrados. Dalos de alta en Control.</p>;
+                  }
+                  return (
+                    <div role="group" aria-labelledby="wo-operators-label" className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:grid-cols-3">
+                      {options.map(op => {
+                        const checked = assignedOperators.includes(op);
+                        return (
+                          <label
+                            key={op}
+                            className={`flex min-h-11 cursor-pointer select-none items-center gap-2.5 rounded-lg border px-3 py-2 text-sm font-bold transition ${checked ? 'border-orange-500 bg-orange-50 text-ink' : 'border-gray-300 bg-white text-slate-700 hover:bg-soft'}`}
+                          >
+                            <input type="checkbox" checked={checked} onChange={() => toggleOperator(op)} className="sr-only peer" />
+                            <span
+                              aria-hidden="true"
+                              className={`grid size-5 shrink-0 place-items-center rounded-[5px] border-2 transition peer-focus-visible:ring-2 peer-focus-visible:ring-orange-500/50 ${checked ? 'border-orange-600 bg-orange-600 text-white' : 'border-gray-300 bg-white'}`}
+                            >
+                              {checked && <Check className="size-3.5" strokeWidth={3} />}
+                            </span>
+                            <span className="min-w-0 truncate">{op}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
 
               <div>

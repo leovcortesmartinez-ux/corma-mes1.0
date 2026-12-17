@@ -257,9 +257,9 @@ export const CommandPalette = ({
         key: `order-${o.id}`,
         group: 'Órdenes de trabajo',
         label: o.partName,
-        hint: `${o.id} · ${o.client} · ${o.status}`,
+        hint: `${o.folio} · ${o.client} · ${o.status}`,
         icon: ClipboardList,
-        haystack: normalize(`${o.id} ${o.partName} ${o.client} ${o.materialType} ${o.status} ${o.assignedOperators.join(' ')}`),
+        haystack: normalize(`${o.id} ${o.folio} ${o.partName} ${o.client} ${o.materialType} ${o.status} ${o.assignedOperators.join(' ')}`),
         run: () => onOpenOrder(o)
       }));
 

@@ -45,6 +45,16 @@ service cloud.firestore {
       allow read: if isMember();
       allow write: if hasRole(['Administrador', 'Operador']);
     }
+    // Catálogo de clientes (lo usa el formulario de órdenes). El id sale del
+    // nombre, así que no hay dos clientes iguales. Solo el Administrador borra.
+    match /clients/{id} {
+      allow read: if isMember();
+      allow create, update: if hasRole(['Administrador', 'Operador'])
+                            && request.resource.data.name is string
+                            && request.resource.data.name.size() > 0
+                            && request.resource.data.name.size() <= 120;
+      allow delete: if hasRole(['Administrador']);
+    }
     match /activeLoans/{id} {
       allow read: if isMember();
       allow write: if hasRole(['Administrador', 'Operador']);

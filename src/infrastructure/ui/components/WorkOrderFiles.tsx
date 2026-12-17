@@ -253,7 +253,7 @@ export const WorkOrderFilesModal = ({ order, canEdit, userName, onClose, onChang
             Planos y notas
           </h2>
           <p className="mt-0.5 truncate text-sm text-muted">
-            <span className="font-bold text-ink">{order.partName}</span> · <span className="font-mono">{order.id}</span>
+            <span className="font-bold text-ink">{order.partName}</span> · <span className="font-mono">{order.folio}</span>
           </p>
         </div>
 
