@@ -563,6 +563,23 @@
   border: 1px solid rgb(238 106 31 / 0.3);
   background: linear-gradient(to right, rgb(238 106 31 / 0.14), rgb(139 92 246 / 0.1));
 }
+/* Al abrir el menú el ancho crece; los textos no se acomodan en varias líneas
+   mientras tanto: se quedan en una sola línea, se recortan y aparecen suave */
+.sidebar-shell :is(button, div, span, kbd) {
+  white-space: nowrap;
+}
+.sidebar-shell button:not(.corma-toggle),
+.sidebar-shell .sidebar-label {
+  overflow: hidden;
+}
+.sidebar-shell .sidebar-label {
+  animation: sidebarLabelIn 0.3s ease-out 0.08s backwards;
+}
+@keyframes sidebarLabelIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 /* Botones del menú: escala que calcula el efecto dock (--dock-scale) */
 .sidebar-item {
   transform: scale(var(--dock-scale, 1));
@@ -675,7 +692,8 @@
   .ui-liquid-option {
     transition: none;
   }
-  .ui-swap {
+  .ui-swap,
+  .sidebar-shell .sidebar-label {
     animation: none;
   }
 }
