@@ -14,7 +14,7 @@ import {
 } from '../../../domain/entities/WorkOrderRoute';
 import { FirestoreWorkOrderRepository } from '../../../adapters/repositories/FirestoreWorkOrderRepository';
 import { describeFirestoreError } from '../../services/firestoreErrors';
-import cormaLogo from '../../../Images/CORMA_logo2.png';
+import { CormaLogo } from './CormaLogo';
 
 interface WorkOrderTravelerProps {
   order: WorkOrder;
@@ -243,7 +243,7 @@ export const WorkOrderTraveler = ({ order, onClose, canEdit = false, onRouteSave
       >
         {/* Encabezado */}
         <header className="flex items-start gap-4 border-b-2 border-ink pb-4">
-          <img src={cormaLogo} alt="CORMA" className="h-auto w-14 object-contain" />
+          <CormaLogo className="w-14 shrink-0" />
           <div className="min-w-0 flex-1">
             <div className="text-[11px] font-bold leading-tight text-muted">
               Mecanizados Metálicos Industriales Corma S.A. de C.V.

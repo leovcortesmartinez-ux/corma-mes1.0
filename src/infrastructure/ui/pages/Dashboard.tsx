@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react';
 import {
   LayoutDashboard,
   SquareKanban,
@@ -10,12 +10,11 @@ import {
   Menu,
   X,
   Search,
-  PanelLeftClose,
-  PanelLeftOpen,
   type LucideProps
 } from 'lucide-react';
 import { User } from '../../../domain/entities/User';
-import cormaLogo from '../../../Images/CORMA_logo2.png';
+import { CormaMark } from '../components/CormaLogo';
+import { revealFromPoint, useSlidingIndicator } from '../components/Motion';
 import { FirestoreInventoryRepository } from '../../../adapters/repositories/FirestoreInventoryRepository';
 import { FirestoreWorkOrderRepository } from '../../../adapters/repositories/FirestoreWorkOrderRepository';
 import { FirestoreLoanRepository } from '../../../adapters/repositories/FirestoreLoanRepository';
@@ -323,6 +322,12 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
     return () => window.removeEventListener('keydown', onKey);
   }, [menuOpen]);
 
+  // Pestaña activa que se desliza (menú de escritorio y menú desplegable del teléfono)
+  const sideNavRef = useRef<HTMLElement>(null);
+  const drawerNavRef = useRef<HTMLElement>(null);
+  const sideTabRef = useSlidingIndicator(sideNavRef, '[aria-current="page"]', [activeTab, sidebarCollapsed, visibleMenu.length]);
+  const drawerTabRef = useSlidingIndicator(drawerNavRef, '[aria-current="page"]', [activeTab, visibleMenu.length]);
+
   const navButton = (item: MenuItem, compact = false) => {
     const isActive = activeTab === item.id;
     const Icon = item.icon;
@@ -330,14 +335,21 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
       <button
         key={item.id}
         type="button"
-        onClick={() => { setActiveTab(item.id); setMenuOpen(false); if (item.id === 'INVENTARIO') setInventorySearch(''); }}
+        onClick={e => {
+          // La sección nueva se descubre desde la altura del botón tocado
+          if (!isActive) {
+            const r = e.currentTarget.getBoundingClientRect();
+            revealFromPoint(scrollAreaRef.current, r.top + r.height / 2);
+          }
+          setActiveTab(item.id);
+          setMenuOpen(false);
+          if (item.id === 'INVENTARIO') setInventorySearch('');
+        }}
         aria-current={isActive ? 'page' : undefined}
         aria-label={compact ? item.label : undefined}
         title={`${item.label} (${viewShortcutLabel(VIEW_SHORTCUTS[item.id])})`}
-        className={`group relative flex items-center gap-3 rounded-lg border text-left font-sans transition duration-200 ease-out-expo min-h-[52px] w-full text-base ${compact ? 'justify-center px-0' : 'px-4'} ${
-          isActive
-            ? 'border-orange-500/35 bg-gradient-to-r from-orange-500/[0.14] to-violet-500/[0.12] font-extrabold text-orange-700'
-            : 'border-transparent font-semibold text-ink hover:bg-soft'
+        className={`sidebar-item group relative z-[1] flex min-h-[52px] w-full items-center gap-3 rounded-lg text-left font-sans text-base ${compact ? 'sidebar-item--compact justify-center px-0' : 'px-4'} ${
+          isActive ? 'font-extrabold text-orange-700' : 'font-semibold text-ink'
         }`}
       >
         <Icon className="size-5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
@@ -366,27 +378,24 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
           sidebarCollapsed ? 'w-[84px] px-3' : 'w-64 px-4'
         }`}
       >
-        <div className={`flex items-center gap-3 ${sidebarCollapsed ? 'flex-col px-0' : 'px-2'}`}>
-          <img src={cormaLogo} alt="CORMA" className={`h-auto object-contain ${sidebarCollapsed ? 'w-10' : 'w-12'}`} />
-          {!sidebarCollapsed && (
-            <div className="flex-1 leading-tight">
-              <div className="text-lg font-extrabold tracking-tight">CORMA</div>
-              <div className="text-xs font-bold tracking-[0.08em] text-muted">SISTEMA MES</div>
-            </div>
-          )}
+        <div className={`flex items-center gap-3 ${sidebarCollapsed ? 'justify-center px-0' : 'px-1'}`}>
+          {/* El logo es el botón de colapsar: al pasar el cursor se transforma en el ícono */}
           <button
             type="button"
             onClick={toggleSidebar}
             aria-label={sidebarCollapsed ? 'Expandir menú lateral' : 'Colapsar menú lateral'}
+            aria-expanded={!sidebarCollapsed}
             title={sidebarCollapsed ? 'Expandir menú' : 'Colapsar menú'}
-            className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-soft hover:text-ink"
+            className="corma-toggle grid h-12 w-14 shrink-0 place-items-center rounded-xl text-ink transition-colors duration-200 hover:bg-soft focus-visible:bg-soft"
           >
-            {sidebarCollapsed ? (
-              <PanelLeftOpen className="size-5" strokeWidth={1.9} aria-hidden="true" />
-            ) : (
-              <PanelLeftClose className="size-5" strokeWidth={1.9} aria-hidden="true" />
-            )}
+            <CormaMark className="w-11" toggle={sidebarCollapsed ? 'open' : 'close'} />
           </button>
+          {!sidebarCollapsed && (
+            <div className="min-w-0 flex-1 leading-tight">
+              <div className="text-lg font-extrabold tracking-tight">CORMA</div>
+              <div className="text-xs font-bold tracking-[0.08em] text-muted">SISTEMA MES</div>
+            </div>
+          )}
         </div>
 
         {sidebarCollapsed ? (
@@ -403,7 +412,13 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
           searchButton
         )}
 
-        <nav aria-label="Menú principal" className="-mt-3 flex flex-col gap-1.5">
+        <nav
+          ref={sideNavRef}
+          aria-label="Menú principal"
+          className="relative -mt-3 flex flex-col gap-1.5"
+          style={{ '--tab-bleed': sidebarCollapsed ? '13px' : '17px' } as CSSProperties}
+        >
+          <span ref={sideTabRef} className="sidebar-tab sidebar-tab--attached" aria-hidden="true" />
           {visibleMenu.map(item => navButton(item, sidebarCollapsed))}
         </nav>
 
@@ -469,7 +484,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
           >
             <Search className="size-5" strokeWidth={2} aria-hidden="true" />
           </button>
-          <img src={cormaLogo} alt="CORMA" className="h-auto w-9 object-contain" />
+          <CormaMark className="w-10" title="CORMA" />
         </div>
 
         {/* MENÚ DESPLEGABLE (tableta vertical y teléfono) */}
@@ -489,7 +504,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
             className={`absolute inset-y-0 left-0 flex w-[82%] max-w-[300px] flex-col gap-6 bg-white px-4 py-5 shadow-lg transition-transform duration-300 ease-out-expo ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}
           >
             <div className="flex items-center gap-3 px-2">
-              <img src={cormaLogo} alt="CORMA" className="h-auto w-11 object-contain" />
+              <CormaMark className="w-12" title="CORMA" />
               <div className="flex-1 leading-tight">
                 <div className="text-lg font-extrabold tracking-tight">CORMA</div>
                 <div className="text-xs font-bold tracking-[0.08em] text-muted">SISTEMA MES</div>
@@ -504,7 +519,8 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
               </button>
             </div>
             {searchButton}
-            <nav aria-label="Menú principal" className="-mt-3 flex flex-col gap-1.5">
+            <nav ref={drawerNavRef} aria-label="Menú principal" className="relative -mt-3 flex flex-col gap-1.5">
+              <span ref={drawerTabRef} className="sidebar-tab sidebar-tab--pill" aria-hidden="true" />
               {visibleMenu.map(item => navButton(item))}
             </nav>
             <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">

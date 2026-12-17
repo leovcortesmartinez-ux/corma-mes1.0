@@ -432,3 +432,155 @@
     transition: none;
   }
 }
+
+/* ───────── Logo CORMA (SVG) ─────────
+   La placa es el rectángulo del ícono de panel inclinado en perspectiva.
+   Dentro de .corma-toggle, al pasar el cursor (o enfocar con teclado) se
+   endereza, pierde el azul y aparece la línea y la flecha del ícono. */
+.corma-mark {
+  overflow: visible;
+}
+.corma-mark__plate {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  transform: matrix(1.1806, -0.6019, 0.715, 0.6, -36.98, 48.7);
+  transition: transform 0.5s var(--ease-out-expo);
+}
+.corma-mark__face {
+  fill: #2b9fda;
+  stroke: currentColor;
+  stroke-opacity: 0;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  rx: 0;
+  transition: fill 0.35s ease, stroke-opacity 0.3s ease, rx 0.5s var(--ease-out-expo);
+}
+.corma-mark__edge {
+  transition: opacity 0.25s ease;
+}
+.corma-mark__c {
+  transform-box: view-box;
+  transform-origin: 60px 38.75px;
+  transition: transform 0.4s var(--ease-out-expo), opacity 0.25s ease;
+}
+.corma-mark__icon {
+  stroke-width: 2px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.corma-mark__chevron {
+  transform-box: view-box;
+  transform: translateX(-4px);
+  transition: transform 0.45s var(--ease-out-expo);
+}
+.corma-toggle:is(:hover, :focus-visible) .corma-mark__plate {
+  transform: none;
+}
+.corma-toggle:is(:hover, :focus-visible) .corma-mark__face {
+  fill: rgb(255 255 255 / 0);
+  stroke-opacity: 1;
+  rx: 10px;
+}
+.corma-toggle:is(:hover, :focus-visible) .corma-mark__edge {
+  opacity: 0;
+}
+.corma-toggle:is(:hover, :focus-visible) .corma-mark__c {
+  transform: scale(0.3);
+  opacity: 0;
+}
+.corma-toggle:is(:hover, :focus-visible) .corma-mark__icon {
+  opacity: 1;
+  transition-delay: 0.12s;
+}
+.corma-toggle:is(:hover, :focus-visible) .corma-mark__chevron {
+  transform: none;
+}
+
+/* ───────── Menú lateral ─────────
+   Pestaña activa: una sola pieza que se desliza (y se estira) hasta el botón
+   elegido. En escritorio tiene el color del fondo del contenido y llega hasta
+   el borde del menú, con esquinas cóncavas, para verse "unida" a la página. */
+.sidebar-tab {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  will-change: transform, height;
+}
+.sidebar-tab--attached {
+  right: calc(-1 * var(--tab-bleed, 17px));
+  background: var(--color-canvas);
+  border: 1px solid var(--color-line);
+  border-right: 0;
+  border-radius: 14px 0 0 14px;
+  box-shadow: -6px 4px 14px -10px rgb(28 23 20 / 0.18);
+}
+.sidebar-tab--attached::before,
+.sidebar-tab--attached::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  width: 14px;
+  height: 14px;
+}
+.sidebar-tab--attached::before {
+  bottom: calc(100% + 1px);
+  background: radial-gradient(circle at 0 0, transparent 13px, var(--color-line) 13px, var(--color-line) 14px, var(--color-canvas) 14.5px);
+}
+.sidebar-tab--attached::after {
+  top: calc(100% + 1px);
+  background: radial-gradient(circle at 0 100%, transparent 13px, var(--color-line) 13px, var(--color-line) 14px, var(--color-canvas) 14.5px);
+}
+.sidebar-tab--pill {
+  right: 0;
+  border-radius: 12px;
+  border: 1px solid rgb(238 106 31 / 0.3);
+  background: linear-gradient(to right, rgb(238 106 31 / 0.14), rgb(139 92 246 / 0.1));
+}
+/* Botones del menú: crecen con un pequeño rebote al pasar el cursor */
+.sidebar-item {
+  transform-origin: left center;
+  transition:
+    transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.25s ease;
+}
+.sidebar-item--compact {
+  transform-origin: center;
+}
+@media (hover: hover) {
+  .sidebar-item:not([aria-current='page']):hover {
+    transform: scale(1.045);
+    background: var(--color-soft);
+    box-shadow: 0 6px 16px -12px rgb(28 23 20 / 0.35);
+  }
+  .sidebar-item:hover > svg {
+    transform: translateX(1px) scale(1.08);
+  }
+}
+.sidebar-item > svg {
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.sidebar-item:active {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .corma-mark__plate,
+  .corma-mark__face,
+  .corma-mark__edge,
+  .corma-mark__c,
+  .corma-mark__icon,
+  .corma-mark__chevron,
+  .sidebar-item,
+  .sidebar-item > svg {
+    transition: none;
+  }
+  .sidebar-item:not([aria-current='page']):hover,
+  .sidebar-item:hover > svg,
+  .sidebar-item:active {
+    transform: none;
+  }
+}
