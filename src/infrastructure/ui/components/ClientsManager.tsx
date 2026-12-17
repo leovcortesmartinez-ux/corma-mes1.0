@@ -176,7 +176,7 @@ export const ClientsManager = ({ onClose, canEdit, canDelete, userName, onChange
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#1C1714]/45 p-4 backdrop-blur-xs animate-fadeIn"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#1C1714]/45 p-4 animate-fadeIn"
       onClick={() => { if (!isSaving) onClose(); }}
     >
       <div

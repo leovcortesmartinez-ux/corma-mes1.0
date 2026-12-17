@@ -26,6 +26,7 @@ import { FloatingBarSlot, GrowBar, MobileCollapse, revealDelay } from '../compon
 import { ModalCloseButton } from '../components/ModalCloseButton';
 import { Select } from '../components/Select';
 import { ContextMenu } from '../components/ContextMenu';
+import { NumberInput } from '../components/NumberInput';
 
 const inventoryRepository = new FirestoreInventoryRepository();
 const loanRepository = new FirestoreLoanRepository();
@@ -975,7 +976,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
 
       {/* MODAL: REGISTRO / EDICIÓN */}
       {(isAddModalOpen || isEditModalOpen) && (
-        <div className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => { setIsAddModalOpen(false); setIsEditModalOpen(false); }}>
+        <div className="fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => { setIsAddModalOpen(false); setIsEditModalOpen(false); }}>
           <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92dvh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <ModalCloseButton />
             <div className="ui-modal-head p-5 border-b border-gray-100"><h3 className="text-lg font-extrabold text-ink">{isEditModalOpen ? 'Editar Artículo' : 'Registrar en Inventario'}</h3></div>
@@ -1011,12 +1012,11 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
                   <div className="flex gap-4">
                     <div className="flex-1">
                       <label className="block text-xs font-bold text-slate-700 mb-1">Cantidad</label>
-                      <input
-                        type="number"
+                      <NumberInput
                         required
-                        min="0"
+                        min={0}
                         value={formQuantity}
-                        onChange={e => handleQuantityChange(Number(e.target.value))}
+                        onValueChange={handleQuantityChange}
                         className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                       />
                     </div>
@@ -1026,7 +1026,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
                     </div>
                     <div className="flex-1">
                       <label className="block text-xs font-bold text-slate-700 mb-1">Mínimo</label>
-                      <input type="number" required min="0" value={formMinStock} onChange={e => setFormMinStock(Number(e.target.value))} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500" />
+                      <NumberInput required min={0} value={formMinStock} onValueChange={setFormMinStock} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500" />
                     </div>
                   </div>
 
@@ -1044,15 +1044,12 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
                             <div key={idx} className="flex items-center justify-between bg-white border border-gray-200 rounded px-2.5 py-1.5">
                               <span className="text-xs font-bold text-slate-600">Pieza #{idx + 1}:</span>
                               <div className="flex items-center gap-1">
-                                <input
-                                  type="number"
-                                  min="1"
-                                  max="100"
+                                <NumberInput
+                                  min={1}
+                                  max={100}
                                   value={uLife}
-                                  onChange={e => {
-                                    const val = Math.max(1, Math.min(100, Number(e.target.value) || 1));
-                                    setFormUnitLives(prev => prev.map((v, i) => (i === idx ? val : v)));
-                                  }}
+                                  aria-label={`Vida útil de la pieza ${idx + 1}`}
+                                  onValueChange={val => setFormUnitLives(prev => prev.map((v, i) => (i === idx ? val : v)))}
                                   className="w-16 border border-gray-300 rounded px-1.5 py-0.5 text-xs font-extrabold text-center"
                                 />
                                 <span className="text-xs font-bold text-slate-500">%</span>
@@ -1077,7 +1074,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
 
       {/* MODAL DE ELIMINACIÓN */}
       {isDeleteModalOpen && (
-        <div className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsDeleteModalOpen(false)}>
+        <div className="fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsDeleteModalOpen(false)}>
           <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-7 text-center overflow-hidden animate-scaleUp max-h-[92dvh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <ModalCloseButton />
             <h3 className="text-lg font-extrabold text-slate-900 mb-2">¿Eliminar Registro?</h3>
@@ -1099,7 +1096,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
 
       {/* MODAL: PRESTAR */}
       {isLoanModalOpen && selectedItem && (
-        <div className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsLoanModalOpen(false)}>
+        <div className="fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsLoanModalOpen(false)}>
           <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92dvh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <ModalCloseButton />
             <div className="ui-modal-head p-5 border-b border-gray-100"><h3 className="text-lg font-extrabold text-ink">Check-Out de Herramienta</h3></div>
@@ -1147,7 +1144,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
 
       {/* MODAL: CONSUMIR */}
       {isConsumeModalOpen && selectedItem && (
-        <div className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsConsumeModalOpen(false)}>
+        <div className="fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsConsumeModalOpen(false)}>
           <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92dvh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <ModalCloseButton />
             <div className="ui-modal-head p-5 border-b border-gray-100"><h3 className="text-lg font-extrabold text-ink">Consumir Material</h3></div>
@@ -1162,7 +1159,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
                   {operators.map(op => <option key={op} value={op}>{op}</option>)}
                 </Select>
               </div>
-              <div><label className="block text-xs font-bold text-slate-700 mb-1">Cantidad a descontar:</label><input type="number" min="1" max={selectedItem.quantity} required value={consumeQuantity} onChange={e => setConsumeQuantity(Number(e.target.value))} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-bold" /></div>
+              <div><label className="block text-xs font-bold text-slate-700 mb-1">Cantidad a descontar:</label><NumberInput min={1} max={selectedItem.quantity} required value={consumeQuantity} onValueChange={setConsumeQuantity} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-bold" /></div>
               <div><label className="block text-xs font-bold text-slate-700 mb-1">Proyecto / O.T.:</label><input type="text" value={consumeProject} onChange={e => setConsumeProject(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500" /></div>
               <div className="flex justify-end gap-3 mt-4 pt-4 border-t border-gray-100">
                 <button type="button" onClick={() => setIsConsumeModalOpen(false)} className="min-h-11 px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-lg hover:bg-slate-200 transition text-sm cursor-pointer">Cancelar</button>
@@ -1180,7 +1177,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
         const projectedLife = returnStatus === 'rota' ? 0 : Math.max(0, currentUnitLife - clampedWear);
 
         return (
-          <div className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsReturnModalOpen(false)}>
+          <div className="fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-50 p-4 animate-fadeIn" onClick={() => setIsReturnModalOpen(false)}>
             <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp max-h-[92dvh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <ModalCloseButton />
               <div className="ui-modal-head p-5 border-b border-gray-100">
@@ -1220,12 +1217,12 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
                       <label className="text-xs font-bold text-slate-700">Desgaste en este uso (%):</label>
                       <div className="flex items-center gap-1.5">
                         <span className="text-xs font-extrabold text-red-600">-</span>
-                        <input
-                          type="number"
-                          min="0"
-                          max="100"
+                        <NumberInput
+                          min={0}
+                          max={100}
                           value={returnWear}
-                          onChange={e => setReturnWear(Math.max(0, Math.min(100, Number(e.target.value))))}
+                          aria-label="Desgaste en porcentaje"
+                          onValueChange={setReturnWear}
                           className="w-20 border border-gray-300 rounded-lg p-1.5 text-sm text-center font-extrabold bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
                         />
                         <span className="text-xs font-bold text-slate-500">%</span>

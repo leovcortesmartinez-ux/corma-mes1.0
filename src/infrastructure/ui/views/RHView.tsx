@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { db } from '../../../infrastructure/database/firebase';
-import { collection, getDocs, doc, updateDoc, setDoc, deleteDoc } from 'firebase/firestore';
+import { collection, getDocs, doc, updateDoc, setDoc, deleteDoc, runTransaction } from 'firebase/firestore';
 import { logSystemEvent } from '../../services/systemLogger';
-import { RefreshCw, Users } from 'lucide-react';
+import { RefreshCw, Users, Minus, Plus } from 'lucide-react';
 import { ToastBanner } from '../components/ToastBanner';
 import { SkeletonCards, LoadingLabel } from '../components/Skeleton';
 import { EmptyState } from '../components/EmptyState';
@@ -12,6 +12,19 @@ import { ModalCloseButton } from '../components/ModalCloseButton';
 import { DateRangePicker } from '../components/DateRangePicker';
 import { Select } from '../components/Select';
 import { DatePicker } from '../components/DatePicker';
+
+type TimeField = 'extraHours' | 'debtHours' | 'absencesCount';
+type TimeDraft = Partial<Record<TimeField, number>>;
+const TIME_FIELD_LABELS: Record<TimeField, string> = {
+  extraHours: 'Horas extra',
+  debtHours: 'Horas deuda',
+  absencesCount: 'Faltas'
+};
+const TIME_FIELDS: { field: TimeField; label: string; tone: string }[] = [
+  { field: 'extraHours', label: 'Horas Extra', tone: 'text-slate-900' },
+  { field: 'debtHours', label: 'Horas Deuda', tone: 'text-amber-700' },
+  { field: 'absencesCount', label: 'Faltas', tone: 'text-red-700' }
+];
 
 interface EmployeeHR {
   id: string;
@@ -237,28 +250,86 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
     loadData();
   }, []);
 
-  const updateHourField = async (empId: string, field: keyof EmployeeHR, newValue: number) => {
-    if (newValue < 0) return;
+  // --- CONTROL DE TIEMPO (horas extra, horas deuda y faltas) ---
+  // Los botones + / − solo cambian un borrador local. Nada se envía hasta que se
+  // pulsa "Guardar cambios": una sola escritura y un solo registro en el historial.
+  const [timeDrafts, setTimeDrafts] = useState<Record<string, TimeDraft>>({});
+  const [savingTimeFor, setSavingTimeFor] = useState<string | null>(null);
+
+  // Aviso del navegador si se intenta cerrar la pestaña con cambios sin guardar
+  const hasTimeDrafts = Object.keys(timeDrafts).length > 0;
+  useEffect(() => {
+    if (!hasTimeDrafts) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasTimeDrafts]);
+
+  const draftValue = (emp: EmployeeHR, field: TimeField) => timeDrafts[emp.id]?.[field] ?? emp[field];
+
+  const stepTimeField = (emp: EmployeeHR, field: TimeField, delta: number) => {
+    setTimeDrafts(prev => {
+      const current = prev[emp.id]?.[field] ?? emp[field];
+      const next = Math.max(0, current + delta);
+      const draft: TimeDraft = { ...prev[emp.id], [field]: next };
+      // Si regresó al valor guardado, ese campo deja de contar como cambio
+      if (next === emp[field]) delete draft[field];
+      const rest = { ...prev };
+      if (Object.keys(draft).length === 0) delete rest[emp.id];
+      else rest[emp.id] = draft;
+      return rest;
+    });
+  };
+
+  const discardTimeDraft = (empId: string) => {
+    setTimeDrafts(prev => {
+      const rest = { ...prev };
+      delete rest[empId];
+      return rest;
+    });
+  };
+
+  const saveTimeDraft = async (emp: EmployeeHR) => {
+    const draft = timeDrafts[emp.id];
+    if (!draft || savingTimeFor) return;
+    setSavingTimeFor(emp.id);
     try {
-      const emp = employees.find(e => e.id === empId);
-      setEmployees(prev => prev.map(e => (e.id === empId ? { ...e, [field]: newValue } : e)));
-      await updateDoc(doc(db, 'users', empId), { [field]: newValue });
+      // Transacción: se aplica la DIFERENCIA sobre el valor actual en la base,
+      // así no se pisan cambios hechos desde otro equipo mientras tanto.
+      const result = await runTransaction(db, async tx => {
+        const ref = doc(db, 'users', emp.id);
+        const snap = await tx.get(ref);
+        if (!snap.exists()) throw new Error('El empleado ya no existe.');
+        const data = snap.data();
+        const updates: Partial<Record<TimeField, number>> = {};
+        const changes: { field: TimeField; from: number; to: number }[] = [];
+        (Object.keys(draft) as TimeField[]).forEach(field => {
+          const delta = (draft[field] ?? emp[field]) - emp[field];
+          if (delta === 0) return;
+          const from = Number(data[field]) || 0;
+          const to = Math.max(0, from + delta);
+          if (to === from) return;
+          updates[field] = to;
+          changes.push({ field, from, to });
+        });
+        if (changes.length > 0) tx.update(ref, updates);
+        return { updates, changes };
+      });
 
-      const fieldLabels: Record<string, string> = {
-        extraHours: 'Horas Extra',
-        debtHours: 'Horas Deuda',
-        absencesCount: 'Faltas'
-      };
+      setEmployees(prev => prev.map(e => (e.id === emp.id ? { ...e, ...result.updates } : e)));
+      discardTimeDraft(emp.id);
 
-      await logSystemEvent(
-        'RH',
-        'CONTROL DE TIEMPO',
-        userName,
-        `Se actualizó ${fieldLabels[field] || field} de ${emp?.name || empId} a ${newValue}`
-      );
+      if (result.changes.length > 0) {
+        const detail = result.changes
+          .map(c => `${TIME_FIELD_LABELS[c.field]} ${c.from} → ${c.to}`)
+          .join(', ');
+        await logSystemEvent('RH', 'CONTROL DE TIEMPO', userName, `Control de tiempo de ${emp.name}: ${detail}`);
+        showToast('Cambios guardados', 'success');
+      }
     } catch (error: any) {
-      showToast('Error al actualizar horas', 'error');
-      loadData();
+      showToast(`No se pudieron guardar los cambios: ${error.message || 'error de conexión'}`, 'error');
+    } finally {
+      setSavingTimeFor(null);
     }
   };
 
@@ -539,6 +610,8 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
     const days = [];
     for (let i = 0; i < firstDay; i++) days.push(null);
     for (let i = 1; i <= daysInMonth; i++) days.push(new Date(year, month, i));
+    // Siempre 6 semanas: el panel no cambia de alto al cambiar de mes
+    while (days.length < 42) days.push(null);
 
     return days.map((day, index) => {
       if (!day) return <div key={`empty-${index}`} className="w-8 h-8"></div>;
@@ -705,63 +778,79 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                     </div>
                   </div>
 
-                  <div className="mb-4 grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-slate-50 p-3 min-[420px]:grid-cols-3 sm:flex sm:items-center sm:justify-between">
-                    <div className="text-center">
-                      <span className="block text-xs text-slate-500 font-bold mb-1.5">Horas Extra</span>
-                      <div className="flex items-center justify-between gap-1 overflow-hidden rounded-lg border border-gray-300 bg-white">
-                        <button
-                          className="size-11 text-lg text-slate-700 hover:bg-slate-100 font-bold cursor-pointer sm:size-8 sm:text-base"
-                          onClick={() => updateHourField(emp.id, 'extraHours', emp.extraHours - 1)}
-                        >
-                          -
-                        </button>
-                        <span className="w-8 text-center text-xs font-extrabold text-slate-900">{emp.extraHours}</span>
-                        <button
-                          className="size-11 text-lg text-slate-700 hover:bg-slate-100 font-bold cursor-pointer sm:size-8 sm:text-base"
-                          onClick={() => updateHourField(emp.id, 'extraHours', emp.extraHours + 1)}
-                        >
-                          +
-                        </button>
-                      </div>
+                  <div
+                    className={`mb-4 rounded-lg border bg-slate-50 p-3 transition-colors duration-200 ${
+                      timeDrafts[emp.id] ? 'border-orange-300' : 'border-gray-200'
+                    }`}
+                  >
+                    <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-3 sm:flex sm:items-center sm:justify-between">
+                      {TIME_FIELDS.map(({ field, label, tone }) => {
+                        const value = draftValue(emp, field);
+                        const changed = timeDrafts[emp.id]?.[field] !== undefined;
+                        return (
+                          <div key={field} className="text-center">
+                            <span className="block text-xs text-slate-500 font-bold mb-1.5">
+                              {label}
+                              {changed && (
+                                <span className="ml-1 font-extrabold text-orange-700" title={`Guardado: ${emp[field]}`}>
+                                  ({value - emp[field] > 0 ? '+' : ''}{value - emp[field]})
+                                </span>
+                              )}
+                            </span>
+                            <div className="flex items-center justify-between gap-1 overflow-hidden rounded-lg border border-gray-300 bg-white">
+                              <button
+                                type="button"
+                                aria-label={`Restar uno a ${label}`}
+                                disabled={value <= 0 || savingTimeFor === emp.id}
+                                className="grid size-11 place-items-center text-slate-700 hover:bg-slate-100 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 sm:size-8"
+                                onClick={() => stepTimeField(emp, field, -1)}
+                              >
+                                <Minus className="size-4" strokeWidth={2.4} aria-hidden="true" />
+                              </button>
+                              <span
+                                key={value}
+                                className={`ui-count-tick w-8 text-center text-xs font-extrabold tabular-nums ${changed ? 'text-orange-700' : tone}`}
+                              >
+                                {value}
+                              </span>
+                              <button
+                                type="button"
+                                aria-label={`Sumar uno a ${label}`}
+                                disabled={savingTimeFor === emp.id}
+                                className="grid size-11 place-items-center text-slate-700 hover:bg-slate-100 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 sm:size-8"
+                                onClick={() => stepTimeField(emp, field, 1)}
+                              >
+                                <Plus className="size-4" strokeWidth={2.4} aria-hidden="true" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
 
-                    <div className="text-center">
-                      <span className="block text-xs text-slate-500 font-bold mb-1.5">Horas Deuda</span>
-                      <div className="flex items-center justify-between gap-1 overflow-hidden rounded-lg border border-gray-300 bg-white">
-                        <button
-                          className="size-11 text-lg text-slate-700 hover:bg-slate-100 font-bold cursor-pointer sm:size-8 sm:text-base"
-                          onClick={() => updateHourField(emp.id, 'debtHours', emp.debtHours - 1)}
-                        >
-                          -
-                        </button>
-                        <span className="w-8 text-center text-xs font-extrabold text-amber-700">{emp.debtHours}</span>
-                        <button
-                          className="size-11 text-lg text-slate-700 hover:bg-slate-100 font-bold cursor-pointer sm:size-8 sm:text-base"
-                          onClick={() => updateHourField(emp.id, 'debtHours', emp.debtHours + 1)}
-                        >
-                          +
-                        </button>
+                    {timeDrafts[emp.id] && (
+                      <div className="ui-pop mt-3 flex flex-col gap-2 border-t border-orange-200 pt-3 sm:flex-row sm:items-center sm:justify-between" style={{ '--pop-origin': '50% 0%' } as React.CSSProperties}>
+                        <span className="text-xs font-bold text-orange-800">Cambios sin guardar</span>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => discardTimeDraft(emp.id)}
+                            disabled={savingTimeFor === emp.id}
+                            className="min-h-11 flex-1 rounded-lg border border-line bg-white px-3.5 text-sm font-bold text-ink hover:bg-soft disabled:opacity-60 sm:min-h-9 sm:flex-none"
+                          >
+                            Descartar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => saveTimeDraft(emp)}
+                            disabled={savingTimeFor === emp.id}
+                            className="min-h-11 flex-1 rounded-lg bg-orange-600 px-4 text-sm font-bold text-white hover:bg-orange-700 disabled:cursor-wait disabled:opacity-70 sm:min-h-9 sm:flex-none"
+                          >
+                            {savingTimeFor === emp.id ? 'Guardando…' : 'Guardar cambios'}
+                          </button>
+                        </div>
                       </div>
-                    </div>
-
-                    <div className="text-center">
-                      <span className="block text-xs text-slate-500 font-bold mb-1.5">Faltas</span>
-                      <div className="flex items-center justify-between gap-1 overflow-hidden rounded-lg border border-gray-300 bg-white">
-                        <button
-                          className="size-11 text-lg text-slate-700 hover:bg-slate-100 font-bold cursor-pointer sm:size-8 sm:text-base"
-                          onClick={() => updateHourField(emp.id, 'absencesCount', emp.absencesCount - 1)}
-                        >
-                          -
-                        </button>
-                        <span className="w-8 text-center text-xs font-extrabold text-red-700">{emp.absencesCount}</span>
-                        <button
-                          className="size-11 text-lg text-slate-700 hover:bg-slate-100 font-bold cursor-pointer sm:size-8 sm:text-base"
-                          onClick={() => updateHourField(emp.id, 'absencesCount', emp.absencesCount + 1)}
-                        >
-                          +
-                        </button>
-                      </div>
-                    </div>
+                    )}
                   </div>
 
                   <div className="flex gap-2">
@@ -915,7 +1004,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
       {/* MODAL 1: CONTRASEÑA PARA EL CORRECTOR */}
       {lockPromptEmp && (
         <div
-          className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn"
+          className="fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-50 p-4 animate-fadeIn"
           onClick={() => setLockPromptEmp(null)}
         >
           <div
@@ -964,7 +1053,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
       {/* MODAL 2: CORRECTOR DE VACACIONES */}
       {correctorEmp && (
         <div
-          className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn"
+          className="fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-50 p-4 animate-fadeIn"
           onClick={() => setCorrectorEmp(null)}
         >
           <div
@@ -1033,7 +1122,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
       {/* MODAL 3: ERROR DE SALDO AGOTADO */}
       {saldoErrorModal.isOpen && (
         <div
-          className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-[110] p-4 animate-fadeIn"
+          className="fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-[110] p-4 animate-fadeIn"
           onClick={() => setSaldoErrorModal({ isOpen: false, message: '' })}
         >
           <div
@@ -1057,7 +1146,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
       {/* MODAL 4: CONFIRMAR AUSENCIA TOMADA */}
       {confirmTakeModal && (
         <div
-          className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-[110] p-4 animate-fadeIn"
+          className="fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-[110] p-4 animate-fadeIn"
           onClick={() => setConfirmTakeModal(null)}
         >
           <div
@@ -1094,7 +1183,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
       {/* MODAL 5: ELIMINAR AUSENCIA */}
       {deleteAbsenceModal && (
         <div
-          className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-[110] p-4 animate-fadeIn"
+          className="fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-[110] p-4 animate-fadeIn"
           onClick={() => setDeleteAbsenceModal(null)}
         >
           <div
@@ -1129,7 +1218,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
       {/* MODAL 6: PROGRAMAR / EDITAR AUSENCIA */}
       {isScheduleModalOpen && (
         <div
-          className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn"
+          className="fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-50 p-4 animate-fadeIn"
           onClick={() => setIsScheduleModalOpen(false)}
         >
           <div
@@ -1203,7 +1292,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
       {/* MODAL 7: EXPEDIENTE DEL TRABAJADOR */}
       {isExpedienteModalOpen && activeExpediente && (
         <div
-          className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn"
+          className="fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-50 p-4 animate-fadeIn"
           onClick={() => setIsExpedienteModalOpen(false)}
         >
           <div
@@ -1424,7 +1513,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
       {/* MODAL 8: HISTORIAL DE AUSENCIAS POR EMPLEADO */}
       {isHistoryModalOpen && activeHistoryEmp && (
         <div
-          className="fixed inset-0 bg-[#1C1714]/45 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn"
+          className="fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-50 p-4 animate-fadeIn"
           onClick={() => setIsHistoryModalOpen(false)}
         >
           <div

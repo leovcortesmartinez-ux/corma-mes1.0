@@ -419,6 +419,17 @@
     transition: height 0.9s var(--ease-out-expo), width 0.9s var(--ease-out-expo);
     transition-delay: var(--reveal-delay, 0ms);
   }
+  /* Igual que .ui-grow pero solo con transform (sin recalcular el acomodo):
+     -x: barra horizontal que se desliza dentro de su pista (overflow-hidden)
+     -y: columna que crece desde abajo con scaleY */
+  .ui-grow-x,
+  .ui-grow-y {
+    transition: transform 0.9s var(--ease-out-expo), background-color 0.2s ease;
+    transition-delay: var(--reveal-delay, 0ms), 0ms;
+  }
+  .ui-grow-y {
+    transform-origin: 50% 100%;
+  }
   /* Máscara del pastel: se dibuja en sentido del reloj */
   .ui-pie-sweep {
     animation: uiPieSweep 0.9s var(--ease-out-expo) backwards;
@@ -430,7 +441,9 @@
   .ui-pie-sweep {
     animation: none;
   }
-  .ui-grow {
+  .ui-grow,
+  .ui-grow-x,
+  .ui-grow-y {
     transition: none;
   }
 }
@@ -678,8 +691,9 @@
   animation: uiSwap 0.4s var(--ease-out-expo) backwards;
 }
 @keyframes uiSwap {
-  from { opacity: 0; transform: translateY(6px); filter: blur(3px); }
-  to { opacity: 1; transform: none; filter: none; }
+  /* Solo transform/opacity: el desenfoque (filter) se recalculaba en cada cuadro */
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

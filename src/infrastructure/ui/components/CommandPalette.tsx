@@ -450,7 +450,7 @@ export const CommandPalette = ({
       <div
         ref={backdropRef}
         aria-hidden="true"
-        className="absolute inset-0 bg-[#1C1714]/25 sm:bg-[#1C1714]/45 sm:backdrop-blur-xs"
+        className="absolute inset-0 bg-[#1C1714]/25 sm:bg-[#1C1714]/45"
       />
       <div
         ref={dialogRef}

@@ -491,7 +491,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
       <div ref={contentColumnRef} className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[radial-gradient(900px_420px_at_20%_-80px,rgb(238_106_31/0.14),transparent_70%),radial-gradient(700px_380px_at_95%_0,rgb(139_92_246/0.08),transparent_70%)]">
         {/* Barra superior compacta (tableta vertical y teléfono). Va FUERA del área con scroll:
             así el rebote de iPhone al jalar hacia arriba no la despega ni deja ver el fondo. */}
-        <div className="relative z-30 flex shrink-0 items-center gap-3 border-b border-line bg-white/90 px-4 py-2.5 backdrop-blur lg:hidden">
+        <div className="relative z-30 flex shrink-0 items-center gap-3 border-b border-line bg-white px-4 py-2.5 lg:hidden">
           <button
             type="button"
             onClick={() => setMenuOpen(true)}

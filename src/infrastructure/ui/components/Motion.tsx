@@ -73,7 +73,15 @@ export const useMountedFlag = (trigger: unknown = null) => {
 /** Barra horizontal que crece desde 0 hasta `percent` al aparecer */
 export const GrowBar = ({ percent, className = '' }: { percent: number; className?: string }) => {
   const ready = useMountedFlag();
-  return <div className={`ui-grow h-full ${className}`} style={{ width: `${ready ? percent : 0}%` }} />;
+  // Se mueve con transform (GPU), no con width: no recalcula el acomodo de la página
+  // en cada cuadro. La pista que la contiene debe tener overflow-hidden.
+  const p = Math.max(0, Math.min(100, percent));
+  return (
+    <div
+      className={`ui-grow-x h-full w-full rounded-full ${className}`}
+      style={{ transform: `translateX(${ready ? p - 100 : -100}%)` }}
+    />
+  );
 };
 
 /**
@@ -319,7 +327,10 @@ export const revealFromPoint = (el: HTMLElement | null, clientY: number) => {
   const rect = el.getBoundingClientRect();
   const y = Math.max(0, Math.min(rect.height, clientY - rect.top));
   const radius = Math.hypot(rect.width, Math.max(y, rect.height - y)) + 40;
-  el.animate(
+  // Capa propia en la GPU solo mientras dura el efecto: el recorte circular se
+  // aplica a la capa ya pintada en lugar de volver a pintar toda la sección.
+  el.style.willChange = 'clip-path, opacity';
+  const anim = el.animate(
     [
       { clipPath: `circle(24px at 0px ${y}px)`, opacity: 0.5 },
       { clipPath: `circle(${radius}px at 0px ${y}px)`, opacity: 1 }
@@ -327,4 +338,7 @@ export const revealFromPoint = (el: HTMLElement | null, clientY: number) => {
     // Arranque suave para que se aprecie el círculo saliendo del botón
     { duration: 620, easing: 'cubic-bezier(0.55, 0, 0.25, 1)' }
   );
+  const release = () => { el.style.willChange = ''; };
+  anim.onfinish = release;
+  anim.oncancel = release;
 };

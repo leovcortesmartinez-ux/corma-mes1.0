@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { RefreshCw, X } from 'lucide-react';
-import { CormaLogo, CormaMark } from './infrastructure/ui/components/CormaLogo';
+import cormaLogo from './Images/CORMA_logo2.png';
 import { Dashboard } from './infrastructure/ui/pages/Dashboard';
 import { FirstSetupForm } from './infrastructure/ui/pages/FirstSetupForm';
 import { useSubmitLock } from './infrastructure/ui/hooks/useSubmitLock';
@@ -102,7 +102,7 @@ function App() {
     return (
       <div className="grid min-h-dvh place-items-center bg-canvas font-sans text-ink">
         <div className="flex flex-col items-center gap-4" role="status">
-          <CormaLogo className="w-16" title="Logo CORMA" />
+          <img src={cormaLogo} alt="Logo CORMA" className="h-auto w-16 object-contain" />
           <span className="inline-flex items-center gap-2 text-sm font-bold text-muted">
             <RefreshCw className="size-4 animate-spin" strokeWidth={2.2} aria-hidden="true" />
             Verificando sesión…
@@ -126,7 +126,7 @@ function App() {
         <div className="w-full max-w-md">
           {/* Marca visible en tableta y teléfono (el panel derecho se oculta) */}
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <CormaMark className="w-12" title="Logo CORMA" />
+            <img src={cormaLogo} alt="Logo CORMA" className="h-auto w-12 object-contain" />
             <div className="leading-tight">
               <div className="text-lg font-extrabold">CORMA</div>
               <div className="text-xs font-bold tracking-[0.08em] text-muted">SISTEMA MES</div>
@@ -337,7 +337,7 @@ function App() {
 
         <div className="my-10 flex flex-col items-center">
           <div className="mb-8 grid size-48 place-items-center rounded-full bg-white shadow-lg">
-            <CormaLogo className="w-32" title="Logo CORMA" />
+            <img src={cormaLogo} alt="Logo CORMA" className="h-auto w-32 object-contain" />
           </div>
           <h2 className="text-3xl font-extrabold tracking-tight">
             Control de planta

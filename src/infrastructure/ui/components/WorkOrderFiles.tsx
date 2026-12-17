@@ -457,7 +457,7 @@ export const WorkOrderFilesModal = ({ order, canEdit, userName, onClose, onChang
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1714]/45 p-4 backdrop-blur-xs animate-fadeIn" onClick={tryClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1714]/45 p-4 animate-fadeIn" onClick={tryClose}>
       <div
         className="relative w-full max-w-xl max-h-[92dvh] overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl animate-scaleUp sm:p-7"
         onClick={e => e.stopPropagation()}
