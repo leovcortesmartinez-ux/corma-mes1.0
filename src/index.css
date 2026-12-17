@@ -245,7 +245,7 @@
   }
 }
 
-/* ── Hoja de viajero (pantalla e impresión) ─────────────────────────── */
+/* ── Hoja de ruta (pantalla e impresión) ─────────────────────────── */
 @layer components {
   .traveler-h2 {
     margin-bottom: 0.5rem;
@@ -260,13 +260,48 @@
   .traveler-table td {
     border: 1px solid var(--color-slate-400);
     padding: 0.35rem 0.45rem;
-    height: 2rem;
+    vertical-align: middle;
   }
   .traveler-table th {
     background: var(--color-soft);
     font-weight: 800;
     font-size: 10px;
+    line-height: 1.2;
     text-transform: uppercase;
+  }
+  .traveler-table td {
+    height: 3.25rem;
+  }
+  /* Celdas de la ruta: en pantalla se escriben; al imprimir queda el texto */
+  .traveler-cell-input {
+    display: block;
+    width: 100%;
+    min-height: 2.5rem;
+    resize: none;
+    border-radius: 0.25rem;
+    background: transparent;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+    outline: none;
+  }
+  .traveler-cell-input:hover {
+    background: var(--color-soft);
+  }
+  .traveler-cell-input:focus {
+    background: var(--color-soft);
+    box-shadow: inset 0 0 0 2px var(--color-orange-400);
+  }
+  .traveler-cell-print {
+    display: none;
+  }
+  .traveler-cell-text,
+  .traveler-cell-print {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
   }
 }
 
@@ -318,18 +353,30 @@
     box-shadow: none !important;
     padding: 0 !important;
   }
-  .traveler-table {
-    min-width: 0 !important;
-  }
   .traveler-sheet > section {
     margin-top: 0.85rem !important;
   }
   .traveler-sheet > footer {
     margin-top: 0.85rem !important;
   }
-  .traveler-table th,
+  .traveler-sheet > .traveler-signs {
+    margin-top: 1.25rem !important;
+    break-inside: avoid;
+  }
+  .traveler-sign-space {
+    height: 4.25rem !important;
+  }
+  .traveler-table {
+    min-width: 0 !important;
+  }
   .traveler-table td {
-    height: 1.75rem;
+    height: 2.5rem;
+  }
+  .traveler-cell-input {
+    display: none !important;
+  }
+  .traveler-cell-print {
+    display: block !important;
   }
   .traveler-field,
   .traveler-table tr {

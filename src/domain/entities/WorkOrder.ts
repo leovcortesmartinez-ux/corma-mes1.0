@@ -1,4 +1,5 @@
 import type { WorkOrderAttachment } from './WorkOrderAttachment';
+import type { RouteStep } from './WorkOrderRoute';
 
 export type WorkOrderStatus = 'Pendiente' | 'Asignado' | 'Trabajando' | 'Inspección' | 'Terminada';
 export type Priority = 'Baja' | 'Media' | 'Alta' | 'Critica';
@@ -19,6 +20,8 @@ export class WorkOrder {
   public assignedOperators: string[];
   /** Planos y archivos adjuntos (se administran aparte, no los escribe save()) */
   public attachments: WorkOrderAttachment[] = [];
+  /** Hoja de ruta (operaciones); se guarda aparte con updateRoute(), no la escribe save() */
+  public route: RouteStep[] = [];
 
   constructor(
     id: string,

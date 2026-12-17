@@ -1,11 +1,13 @@
 import { WorkOrder, type WorkOrderStatus, type Priority } from '../../domain/entities/WorkOrder';
 import type { IWorkOrderRepository } from '../../application/interfaces/IWorkOrderRepository';
 import { db } from '../../infrastructure/database/firebase';
-import { collection, doc, setDoc, getDoc, getDocs, deleteDoc, runTransaction } from 'firebase/firestore';
+import { collection, doc, setDoc, getDoc, getDocs, deleteDoc, runTransaction, updateDoc } from 'firebase/firestore';
 import { parseAttachments, type WorkOrderAttachment } from '../../domain/entities/WorkOrderAttachment';
+import { parseRoute, type RouteStep } from '../../domain/entities/WorkOrderRoute';
 
 const withAttachments = (data: Record<string, unknown>, order: WorkOrder): WorkOrder => {
   order.attachments = parseAttachments(data.attachments);
+  order.route = parseRoute(data.route);
   return order;
 };
 
@@ -74,6 +76,14 @@ export class FirestoreWorkOrderRepository implements IWorkOrderRepository {
   public async delete(id: string): Promise<void> {
     const docRef = doc(db, 'workOrders', id);
     await deleteDoc(docRef);
+  }
+
+  /**
+   * Guarda la hoja de ruta de la orden. Solo toca el campo `route`
+   * (no hay contadores ni stock involucrados, así que basta un update).
+   */
+  public async updateRoute(orderId: string, route: RouteStep[]): Promise<void> {
+    await updateDoc(doc(db, 'workOrders', orderId), { route: parseRoute(route) });
   }
 
   /**
