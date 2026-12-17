@@ -12,6 +12,7 @@ import {
 } from '../productionFilters';
 import { isTypingOrModalOpen } from '../shortcuts';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
+import { Select } from './Select';
 
 interface ProductionFilterBarProps {
   filters: ProductionFilterState;
@@ -108,21 +109,20 @@ export const ProductionFilterBar = ({ filters, onChange, onClear, operators, sho
         </div>
 
         {/* Orden de las tarjetas */}
-        <label className="relative flex min-w-0 flex-1 items-center sm:flex-none">
-          <span className="sr-only">Ordenar tarjetas</span>
-          <ArrowDownUp className="pointer-events-none absolute left-2.5 size-4 sm:left-3 text-muted" strokeWidth={2.2} aria-hidden="true" />
-          <select
+        <div className="relative flex min-w-0 flex-1 items-center sm:flex-none">
+          <ArrowDownUp className="pointer-events-none absolute left-2.5 z-[1] size-4 sm:left-3 text-muted" strokeWidth={2.2} aria-hidden="true" />
+          <Select
             value={filters.sort}
             onChange={e => set('sort', e.target.value as ProductionSort)}
             title="Orden de las tarjetas dentro de cada columna"
-            className="ui-input w-full appearance-none pl-8 pr-6 font-bold max-sm:text-[13px] cursor-pointer sm:w-auto sm:pl-9 sm:pr-9"
+            aria-label="Ordenar tarjetas"
+            className="ui-input w-full pl-8 pr-2.5 font-bold max-sm:text-[13px] sm:w-auto sm:pl-9 sm:pr-3"
           >
             {SORT_OPTIONS.map(o => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-2 size-4 sm:right-3 text-muted" strokeWidth={2.2} aria-hidden="true" />
-        </label>
+          </Select>
+        </div>
 
         {/* Abrir / cerrar filtros */}
         <button

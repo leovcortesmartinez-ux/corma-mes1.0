@@ -24,6 +24,8 @@ import { describeFirestoreError } from '../../services/firestoreErrors';
 import { useCommandIntent } from '../commandIntents';
 import { FloatingBarSlot, GrowBar, MobileCollapse, revealDelay } from '../components/Motion';
 import { ModalCloseButton } from '../components/ModalCloseButton';
+import { Select } from '../components/Select';
+import { ContextMenu } from '../components/ContextMenu';
 
 const inventoryRepository = new FirestoreInventoryRepository();
 const loanRepository = new FirestoreLoanRepository();
@@ -644,16 +646,16 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
           </div>
           <div className="flex items-center gap-2">
             <label className="text-xs font-bold text-slate-700 uppercase">Categoría:</label>
-            <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} className="border border-gray-300 rounded-md min-h-11 px-3 py-2 focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition text-sm font-semibold text-slate-700 bg-white">
+            <Select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} className="border border-gray-300 rounded-md min-h-11 px-3 py-2 focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition text-sm font-semibold text-slate-700 bg-white">
               <option value="Todos">Todos</option>
               <option value="Herramientas">Herramientas</option>
               <option value="Materiales">Materiales</option>
               <option value="Máquinas">Máquinas</option>
-            </select>
+            </Select>
           </div>
         </div>
 
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+        <div className="ui-stagger-x grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           <button onClick={handleOpenEdit} disabled={!selectedItem} className={`min-h-11 px-3.5 py-1.5 rounded-lg text-sm font-bold transition justify-center inline-flex items-center ${selectedItem ? 'bg-white border border-line text-ink hover:bg-soft cursor-pointer' : 'bg-soft text-muted/60 cursor-not-allowed'}`}>
             Editar
           </button>
@@ -775,7 +777,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
                   return (
                     <tr 
                       key={item.id} 
-                      style={revealDelay(index, 25)}
+                      style={revealDelay(index)}
                       onClick={() => { 
                         setSelectedItemId(item.id); 
                         setSelectedLoanId(null);
@@ -845,7 +847,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
 
       {/* MENÚ CONTEXTUAL INVENTARIO */}
       {contextMenu && (
-        <div className="fixed bg-white border border-gray-200 shadow-xl rounded-md py-1 z-50 w-56 animate-fadeIn" style={{ top: contextMenu.y, left: contextMenu.x }} onClick={(e) => e.stopPropagation()}>
+        <ContextMenu key={`${contextMenu.x}-${contextMenu.y}`} x={contextMenu.x} y={contextMenu.y} className="z-50" onClick={(e) => e.stopPropagation()}>
           <button className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 transition cursor-pointer" onClick={() => { setContextMenu(null); resetForm(); setIsAddModalOpen(true); }}>Nuevo Registro</button>
           
           {selectedItem && (
@@ -865,7 +867,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
               <button className="min-h-11 w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 font-bold transition cursor-pointer" onClick={() => { setContextMenu(null); setIsDeleteModalOpen(true); }}>Eliminar Registro</button>
             </>
           )}
-        </div>
+        </ContextMenu>
       )}
 
       {/* MENÚ CONTEXTUAL PRÉSTAMOS */}
@@ -948,7 +950,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
                   return (
                     <tr 
                       key={loan.id} 
-                      style={revealDelay(index, 30)}
+                      style={revealDelay(index)}
                       onClick={() => {
                         setSelectedLoanId(loan.id);
                         setSelectedItemId(null);
@@ -981,9 +983,9 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
               <div className="flex gap-4">
                 <div className="flex-1">
                   <label className="block text-xs font-bold text-slate-700 mb-1">Categoría</label>
-                  <select value={formCategory} onChange={e => setFormCategory(e.target.value as ItemCategory)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium">
+                  <Select value={formCategory} onChange={e => setFormCategory(e.target.value as ItemCategory)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium">
                     <option value="Herramientas">Herramientas</option><option value="Materiales">Materiales</option><option value="Máquinas">Máquinas</option>
-                  </select>
+                  </Select>
                 </div>
                 <div className="flex-1">
                   <label className="block text-xs font-bold text-slate-700 mb-1">Código / Ref (Auto)</label>
@@ -995,14 +997,14 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
               {formCategory === 'Máquinas' ? (
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Estado de la Máquina</label>
-                  <select 
+                  <Select 
                     value={formMachineStatus} 
                     onChange={e => setFormMachineStatus(e.target.value as 'OPERATIVA' | 'PARADA')} 
                     className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium"
                   >
                     <option value="OPERATIVA">OPERATIVA</option>
                     <option value="PARADA">PARADA</option>
-                  </select>
+                  </Select>
                 </div>
               ) : (
                 <>
@@ -1113,7 +1115,7 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
               {selectedItem.unitLives.length > 1 && (
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Seleccionar Unidad a Prestar:</label>
-                  <select
+                  <Select
                     value={selectedUnitIndex}
                     onChange={e => setSelectedUnitIndex(Number(e.target.value))}
                     className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-bold"
@@ -1123,15 +1125,15 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
                         Unidad #{idx + 1} — Vida útil: {uLife}%
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               )}
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Operador Responsable</label>
-                <select value={loanOperator} onChange={e => setLoanOperator(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium">
+                <Select value={loanOperator} onChange={e => setLoanOperator(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium">
                   {operators.map(op => <option key={op} value={op}>{op}</option>)}
-                </select>
+                </Select>
               </div>
               <div><label className="block text-xs font-bold text-slate-700 mb-1">Notas / O.T.</label><textarea rows={3} value={loanNotes} onChange={e => setLoanNotes(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500" /></div>
               <div className="flex justify-end gap-3 mt-4 pt-4 border-t border-gray-100">
@@ -1156,9 +1158,9 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Operador:</label>
-                <select value={consumeOperator} onChange={e => setConsumeOperator(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium">
+                <Select value={consumeOperator} onChange={e => setConsumeOperator(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium">
                   {operators.map(op => <option key={op} value={op}>{op}</option>)}
-                </select>
+                </Select>
               </div>
               <div><label className="block text-xs font-bold text-slate-700 mb-1">Cantidad a descontar:</label><input type="number" min="1" max={selectedItem.quantity} required value={consumeQuantity} onChange={e => setConsumeQuantity(Number(e.target.value))} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-bold" /></div>
               <div><label className="block text-xs font-bold text-slate-700 mb-1">Proyecto / O.T.:</label><input type="text" value={consumeProject} onChange={e => setConsumeProject(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500" /></div>
@@ -1202,14 +1204,14 @@ export const InventarioView = ({ onAlertsLoaded, userName = '', initialSearch = 
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Estado</label>
-                  <select
+                  <Select
                     value={returnStatus}
                     onChange={e => setReturnStatus(e.target.value as 'ok' | 'rota')}
                     className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium"
                   >
                     <option value="ok">ok (Reintegrar a Stock si vida &gt; 0%)</option>
                     <option value="rota">rota (Dar de baja esta unidad)</option>
-                  </select>
+                  </Select>
                 </div>
 
                 {returnStatus === 'ok' && (

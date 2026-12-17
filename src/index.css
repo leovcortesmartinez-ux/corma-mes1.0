@@ -390,7 +390,8 @@
 
 /* ── Animaciones de entrada (al terminar de cargar) ─────────────────── */
 @keyframes uiReveal {
-  from { opacity: 0; transform: translateY(8px); }
+  /* Nunca desde escala 0: crece desde 0.95 */
+  from { opacity: 0; transform: translateY(8px) scale(0.95); }
   to { opacity: 1; transform: none; }
 }
 @keyframes uiFade {
@@ -404,6 +405,7 @@
 @layer components {
   /* Aparición suave; --reveal-delay escalona listas y tarjetas */
   .ui-reveal {
+    transform-origin: 50% 0%;
     animation: uiReveal 0.45s var(--ease-out-expo) backwards;
     animation-delay: var(--reveal-delay, 0ms);
   }
@@ -679,4 +681,327 @@
 /* En contorno, a tamaño de menú, solo se dibuja la "C" del frente (las tres juntas se empastan) */
 .corma-mark--outline .corma-mark__c path:not(:last-child) {
   display: none;
+}
+
+/* ───────── Menús con origen (dropdowns, menú de clic derecho) ─────────
+   Crecen desde el punto que los abrió (--pop-origin: la flechita del
+   selector o el lugar del clic derecho). Arrancan en escala 0.95, nunca en 0.
+   Sus elementos entran en cascada con --reveal-delay (50 ms entre cada uno). */
+@keyframes uiPopIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes uiPopOut {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(0.95); }
+}
+@keyframes uiItemIn {
+  from { opacity: 0; transform: translateY(-4px) scale(0.95); }
+  to { opacity: 1; transform: none; }
+}
+.ui-pop {
+  transform-origin: var(--pop-origin, 0% 0%);
+  animation: uiPopIn 0.2s var(--ease-out-expo) backwards;
+}
+.ui-pop[data-closing] {
+  animation: uiPopOut 0.15s ease-in forwards;
+  pointer-events: none;
+}
+.ui-pop-item {
+  transform-origin: 50% 0%;
+  animation: uiItemIn 0.2s var(--ease-out-expo) backwards;
+  animation-delay: var(--reveal-delay, 0ms);
+}
+
+/* Botón del selector propio: mismo tamaño que el campo que reemplaza */
+.ui-select-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+.ui-select-trigger:focus-visible {
+  outline: none;
+  border-color: var(--color-orange-500);
+  box-shadow: 0 0 0 3px rgb(238 106 31 / 0.25);
+}
+.ui-select-trigger[aria-expanded='true'] {
+  border-color: var(--color-orange-500);
+  box-shadow: 0 0 0 3px rgb(238 106 31 / 0.18);
+}
+.ui-select-trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.ui-select-chevron {
+  transition: transform 0.2s var(--ease-out-expo);
+}
+
+/* Lista del selector: redondeada, flotante y con vidrio suave */
+.ui-select-menu {
+  position: fixed;
+  z-index: 400;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border-radius: 16px;
+  border: 1px solid var(--color-line);
+  background: rgb(255 255 255 / 0.96);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: 0 1px 2px rgb(60 30 10 / 0.06), 0 16px 40px rgb(60 30 10 / 0.16);
+  outline: none;
+}
+.ui-select-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-ink);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+@media (pointer: coarse) {
+  .ui-select-option {
+    min-height: 44px;
+  }
+}
+.ui-select-option[data-active] {
+  background: var(--color-orange-50);
+  color: var(--color-orange-800);
+}
+.ui-select-option[aria-selected='true'] {
+  font-weight: 800;
+}
+.ui-select-option[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* Menú de clic derecho: crece desde el punto del clic */
+.ui-context-menu {
+  position: fixed;
+  width: 14rem;
+  padding: 6px;
+  border-radius: 16px;
+  border: 1px solid var(--color-line);
+  background: rgb(255 255 255 / 0.96);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: 0 1px 2px rgb(60 30 10 / 0.06), 0 16px 40px rgb(60 30 10 / 0.16);
+}
+.ui-context-menu > * {
+  border-radius: 10px;
+  animation: uiItemIn 0.2s var(--ease-out-expo) backwards;
+  transform-origin: 50% 0%;
+}
+.ui-context-menu > :nth-child(2) { animation-delay: 50ms; }
+.ui-context-menu > :nth-child(3) { animation-delay: 100ms; }
+.ui-context-menu > :nth-child(4) { animation-delay: 150ms; }
+.ui-context-menu > :nth-child(5) { animation-delay: 200ms; }
+.ui-context-menu > :nth-child(6) { animation-delay: 250ms; }
+.ui-context-menu > :nth-child(n + 7) { animation-delay: 300ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-pop,
+  .ui-pop[data-closing],
+  .ui-pop-item,
+  .ui-context-menu > * {
+    animation: none;
+  }
+  .ui-select-chevron {
+    transition: none;
+  }
+}
+
+/* Cascada para listas sin índice a mano: cada hijo sale 50 ms después del anterior */
+.ui-stagger > * {
+  transform-origin: 50% 0%;
+  animation: uiReveal 0.4s var(--ease-out-expo) backwards;
+}
+.ui-stagger > :nth-child(2) { animation-delay: 50ms; }
+.ui-stagger > :nth-child(3) { animation-delay: 100ms; }
+.ui-stagger > :nth-child(4) { animation-delay: 150ms; }
+.ui-stagger > :nth-child(5) { animation-delay: 200ms; }
+.ui-stagger > :nth-child(6) { animation-delay: 250ms; }
+.ui-stagger > :nth-child(7) { animation-delay: 300ms; }
+.ui-stagger > :nth-child(8) { animation-delay: 350ms; }
+.ui-stagger > :nth-child(9) { animation-delay: 400ms; }
+.ui-stagger > :nth-child(10) { animation-delay: 450ms; }
+.ui-stagger > :nth-child(n + 11) { animation-delay: 500ms; }
+@media (prefers-reduced-motion: reduce) {
+  .ui-stagger > * {
+    animation: none;
+  }
+}
+
+/* ───────── Píldora para adjuntar archivos ─────────
+   Reposo → (arrastrar: se infla y se marca) → el archivo cae dentro y la
+   barra se llena → se pone verde con palomita → se encoge a "Listo/Subido"
+   → esa píldora hace morph a la fila del archivo (ver morphIntoRows). */
+.ui-upload {
+  position: relative;
+  width: 100%;
+  min-height: 64px;
+  border-radius: 999px;
+  border: 1.5px solid var(--color-line);
+  background: color-mix(in srgb, var(--color-soft) 70%, white);
+  transition:
+    width 0.38s var(--ease-out-expo),
+    min-height 0.38s var(--ease-out-expo),
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    transform 0.3s cubic-bezier(0.34, 1.5, 0.5, 1),
+    box-shadow 0.3s ease;
+}
+.ui-upload:hover:not([data-phase='chip']):not([data-phase='check']) {
+  border-color: var(--color-orange-300);
+  background: white;
+}
+.ui-upload[data-over] {
+  border-style: dashed;
+  border-color: var(--color-orange-500);
+  background: var(--color-orange-50);
+  transform: scale(1.02);
+  box-shadow: 0 10px 28px rgb(238 106 31 / 0.16);
+}
+.ui-upload[data-phase='check'],
+.ui-upload[data-phase='chip'] {
+  border-color: #15803d;
+}
+.ui-upload[data-phase='chip'] {
+  width: 8.5rem;
+  min-height: 44px;
+}
+.ui-upload-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #d1fae5;
+  clip-path: inset(0 calc(100% - var(--upload-fill, 0%)) 0 0 round 999px);
+  transition: clip-path 0.7s cubic-bezier(0.65, 0, 0.35, 1), background-color 0.25s ease;
+  pointer-events: none;
+}
+.ui-upload[data-phase='check'] .ui-upload-fill,
+.ui-upload[data-phase='chip'] .ui-upload-fill {
+  background: #15803d;
+}
+/* Al regresar a reposo la barra se vacía al instante (no "se regresa") */
+.ui-upload[data-phase='idle'] .ui-upload-fill {
+  transition: none;
+}
+.ui-upload-percent {
+  position: absolute;
+  right: 18px;
+  bottom: calc(100% + 4px);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.ui-upload-face {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-height: inherit;
+  border-radius: inherit;
+  cursor: pointer;
+}
+.ui-upload-face:disabled {
+  cursor: default;
+}
+.ui-upload-face:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(238 106 31 / 0.3);
+}
+.ui-upload-layer {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 8px 20px 8px 8px;
+  opacity: 0;
+  transform: scale(0.95);
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.3s var(--ease-out-expo);
+}
+.ui-upload[data-phase='idle'] .ui-upload-layer--idle,
+.ui-upload[data-phase='filling'] .ui-upload-layer--filling,
+.ui-upload[data-phase='check'] .ui-upload-layer--check,
+.ui-upload[data-phase='chip'] .ui-upload-layer--chip {
+  opacity: 1;
+  transform: none;
+}
+.ui-upload-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--color-orange-50);
+  color: var(--color-orange-600);
+  transition: transform 0.3s cubic-bezier(0.34, 1.5, 0.5, 1);
+}
+.ui-upload[data-over] .ui-upload-icon {
+  transform: translateY(-2px) scale(1.06);
+}
+/* El archivo "cae" dentro de la píldora */
+.ui-upload-file {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: 14px;
+}
+.ui-upload[data-phase='filling'] .ui-upload-file {
+  animation: uiFileDrop 0.45s cubic-bezier(0.34, 1.4, 0.5, 1) backwards;
+}
+@keyframes uiFileDrop {
+  from { opacity: 0; transform: translateY(-18px) rotate(-8deg) scale(0.95); }
+  to { opacity: 1; transform: none; }
+}
+.ui-upload-layer--check,
+.ui-upload-layer--chip {
+  justify-content: center;
+  padding: 8px 14px;
+  color: white;
+  font-size: 14px;
+  font-weight: 800;
+  gap: 6px;
+}
+.ui-upload[data-phase='check'] .ui-upload-check {
+  animation: uiCheckPop 0.4s cubic-bezier(0.34, 1.6, 0.5, 1) backwards;
+}
+@keyframes uiCheckPop {
+  from { opacity: 0; transform: scale(0.95) rotate(-12deg); }
+  to { opacity: 1; transform: none; }
+}
+/* Copia flotante que viaja de la píldora a la fila del archivo */
+.ui-upload-ghost {
+  position: fixed;
+  z-index: 500;
+  pointer-events: none;
+  border: 1px solid var(--color-line);
+  box-shadow: 0 12px 30px rgb(60 30 10 / 0.14);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-upload,
+  .ui-upload-fill,
+  .ui-upload-layer,
+  .ui-upload-icon {
+    transition: none;
+  }
+  .ui-upload[data-phase] .ui-upload-file,
+  .ui-upload[data-phase] .ui-upload-check {
+    animation: none;
+  }
 }

@@ -4,6 +4,7 @@ import { CormaLogo, CormaMark } from './infrastructure/ui/components/CormaLogo';
 import { Dashboard } from './infrastructure/ui/pages/Dashboard';
 import { FirstSetupForm } from './infrastructure/ui/pages/FirstSetupForm';
 import { useSubmitLock } from './infrastructure/ui/hooks/useSubmitLock';
+import { useGlobalMotion } from './infrastructure/ui/hooks/useGlobalMotion';
 import {
   authErrorMessage,
   forgetRecentUser,
@@ -21,6 +22,8 @@ import { fetchSetupStatus } from './infrastructure/auth/accountsApi';
 import { normalizeUsername } from './domain/accountIdentity';
 
 function App() {
+  // Brillo desde el clic en botones y ventanas que crecen desde el botón que las abre
+  useGlobalMotion();
   const [session, setSession] = useState<SessionState>({ status: 'checking' });
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');

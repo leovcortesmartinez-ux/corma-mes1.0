@@ -43,6 +43,9 @@ import { ModalCloseButton } from '../components/ModalCloseButton';
 import { FilePicker, FileRow, WorkOrderFilesModal, attachmentDetail, pickValidFiles } from '../components/WorkOrderFiles';
 import { ATTACHMENT_MAX_PER_ORDER, formatFileSize, type WorkOrderAttachment } from '../../../domain/entities/WorkOrderAttachment';
 import { deleteAttachmentFiles, openAttachment, uploadAttachment } from '../../services/attachmentsApi';
+import { Select } from '../components/Select';
+import { DatePicker } from '../components/DatePicker';
+import { ContextMenu } from '../components/ContextMenu';
 import { ProductionFilterBar } from '../components/ProductionFilterBar';
 import {
   DEFAULT_PRODUCTION_FILTERS,
@@ -210,6 +213,8 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   const [isClientsManagerOpen, setIsClientsManagerOpen] = useState(false);
   // Planos y archivos: los nuevos se suben al guardar; los quitados se borran al guardar
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  /** La animación de agregar archivo está corriendo: se espera a que termine para guardar */
+  const [attaching, setAttaching] = useState(false);
   const [removedAttachmentIds, setRemovedAttachmentIds] = useState<string[]>([]);
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
   const [filesOrderId, setFilesOrderId] = useState<string | null>(null);
@@ -914,9 +919,11 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
     >
       {/* MENÚ CONTEXTUAL */}
       {contextMenu && (
-        <div 
-          className="fixed bg-white border border-gray-200 shadow-xl rounded-md py-1 z-[150] w-56 animate-fadeIn" 
-          style={{ top: contextMenu.y, left: contextMenu.x }} 
+        <ContextMenu
+          key={`${contextMenu.x}-${contextMenu.y}`}
+          x={contextMenu.x}
+          y={contextMenu.y}
+          className="z-[150]"
           onClick={(e) => e.stopPropagation()}
         >
           {userRole === 'Administrador' && (
@@ -981,7 +988,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
               )}
             </>
           )}
-        </div>
+        </ContextMenu>
       )}
       
       {/* NOTIFICACIÓN TOAST */}
@@ -1008,7 +1015,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         </button>
         <span className="mr-1 hidden text-sm font-extrabold text-muted sm:inline">Acciones</span>
 
-        <MobileCollapse open={actionsOpen} outerClassName="col-span-2" className="grid grid-cols-2 gap-2 pt-1">
+        <MobileCollapse open={actionsOpen} outerClassName="col-span-2" className="ui-stagger-x grid grid-cols-2 gap-2 pt-1">
         
         <HoldToConfirmButton
           onConfirm={handleRevertPhase}
@@ -1242,7 +1249,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                   </div>
                 )}
                 {columnOrders.map((wo, index) => (
-                  <div key={wo.id} className="ui-reveal" style={revealDelay(index, 60)}>
+                  <div key={wo.id} className="ui-reveal" style={revealDelay(index)}>
                     <DraggableCard id={wo.id} disabled={!canActOn(wo) || isSubmitting}>
                       {renderCard(wo)}
                     </DraggableCard>
@@ -1378,16 +1385,16 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">Fecha de Entrega:</label>
-                  <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" required />
+                  <DatePicker value={dueDate} onChange={setDueDate} aria-label="Fecha de entrega" minYear={new Date().getFullYear() - 2} maxYear={new Date().getFullYear() + 5} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white" required />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">Prioridad:</label>
-                  <select value={priority} onChange={e => setPriority(e.target.value as Priority)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition bg-white">
+                  <Select value={priority} onChange={e => setPriority(e.target.value as Priority)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition bg-white">
                     <option value="Baja">Baja</option>
                     <option value="Media">Media</option>
                     <option value="Alta">Alta</option>
                     <option value="Critica">Crítica</option>
-                  </select>
+                  </Select>
                 </div>
               </div>
 
@@ -1435,7 +1442,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                   <span className="text-xs font-bold text-muted">{keptAttachmentCount + pendingFiles.length} de {ATTACHMENT_MAX_PER_ORDER}</span>
                 </div>
                 {(keptAttachmentCount > 0 || pendingFiles.length > 0) && (
-                  <ul className="mb-2 space-y-2">
+                  <ul className="ui-stagger mb-2 space-y-2">
                     {editingAttachments.filter(a => !removedAttachmentIds.includes(a.id)).map(att => (
                       <FileRow
                         key={att.id}
@@ -1467,6 +1474,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                 )}
                 <FilePicker
                   onFiles={handleAddPendingFiles}
+                  onBusyChange={setAttaching}
                   disabled={isSubmitting}
                   remaining={ATTACHMENT_MAX_PER_ORDER - keptAttachmentCount - pendingFiles.length}
                 />
@@ -1479,7 +1487,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                 <button type="button" onClick={closeModal} className="min-h-11 px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-lg transition cursor-pointer">
                   Cancelar
                 </button>
-                <button type="submit" disabled={isSubmitting} className="min-h-11 px-6 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm rounded-lg shadow transition cursor-pointer disabled:opacity-60 disabled:cursor-wait">
+                <button type="submit" disabled={isSubmitting || attaching} className="min-h-11 px-6 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm rounded-lg shadow transition cursor-pointer disabled:opacity-60 disabled:cursor-wait">
                   {isSubmitting ? 'Guardando…' : editingId ? 'Actualizar Trabajo' : 'Guardar Trabajo'}
                 </button>
               </div>
@@ -1602,7 +1610,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
 
                     return (
                       <div key={idx} className="flex items-center gap-2 bg-white border border-gray-200 p-2 rounded">
-                        <select
+                        <Select
                           value={entry.toolId}
                           onChange={e => handleUpdateToolWearRow(idx, 'toolId', e.target.value)}
                           className="flex-1 min-w-0 border border-gray-300 rounded px-2 py-1 text-xs font-semibold text-slate-800 bg-slate-50 outline-none"
@@ -1612,7 +1620,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                               {t.code} - {t.description} (Vida: {t.lifePercentage ?? 100}%)
                             </option>
                           ))}
-                        </select>
+                        </Select>
 
                         <div className="flex items-center gap-1 shrink-0" title={`Quedará en ${projectedLife}%`}>
                           <span className="text-xs font-bold text-red-600">-</span>
