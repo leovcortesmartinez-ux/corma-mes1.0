@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { User } from '../../../domain/entities/User';
 import { CormaMark } from '../components/CormaLogo';
-import { revealFromPoint, useDockMagnify, useSlidingIndicator } from '../components/Motion';
+import { prefersReducedMotion, revealFromPoint, useDockMagnify, useSlidingIndicator } from '../components/Motion';
 import { FirestoreInventoryRepository } from '../../../adapters/repositories/FirestoreInventoryRepository';
 import { FirestoreWorkOrderRepository } from '../../../adapters/repositories/FirestoreWorkOrderRepository';
 import { FirestoreLoanRepository } from '../../../adapters/repositories/FirestoreLoanRepository';
@@ -102,17 +102,32 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
       return false;
     }
   });
+  // Mientras el menú cambia de ancho, el contenido conserva el ancho final desde
+  // el primer cuadro y solo se desliza: así las tarjetas no se reacomodan en
+  // cada cuadro de la animación (eso se veía como brincos).
+  const contentColumnRef = useRef<HTMLDivElement>(null);
+  const contentFreezeTimer = useRef<number | undefined>(undefined);
   const toggleSidebar = () => {
-    setSidebarCollapsed(prev => {
-      const next = !prev;
-      try {
-        localStorage.setItem('corma.sidebarCollapsed', next ? '1' : '0');
-      } catch {
-        /* almacenamiento no disponible: solo se pierde la preferencia */
-      }
-      return next;
-    });
+    const next = !sidebarCollapsed;
+    const column = contentColumnRef.current;
+    if (column && !prefersReducedMotion()) {
+      const finalWidth = window.innerWidth - (next ? 84 : 256);
+      column.style.flex = 'none';
+      column.style.width = `${finalWidth}px`;
+      window.clearTimeout(contentFreezeTimer.current);
+      contentFreezeTimer.current = window.setTimeout(() => {
+        column.style.flex = '';
+        column.style.width = '';
+      }, 340);
+    }
+    setSidebarCollapsed(next);
+    try {
+      localStorage.setItem('corma.sidebarCollapsed', next ? '1' : '0');
+    } catch {
+      /* almacenamiento no disponible: solo se pierde la preferencia */
+    }
   };
+  useEffect(() => () => window.clearTimeout(contentFreezeTimer.current), []);
 
   // Ctrl + K (o Cmd + K) abre la búsqueda rápida desde cualquier pantalla
   useEffect(() => {
@@ -462,7 +477,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
       </aside>
 
       {/* CONTENIDO PRINCIPAL */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[radial-gradient(900px_420px_at_20%_-80px,rgb(238_106_31/0.14),transparent_70%),radial-gradient(700px_380px_at_95%_0,rgb(139_92_246/0.08),transparent_70%)]">
+      <div ref={contentColumnRef} className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[radial-gradient(900px_420px_at_20%_-80px,rgb(238_106_31/0.14),transparent_70%),radial-gradient(700px_380px_at_95%_0,rgb(139_92_246/0.08),transparent_70%)]">
         {/* Barra superior compacta (tableta vertical y teléfono). Va FUERA del área con scroll:
             así el rebote de iPhone al jalar hacia arriba no la despega ni deja ver el fondo. */}
         <div className="relative z-30 flex shrink-0 items-center gap-3 border-b border-line bg-white/90 px-4 py-2.5 backdrop-blur lg:hidden">
