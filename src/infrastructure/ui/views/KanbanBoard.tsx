@@ -24,6 +24,7 @@ import { FirestoreClientRepository } from '../../../adapters/repositories/Firest
 import { ClientExistsError, type Client } from '../../../domain/entities/Client';
 import { FOLIO_MAX_LENGTH } from '../../../domain/workOrderFolio';
 import { ClientPicker } from '../components/ClientPicker';
+import { ClientsManager } from '../components/ClientsManager';
 import { logSystemEvent } from '../../services/systemLogger';
 import { finishWorkOrder } from '../../services/inventoryOperations';
 import { countUrgentOrders } from '../badgeCounts';
@@ -186,6 +187,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   // Catálogo de clientes guardados (se recarga al abrir el formulario)
   const [clients, setClients] = useState<Client[]>([]);
   const [isSavingClient, setIsSavingClient] = useState(false);
+  const [isClientsManagerOpen, setIsClientsManagerOpen] = useState(false);
   // Planos y archivos: los nuevos se suben al guardar; los quitados se borran al guardar
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [removedAttachmentIds, setRemovedAttachmentIds] = useState<string[]>([]);
@@ -1216,6 +1218,16 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         </button>
       )}
 
+      {isClientsManagerOpen && (
+        <ClientsManager
+          onClose={() => setIsClientsManagerOpen(false)}
+          canEdit={userRole === 'Administrador'}
+          canDelete={userRole === 'Administrador'}
+          userName={userName}
+          onChanged={setClients}
+        />
+      )}
+
       {/* MODAL FORMULARIO (Crear / Editar) */}
       {isModalOpen && (
         <div 
@@ -1250,7 +1262,12 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                   )}
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Cliente:</label>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <label className="block text-xs font-bold text-slate-600">Cliente:</label>
+                    <button type="button" onClick={() => setIsClientsManagerOpen(true)} className="text-xs font-bold text-orange-700 hover:underline cursor-pointer">
+                      Clientes guardados
+                    </button>
+                  </div>
                   <ClientPicker
                     value={client}
                     onChange={setClient}

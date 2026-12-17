@@ -1,4 +1,4 @@
-import { collection, doc, getDocs, runTransaction, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, runTransaction, updateDoc } from 'firebase/firestore';
 import { db } from '../../infrastructure/database/firebase';
 import type { IClientRepository } from '../../application/interfaces/IClientRepository';
 import {
@@ -47,5 +47,39 @@ export class FirestoreClientRepository implements IClientRepository {
       email: contact.email.trim(),
       updatedAt: Date.now()
     });
+  }
+
+  /**
+   * Edita nombre y contacto. Si el nombre cambia lo suficiente para cambiar el
+   * id (ej. "Acme" → "Acme Industrial"), en una sola transacción crea el
+   * documento nuevo y borra el viejo, revisando que el nombre nuevo no exista.
+   * Las órdenes ya creadas guardan su propia copia del nombre y no cambian.
+   */
+  public async update(id: string, data: Omit<Client, 'id'>): Promise<Client> {
+    const name = normalizeClientName(data.name);
+    const newId = clientIdFromName(name);
+    if (!newId) throw new Error('Escribe el nombre del cliente.');
+    const client: Client = { id: newId, name, phone: data.phone.trim(), email: data.email.trim() };
+    const oldRef = doc(db, CLIENTS, id);
+    const newRef = doc(db, CLIENTS, newId);
+    await runTransaction(db, async tx => {
+      const oldSnap = await tx.get(oldRef);
+      if (!oldSnap.exists()) throw new Error('Este cliente ya no existe. Actualiza la lista.');
+      const fields = { name: client.name, phone: client.phone, email: client.email, updatedAt: Date.now() };
+      if (newId === id) {
+        tx.update(oldRef, fields);
+        return;
+      }
+      const newSnap = await tx.get(newRef);
+      if (newSnap.exists()) throw new ClientExistsError(str(newSnap.data().name) || name);
+      tx.set(newRef, { ...fields, createdAt: oldSnap.data().createdAt ?? Date.now() });
+      tx.delete(oldRef);
+    });
+    return client;
+  }
+
+  /** Borra el cliente del catálogo. Las órdenes que ya lo usan no cambian. */
+  public async delete(id: string): Promise<void> {
+    await deleteDoc(doc(db, CLIENTS, id));
   }
 }

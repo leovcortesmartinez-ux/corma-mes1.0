@@ -5,7 +5,7 @@ import { callAccountsApi } from '../../auth/accountsApi';
 import { normalizeUsername, validatePassword, validateUsername } from '../../../domain/accountIdentity';
 import { useSubmitLock } from '../hooks/useSubmitLock';
 import { logSystemEvent } from '../../services/systemLogger';
-import { RefreshCw, UserPlus } from 'lucide-react';
+import { RefreshCw, UserPlus, UsersRound } from 'lucide-react';
 import { ToastBanner } from '../components/ToastBanner';
 import { SkeletonRows } from '../components/Skeleton';
 import { EmptyState } from '../components/EmptyState';
@@ -13,6 +13,7 @@ import { useCommandIntent } from '../commandIntents';
 import { revealDelay } from '../components/Motion';
 import { ModalCloseButton } from '../components/ModalCloseButton';
 import { StorageUsageCard } from '../components/StorageUsageCard';
+import { ClientsManager } from '../components/ClientsManager';
 
 const userRepository = new FirestoreUserRepository();
 
@@ -21,6 +22,7 @@ interface ControlViewProps {
 }
 
 export const ControlView = ({ userName = '' }: ControlViewProps) => {
+  const [isClientsOpen, setIsClientsOpen] = useState(false);
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -236,6 +238,27 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
 
       {/* ESPACIO DE PLANOS (Vercel Blob); Control solo lo ve el Administrador */}
       <StorageUsageCard />
+
+      {/* CATÁLOGO DE CLIENTES (se usa al crear órdenes en Producción) */}
+      <section className="mb-4 shrink-0 rounded-2xl border border-line bg-white p-4 shadow-sm flex flex-wrap items-center justify-between gap-3" onClick={e => e.stopPropagation()} aria-label="Clientes guardados">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-800">
+            <UsersRound className="size-4 text-orange-600" strokeWidth={2.2} aria-hidden="true" />
+            Clientes guardados
+          </h2>
+          <p className="mt-1 text-sm text-muted">Edita o borra los clientes que aparecen al crear una orden de trabajo.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsClientsOpen(true)}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line bg-white px-4 text-sm font-bold text-ink transition hover:bg-soft cursor-pointer"
+        >
+          Administrar clientes
+        </button>
+      </section>
+      {isClientsOpen && (
+        <ClientsManager onClose={() => setIsClientsOpen(false)} canEdit canDelete userName={userName} />
+      )}
 
       {/* TABLA PRINCIPAL DE USUARIOS */}
       <div className="rounded-2xl border border-line bg-white shadow-sm flex-1 flex flex-col overflow-hidden" onContextMenu={(e) => handleContextMenu(e)}>
