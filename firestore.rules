@@ -77,24 +77,33 @@ service cloud.firestore {
       allow write: if hasRole(['Administrador', 'RH']);
     }
 
-    // Historial: solo se agregan registros; nadie puede editarlos ni borrarlos
+    // Historial: solo se agregan registros; nadie los edita. Solo el
+    // Administrador los borra (Control → Control manual de datos).
     match /system_logs/{id} {
       allow read: if isMember();
       allow create: if isMember()
                     && request.resource.data.timestamp is number
                     && request.resource.data.module is string
                     && request.resource.data.action is string;
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if hasRole(['Administrador']);
     }
 
-    // Métricas por periodo y alertas de stock: se suman y se cierran, nunca se borran
+    // Métricas por periodo y alertas de stock: se suman y se cierran.
+    // Los ajustes manuales del Panel (campo "ajustes") y los borrados
+    // solo los hace el Administrador desde Control.
     match /metrics_monthly/{mes} {
-      allow read, create, update: if isMember();
-      allow delete: if false;
+      allow read: if isMember();
+      allow create: if isMember()
+                    && (!('ajustes' in request.resource.data) || hasRole(['Administrador']));
+      allow update: if isMember()
+                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['ajustes'])
+                        || hasRole(['Administrador']));
+      allow delete: if hasRole(['Administrador']);
     }
     match /stock_alerts/{id} {
       allow read, create, update: if isMember();
-      allow delete: if false;
+      allow delete: if hasRole(['Administrador']);
     }
 
     // Cualquier otra colección: bloqueada
