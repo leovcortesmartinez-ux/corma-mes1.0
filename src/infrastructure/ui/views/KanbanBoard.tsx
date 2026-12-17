@@ -1,4 +1,4 @@
-import { useState, useEffect, type ReactNode } from 'react';
+import { useState, useEffect, useMemo, type ReactNode } from 'react';
 import {
   DndContext,
   DragOverlay,
@@ -29,7 +29,7 @@ import { logSystemEvent } from '../../services/systemLogger';
 import { finishWorkOrder } from '../../services/inventoryOperations';
 import { countUrgentOrders } from '../badgeCounts';
 import { FirestoreLoanRepository } from '../../../adapters/repositories/FirestoreLoanRepository';
-import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Inbox, Paperclip, Pencil, Plus, Printer, RefreshCw, Trash2, TriangleAlert, UserRound } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Inbox, Paperclip, Pencil, Plus, Printer, RefreshCw, SearchX, Trash2, TriangleAlert, UserRound, X } from 'lucide-react';
 import { ToastBanner } from '../components/ToastBanner';
 import { SkeletonCards, LoadingLabel } from '../components/Skeleton';
 import { EmptyState } from '../components/EmptyState';
@@ -43,6 +43,29 @@ import { ModalCloseButton } from '../components/ModalCloseButton';
 import { FilePicker, FileRow, WorkOrderFilesModal, attachmentDetail, pickValidFiles } from '../components/WorkOrderFiles';
 import { ATTACHMENT_MAX_PER_ORDER, formatFileSize, type WorkOrderAttachment } from '../../../domain/entities/WorkOrderAttachment';
 import { deleteAttachmentFiles, openAttachment, uploadAttachment } from '../../services/attachmentsApi';
+import { Select } from '../components/Select';
+import { DatePicker } from '../components/DatePicker';
+import { ContextMenu } from '../components/ContextMenu';
+import { ProductionFilterBar } from '../components/ProductionFilterBar';
+import {
+  DEFAULT_PRODUCTION_FILTERS,
+  SORT_OPTIONS,
+  filterAndSortOrders,
+  hasActiveFilters,
+  type ProductionFilterState,
+  type ProductionSort
+} from '../productionFilters';
+
+// El orden elegido se recuerda en este equipo; los filtros empiezan limpios
+const SORT_STORAGE_KEY = 'corma.produccion.orden';
+const readSavedSort = (): ProductionSort => {
+  try {
+    const saved = localStorage.getItem(SORT_STORAGE_KEY);
+    return SORT_OPTIONS.some(o => o.value === saved) ? (saved as ProductionSort) : DEFAULT_PRODUCTION_FILTERS.sort;
+  } catch {
+    return DEFAULT_PRODUCTION_FILTERS.sort;
+  }
+};
 
 // Nombre de la acción real de cada etapa (botones de tableta)
 const NEXT_ACTION: Record<string, string> = {
@@ -190,9 +213,13 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   const [isClientsManagerOpen, setIsClientsManagerOpen] = useState(false);
   // Planos y archivos: los nuevos se suben al guardar; los quitados se borran al guardar
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  /** La animación de agregar archivo está corriendo: se espera a que termine para guardar */
+  const [attaching, setAttaching] = useState(false);
   const [removedAttachmentIds, setRemovedAttachmentIds] = useState<string[]>([]);
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
   const [filesOrderId, setFilesOrderId] = useState<string | null>(null);
+  // Búsqueda y filtros del tablero (solo en pantalla, no tocan Firestore)
+  const [filters, setFilters] = useState<ProductionFilterState>(() => ({ ...DEFAULT_PRODUCTION_FILTERS, sort: readSavedSort() }));
   
   const formatDateToMexican = (dateStr: string) => {
     if (!dateStr) return '';
@@ -694,27 +721,34 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   const editingAttachments = editingId ? workOrders.find(wo => wo.id === editingId)?.attachments ?? [] : [];
   const keptAttachmentCount = editingAttachments.filter(a => !removedAttachmentIds.includes(a.id)).length;
 
-  const getOrderScore = (wo: WorkOrder): number => {
-    const today = new Date().toISOString().split('T')[0];
-    const isDelayed = wo.dueDate && wo.dueDate < today && wo.status !== 'Inspección';
-    
-    if (isDelayed) return 100;
-
-    switch (wo.priority) {
-      case 'Critica': return 4;
-      case 'Alta': return 3;
-      case 'Media': return 2;
-      case 'Baja': return 1;
-      default: return 0;
-    }
-  };
-
   const columns = ['Pendiente', 'Asignado', 'Trabajando', 'Inspección'];
   const todayStr = new Date().toISOString().split('T')[0];
 
-  const activeOrders = workOrders
-    .filter(wo => wo.status !== 'Terminada')
-    .sort((a, b) => getOrderScore(b) - getOrderScore(a));
+  const activeOrders = useMemo(() => workOrders.filter(wo => wo.status !== 'Terminada'), [workOrders]);
+  const filtersOn = hasActiveFilters(filters);
+  const visibleOrders = useMemo(
+    () => filterAndSortOrders(activeOrders, filters, todayStr),
+    [activeOrders, filters, todayStr]
+  );
+  const filterOperators = useMemo(() => {
+    const names = new Set(dbOperators);
+    activeOrders.forEach(wo => wo.assignedOperators.forEach(op => names.add(op)));
+    return [...names].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+  }, [dbOperators, activeOrders]);
+
+  const changeFilters = (next: ProductionFilterState) => {
+    if (next.sort !== filters.sort) {
+      try { localStorage.setItem(SORT_STORAGE_KEY, next.sort); } catch { /* modo privado */ }
+    }
+    setFilters(next);
+  };
+  const clearFilters = () => setFilters(prev => ({ ...DEFAULT_PRODUCTION_FILTERS, sort: prev.sort }));
+
+  // Si la orden seleccionada queda oculta por un filtro, se quita la selección
+  // para no mover de etapa algo que no se ve en pantalla
+  useEffect(() => {
+    if (selectedId && !visibleOrders.some(wo => wo.id === selectedId)) setSelectedId(null);
+  }, [visibleOrders, selectedId]);
 
   const openNewOrder = () => {
     setEditingId(null); 
@@ -885,9 +919,11 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
     >
       {/* MENÚ CONTEXTUAL */}
       {contextMenu && (
-        <div 
-          className="fixed bg-white border border-gray-200 shadow-xl rounded-md py-1 z-[150] w-56 animate-fadeIn" 
-          style={{ top: contextMenu.y, left: contextMenu.x }} 
+        <ContextMenu
+          key={`${contextMenu.x}-${contextMenu.y}`}
+          x={contextMenu.x}
+          y={contextMenu.y}
+          className="z-[150]"
           onClick={(e) => e.stopPropagation()}
         >
           {userRole === 'Administrador' && (
@@ -952,7 +988,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
               )}
             </>
           )}
-        </div>
+        </ContextMenu>
       )}
       
       {/* NOTIFICACIÓN TOAST */}
@@ -979,7 +1015,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         </button>
         <span className="mr-1 hidden text-sm font-extrabold text-muted sm:inline">Acciones</span>
 
-        <MobileCollapse open={actionsOpen} outerClassName="col-span-2" className="grid grid-cols-2 gap-2 pt-1">
+        <MobileCollapse open={actionsOpen} outerClassName="col-span-2" className="ui-stagger-x grid grid-cols-2 gap-2 pt-1">
         
         <HoldToConfirmButton
           onConfirm={handleRevertPhase}
@@ -1100,6 +1136,18 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       </div>
       </FloatingBarSlot>
 
+      {/* BUSCAR, FILTRAR Y ORDENAR (no flota: se va con la página al bajar) */}
+      {!loadError && activeOrders.length > 0 && (
+        <ProductionFilterBar
+          filters={filters}
+          onChange={changeFilters}
+          onClear={clearFilters}
+          operators={filterOperators}
+          shownCount={visibleOrders.length}
+          totalCount={activeOrders.length}
+        />
+      )}
+
       {/* ERROR DE CARGA */}
       {loadError && (
         <div className="ui-card mb-4" onClick={e => e.stopPropagation()}>
@@ -1130,6 +1178,19 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         </div>
       )}
 
+      {/* NINGUNA ORDEN COINCIDE CON LA BÚSQUEDA */}
+      {!isLoading && !loadError && activeOrders.length > 0 && visibleOrders.length === 0 && (
+        <div className="ui-card mb-4" onClick={e => e.stopPropagation()}>
+          <EmptyState
+            icon={SearchX}
+            compact
+            title="Ninguna orden coincide con la búsqueda"
+            description="Revisa lo que escribiste o quita algún filtro para ver más órdenes."
+            actions={[{ label: 'Limpiar filtros', icon: X, onClick: clearFilters }]}
+          />
+        </div>
+      )}
+
       {isLoading && <LoadingLabel text="Cargando órdenes de producción" />}
 
       {/* TABLERO KANBAN (arrastrar y soltar entre columnas) */}
@@ -1139,8 +1200,9 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         onContextMenu={(e) => handleContextMenu(e)}
       >
         {columns.map(col => {
-          const columnOrders = activeOrders.filter(wo => (optimisticStatus[wo.id] ?? wo.status) === col);
+          const columnOrders = visibleOrders.filter(wo => (optimisticStatus[wo.id] ?? wo.status) === col);
           const count = columnOrders.length;
+          const columnTotal = filtersOn ? activeOrders.filter(wo => (optimisticStatus[wo.id] ?? wo.status) === col).length : count;
           const isCollapsed = !!collapsedColumns[col];
 
           return (
@@ -1162,7 +1224,11 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                 <span className={`size-2.5 shrink-0 rounded-full ${COLUMN_DOT[col]}`} aria-hidden="true"></span>
                 <h3 className="flex-1 text-[17px] font-extrabold text-ink">{col}</h3>
                 <span className="min-w-[30px] rounded-full bg-white px-2.5 py-0.5 text-center text-[13px] font-extrabold text-ink">
-                  {count}
+                  {filtersOn ? (
+                    <span title={`${count} de ${columnTotal} órdenes coinciden`}>
+                      {count}<span className="font-bold text-muted">/{columnTotal}</span>
+                    </span>
+                  ) : count}
                 </span>
                 <ChevronDown
                   className={`size-5 shrink-0 text-muted transition-transform sm:hidden ${isCollapsed ? '-rotate-90' : ''}`}
@@ -1174,16 +1240,16 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
               {/* -mx/-my + px/py: margen interno para que el borde y el halo de la tarjeta seleccionada no se corten */}
               <div className={`-mx-1.5 -mb-1.5 flex-1 space-y-3 overflow-y-auto px-1.5 pb-1.5 pt-0.5 ${isCollapsed ? 'max-sm:hidden' : ''}`}>
                 {isLoading && <SkeletonCards count={col === 'Pendiente' ? 3 : 2} />}
-                {!isLoading && count === 0 && activeOrders.length > 0 && (
+                {!isLoading && count === 0 && visibleOrders.length > 0 && (
                   <div className="flex flex-col items-center gap-1.5 rounded-xl border-2 border-dashed border-[#D9CEC5] px-3 py-6 text-center text-muted">
                     <Inbox className="size-5" strokeWidth={1.9} aria-hidden="true" />
                     <span className="text-[13px] font-semibold">
-                      {draggingId ? 'Suelta aquí la orden' : 'Sin órdenes en esta etapa'}
+                      {draggingId ? 'Suelta aquí la orden' : filtersOn ? 'Ninguna coincide en esta etapa' : 'Sin órdenes en esta etapa'}
                     </span>
                   </div>
                 )}
                 {columnOrders.map((wo, index) => (
-                  <div key={wo.id} className="ui-reveal" style={revealDelay(index, 60)}>
+                  <div key={wo.id} className="ui-reveal" style={revealDelay(index)}>
                     <DraggableCard id={wo.id} disabled={!canActOn(wo) || isSubmitting}>
                       {renderCard(wo)}
                     </DraggableCard>
@@ -1319,16 +1385,16 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">Fecha de Entrega:</label>
-                  <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" required />
+                  <DatePicker value={dueDate} onChange={setDueDate} aria-label="Fecha de entrega" minYear={new Date().getFullYear() - 2} maxYear={new Date().getFullYear() + 5} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white" required />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">Prioridad:</label>
-                  <select value={priority} onChange={e => setPriority(e.target.value as Priority)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition bg-white">
+                  <Select value={priority} onChange={e => setPriority(e.target.value as Priority)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition bg-white">
                     <option value="Baja">Baja</option>
                     <option value="Media">Media</option>
                     <option value="Alta">Alta</option>
                     <option value="Critica">Crítica</option>
-                  </select>
+                  </Select>
                 </div>
               </div>
 
@@ -1376,7 +1442,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                   <span className="text-xs font-bold text-muted">{keptAttachmentCount + pendingFiles.length} de {ATTACHMENT_MAX_PER_ORDER}</span>
                 </div>
                 {(keptAttachmentCount > 0 || pendingFiles.length > 0) && (
-                  <ul className="mb-2 space-y-2">
+                  <ul className="ui-stagger mb-2 space-y-2">
                     {editingAttachments.filter(a => !removedAttachmentIds.includes(a.id)).map(att => (
                       <FileRow
                         key={att.id}
@@ -1408,6 +1474,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                 )}
                 <FilePicker
                   onFiles={handleAddPendingFiles}
+                  onBusyChange={setAttaching}
                   disabled={isSubmitting}
                   remaining={ATTACHMENT_MAX_PER_ORDER - keptAttachmentCount - pendingFiles.length}
                 />
@@ -1420,7 +1487,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                 <button type="button" onClick={closeModal} className="min-h-11 px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-lg transition cursor-pointer">
                   Cancelar
                 </button>
-                <button type="submit" disabled={isSubmitting} className="min-h-11 px-6 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm rounded-lg shadow transition cursor-pointer disabled:opacity-60 disabled:cursor-wait">
+                <button type="submit" disabled={isSubmitting || attaching} className="min-h-11 px-6 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm rounded-lg shadow transition cursor-pointer disabled:opacity-60 disabled:cursor-wait">
                   {isSubmitting ? 'Guardando…' : editingId ? 'Actualizar Trabajo' : 'Guardar Trabajo'}
                 </button>
               </div>
@@ -1543,7 +1610,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
 
                     return (
                       <div key={idx} className="flex items-center gap-2 bg-white border border-gray-200 p-2 rounded">
-                        <select
+                        <Select
                           value={entry.toolId}
                           onChange={e => handleUpdateToolWearRow(idx, 'toolId', e.target.value)}
                           className="flex-1 min-w-0 border border-gray-300 rounded px-2 py-1 text-xs font-semibold text-slate-800 bg-slate-50 outline-none"
@@ -1553,7 +1620,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                               {t.code} - {t.description} (Vida: {t.lifePercentage ?? 100}%)
                             </option>
                           ))}
-                        </select>
+                        </Select>
 
                         <div className="flex items-center gap-1 shrink-0" title={`Quedará en ${projectedLife}%`}>
                           <span className="text-xs font-bold text-red-600">-</span>

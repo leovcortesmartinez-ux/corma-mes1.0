@@ -183,7 +183,7 @@ export const WorkOrderTraveler = ({ order, onClose, canEdit = false, onRouteSave
     >
       {/* Barra de herramientas (no se imprime) */}
       <div
-        className="no-print mx-auto mb-3 flex max-w-[816px] flex-wrap items-center gap-2 rounded-xl bg-white p-2.5 shadow-lg"
+        className="no-print mx-auto mb-3 flex max-w-[816px] flex-wrap items-center gap-2 rounded-xl bg-white p-2.5 shadow-lg animate-scaleUp"
         onClick={e => e.stopPropagation()}
       >
         <p className="hidden min-w-0 flex-1 px-2 text-sm font-extrabold sm:block">
@@ -238,7 +238,7 @@ export const WorkOrderTraveler = ({ order, onClose, canEdit = false, onRouteSave
 
       {/* Hoja tamaño carta */}
       <article
-        className="traveler-sheet mx-auto max-w-[816px] rounded-xl bg-white p-5 text-ink shadow-lg sm:p-9"
+        className="traveler-sheet mx-auto max-w-[816px] rounded-xl bg-white p-5 text-ink shadow-lg animate-scaleUp sm:p-9"
         onClick={e => e.stopPropagation()}
       >
         {/* Encabezado */}

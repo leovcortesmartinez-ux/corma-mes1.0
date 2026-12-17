@@ -65,6 +65,11 @@ interface DashboardProps {
   onLogout: () => void;
 }
 
+const centerOf = (el: HTMLElement) => {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+};
+
 const ViewSkeleton = () => (
   <div className="flex flex-col gap-4" aria-busy="true" aria-label="Cargando vista">
     <div className="ui-skeleton h-24 w-full" />
@@ -86,6 +91,8 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
 
   // Paleta de comandos, hoja de ruta y recarga de vistas
   const [paletteOpen, setPaletteOpen] = useState(false);
+  /** Centro del botón de buscar que abrió la búsqueda (la ventana sale desde ahí) */
+  const [paletteOrigin, setPaletteOrigin] = useState<{ x: number; y: number } | null>(null);
   const [paletteQuery, setPaletteQuery] = useState<{ text: string; n: number }>({ text: '', n: 0 });
   const [travelerOrder, setTravelerOrder] = useState<WorkOrder | null>(null);
   const [inventorySearch, setInventorySearch] = useState('');
@@ -135,6 +142,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setPaletteQuery(q => ({ text: '', n: q.n + 1 }));
+        setPaletteOrigin(null);
         setPaletteOpen(open => !open);
       }
     };
@@ -189,6 +197,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
         if (shortcut.intent) runIntent(shortcut.intent);
         else if (shortcut.refine) {
           setPaletteQuery(q => ({ text: shortcut.refine ?? '', n: q.n + 1 }));
+          setPaletteOrigin(null);
           setPaletteOpen(true);
         }
         return;
@@ -311,7 +320,8 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
   const searchButton = (
     <button
       type="button"
-      onClick={() => { setPaletteQuery(q => ({ text: '', n: q.n + 1 })); setPaletteOpen(true); setMenuOpen(false); }}
+      data-palette-origin
+      onClick={e => { setPaletteOrigin(centerOf(e.currentTarget)); setPaletteQuery(q => ({ text: '', n: q.n + 1 })); setPaletteOpen(true); setMenuOpen(false); }}
       className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-line bg-soft/70 px-3.5 text-left text-sm font-semibold text-muted transition hover:border-orange-300 hover:bg-white"
     >
       <Search className="size-[18px] shrink-0" strokeWidth={2} aria-hidden="true" />
@@ -424,7 +434,8 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
         {sidebarCollapsed ? (
           <button
             type="button"
-            onClick={() => setPaletteOpen(true)}
+            data-palette-origin
+            onClick={e => { setPaletteOrigin(centerOf(e.currentTarget)); setPaletteOpen(true); }}
             aria-label={`Buscar (${shortcutLabel})`}
             title={`Buscar (${shortcutLabel})`}
             className="-mt-2 grid min-h-11 w-full place-items-center rounded-lg border border-line bg-soft/70 text-muted transition hover:border-orange-300 hover:bg-white"
@@ -501,7 +512,8 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
           </div>
           <button
             type="button"
-            onClick={() => setPaletteOpen(true)}
+            data-palette-origin
+            onClick={e => { setPaletteOrigin(centerOf(e.currentTarget)); setPaletteOpen(true); }}
             aria-label="Buscar"
             className="grid size-11 place-items-center rounded-lg border border-line bg-white text-ink hover:bg-soft"
           >
@@ -623,6 +635,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
+        origin={paletteOrigin}
         views={paletteViews}
         canSeeInventory={canSee('INVENTARIO')}
         canSeePeople={canSee('RH') || canSee('CONTROL')}

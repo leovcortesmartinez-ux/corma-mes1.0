@@ -234,7 +234,7 @@ export const ClientsManager = ({ onClose, canEdit, canDelete, userName, onChange
             description={clients.length ? 'Prueba con otra búsqueda.' : 'Da de alta el primero con "Nuevo cliente" o desde el formulario de una orden.'}
           />
         ) : (
-          <ul className="space-y-2">
+          <ul className="ui-stagger space-y-2">
             {shown.map(c =>
               editing === c.id ? (
                 <li key={c.id}>{renderForm(`Editar ${c.name}`)}</li>
