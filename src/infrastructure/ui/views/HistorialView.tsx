@@ -7,6 +7,7 @@ import { SkeletonRows } from '../components/Skeleton';
 import { EmptyState } from '../components/EmptyState';
 import { describeFirestoreError } from '../../services/firestoreErrors';
 import { revealDelay } from '../components/Motion';
+import { Select } from '../components/Select';
 
 const MONTHS = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -115,7 +116,7 @@ export const HistorialView: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
-          <select
+          <Select
             value={selectedMonth}
             onChange={e => setSelectedMonth(Number(e.target.value))}
             className="border border-gray-300 rounded-md px-3 py-1.5 text-sm font-semibold text-slate-700 bg-white hover:bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 cursor-pointer"
@@ -125,9 +126,9 @@ export const HistorialView: React.FC = () => {
                 {monthName}
               </option>
             ))}
-          </select>
+          </Select>
 
-          <select
+          <Select
             value={selectedYear}
             onChange={e => setSelectedYear(Number(e.target.value))}
             className="border border-gray-300 rounded-md px-3 py-1.5 text-sm font-semibold text-slate-700 bg-white hover:bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 cursor-pointer"
@@ -137,7 +138,7 @@ export const HistorialView: React.FC = () => {
                 {yr}
               </option>
             ))}
-          </select>
+          </Select>
 
           <button
             type="button"
@@ -165,7 +166,7 @@ export const HistorialView: React.FC = () => {
         <div className="flex items-center gap-4 flex-wrap">
           <div className="flex items-center gap-2">
             <label className="text-xs font-bold text-slate-600">Módulo:</label>
-            <select
+            <Select
               value={moduleFilter}
               onChange={e => setModuleFilter(e.target.value)}
               className="border border-gray-300 rounded-md min-h-11 px-3 py-2 text-sm font-semibold text-slate-700 bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 cursor-pointer"
@@ -176,19 +177,19 @@ export const HistorialView: React.FC = () => {
               <option value="INVENTARIO">INVENTARIO</option>
               <option value="KANBAN">KANBAN</option>
               <option value="CONTROL">CONTROL</option>
-            </select>
+            </Select>
           </div>
 
           <div className="flex items-center gap-2">
             <label className="text-xs font-bold text-slate-600">Orden:</label>
-            <select
+            <Select
               value={sortOrder}
               onChange={e => setSortOrder(e.target.value as 'desc' | 'asc')}
               className="border border-gray-300 rounded-md min-h-11 px-3 py-2 text-sm font-semibold text-slate-700 bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 cursor-pointer"
             >
               <option value="desc">Más recientes primero</option>
               <option value="asc">Más antiguos primero</option>
-            </select>
+            </Select>
           </div>
         </div>
       </div>
@@ -246,7 +247,7 @@ export const HistorialView: React.FC = () => {
                 filteredAndSortedLogs.map((log, index) => (
                   <tr
                     key={log.id}
-                    style={revealDelay(index, 20)}
+                    style={revealDelay(index)}
                     className="ui-reveal odd:bg-white even:bg-slate-50/70 hover:bg-slate-100/70 transition-colors"
                   >
                     <td data-label="Fecha y hora" className="py-2 px-3 font-mono text-xs text-slate-600 whitespace-nowrap">

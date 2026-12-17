@@ -26,6 +26,7 @@ import { useCommandIntent } from '../commandIntents';
 import { CountUp, revealDelay, useMountedFlag } from '../components/Motion';
 import { ModalCloseButton } from '../components/ModalCloseButton';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { Select } from '../components/Select';
 
 const workOrderRepository = new FirestoreWorkOrderRepository();
 const inventoryRepository = new FirestoreInventoryRepository();
@@ -1429,7 +1430,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
         </div>
 
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto print:hidden">
-          <select
+          <Select
             value={selectedMonth}
             onChange={e => setSelectedMonth(Number(e.target.value))}
             className="min-h-11 rounded-lg border border-line bg-white px-3.5 py-2 text-[15px] font-semibold text-ink outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 cursor-pointer"
@@ -1439,9 +1440,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                 {m}
               </option>
             ))}
-          </select>
+          </Select>
 
-          <select
+          <Select
             value={selectedYear}
             onChange={e => {
               const year = Number(e.target.value);
@@ -1456,7 +1457,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                 {yr}
               </option>
             ))}
-          </select>
+          </Select>
 
           <button
             type="button"
@@ -1518,7 +1519,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           return (
             <div
               key={kpi.label}
-              style={revealDelay(index, 60)}
+              style={revealDelay(index)}
               className="ui-reveal rounded-xl border border-line bg-white p-3 shadow-sm sm:rounded-2xl sm:p-5"
               title={`${kpi.label}: ${kpi.value ?? 'sin datos'} ${kpi.value === null ? '' : kpi.unit} · ${kpi.sub}`}
             >
@@ -1547,7 +1548,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
       {/* FILA 2: DISTRIBUCIÓN DEL KANBAN + TOP 5 OPERADORES */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
 {isCurrentPeriod ? (
-        <div style={revealDelay(2, 60)} className="ui-reveal lg:col-span-5 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col justify-between relative">
+        <div style={revealDelay(2)} className="ui-reveal lg:col-span-5 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col justify-between relative">
           <h2 className="text-base font-extrabold text-ink mb-2">Distribución del Kanban</h2>
 
           <div className="flex-1 flex flex-col items-center justify-center relative my-1">
@@ -1612,7 +1613,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           </div>
         </div>
         ) : (
-        <div style={revealDelay(2, 60)} className="ui-reveal lg:col-span-5 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col">
+        <div style={revealDelay(2)} className="ui-reveal lg:col-span-5 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col">
           <h2 className="text-base font-extrabold text-ink mb-1">Piezas entregadas por semana</h2>
           <p className="text-xs font-medium text-muted mb-4">
             El tablero Kanban solo existe en vivo; para {MONTHS[selectedMonth]} se muestra lo que se entregó.
@@ -1624,7 +1625,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                 <div
                   className="ui-grow w-full max-w-12 rounded-t bg-emerald-600"
                   style={{
-                    ...revealDelay(index, 80),
+                    ...revealDelay(index),
                     height: !barsReady ? '0%' : w.value > 0 ? `${(w.value / weeklyPieces.max) * 100}%` : '2px'
                   }}
                   title={`Días ${w.label}: ${w.value} piezas`}
@@ -1640,7 +1641,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
         </div>
         )}
 
-        <div style={revealDelay(3, 60)} className="ui-reveal lg:col-span-7 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col">
+        <div style={revealDelay(3)} className="ui-reveal lg:col-span-7 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col">
           <h2 className="text-base font-extrabold text-ink mb-4">Top 5 Operadores (Eficiencia %)</h2>
 
           <div className="flex-1 flex flex-col justify-end pt-4">
@@ -1675,7 +1676,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                       <div
                         className="ui-grow w-12 max-w-[70%] bg-slate-800 group-hover:bg-orange-600 rounded-t"
                         style={{
-                          ...revealDelay(index, 80),
+                          ...revealDelay(index),
                           height: !barsReady ? '0%' : op.efficiency > 0 ? `${op.efficiency}%` : '2px'
                         }}
                         title={`${op.name}: ${op.efficiency}% eficiencia`}
@@ -1695,7 +1696,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
 
       {/* FILA DETALLE: paros por máquina, alertas por artículo y consumo de material del periodo */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div style={revealDelay(4, 60)} className="ui-reveal rounded-2xl border border-line bg-white p-5 shadow-sm">
+        <div style={revealDelay(4)} className="ui-reveal rounded-2xl border border-line bg-white p-5 shadow-sm">
           <h2 className="text-base font-extrabold text-ink mb-1">Horas paradas por máquina</h2>
           <p className="text-xs font-medium text-muted mb-3">
             {kpis.paros} paro{kpis.paros === 1 ? '' : 's'} · {formatHours(periodDetail.downtimeMinutes)} en total
@@ -1727,7 +1728,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           )}
         </div>
 
-        <div style={revealDelay(5, 60)} className="ui-reveal rounded-2xl border border-line bg-white p-5 shadow-sm">
+        <div style={revealDelay(5)} className="ui-reveal rounded-2xl border border-line bg-white p-5 shadow-sm">
           <h2 className="text-base font-extrabold text-ink mb-1">Alertas de stock por artículo</h2>
           <p className="text-xs font-medium text-muted mb-3">Veces que cada artículo cayó a su mínimo (sin contar prestadas)</p>
           {periodDetail.alerts.length === 0 ? (
@@ -1746,7 +1747,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           )}
         </div>
 
-        <div style={revealDelay(6, 60)} className="ui-reveal rounded-2xl border border-line bg-white p-5 shadow-sm">
+        <div style={revealDelay(6)} className="ui-reveal rounded-2xl border border-line bg-white p-5 shadow-sm">
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-extrabold text-ink">Consumo</h2>
             {/* Material y herramientas se miden distinto (unidades de material vs. piezas dadas de baja),
@@ -1825,7 +1826,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
 
       {/* FILA 3: TABLA DE POSICIONES + MOVIMIENTOS DEL PERÍODO */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div style={revealDelay(4, 60)} className="ui-reveal lg:col-span-8 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col">
+        <div style={revealDelay(4)} className="ui-reveal lg:col-span-8 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col">
           <h2 className="text-base font-extrabold text-ink mb-4">Tabla de posiciones del Período</h2>
 
           <div className="space-y-2.5 flex-1">
@@ -1856,7 +1857,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           </div>
         </div>
 
-        <div style={revealDelay(5, 60)} className="ui-reveal lg:col-span-4 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col justify-between">
+        <div style={revealDelay(5)} className="ui-reveal lg:col-span-4 rounded-2xl border border-line bg-white p-5 shadow-sm flex flex-col justify-between">
           <div>
             <h2 className="text-base font-extrabold text-ink mb-3">Movimientos del Período</h2>
 
@@ -1869,7 +1870,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                 periodLogs.slice(0, 20).map((log, index) => (
                   <div
                     key={`${log.id}-${revealKey}`}
-                    style={revealDelay(index, 30)}
+                    style={revealDelay(index)}
                     className="ui-reveal border border-gray-200 rounded-md p-2.5 bg-slate-50/60 hover:bg-slate-50 transition"
                   >
                     <span className="block text-xs font-extrabold text-slate-700 uppercase tracking-wide">
@@ -1926,7 +1927,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                 <div>
                   <span className="block text-xs text-slate-500 font-semibold mb-1">Desde:</span>
                   <div className="flex items-center gap-1.5">
-                    <select
+                    <Select
                       value={pdfConfig.fromMonth}
                       onChange={e =>
                         setPdfConfig(prev => ({ ...prev, fromMonth: Number(e.target.value) }))
@@ -1938,8 +1939,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                           {m}
                         </option>
                       ))}
-                    </select>
-                    <select
+                    </Select>
+                    <Select
                       value={pdfConfig.fromYear}
                       onChange={e =>
                         setPdfConfig(prev => ({ ...prev, fromYear: Number(e.target.value) }))
@@ -1951,7 +1952,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                           {yr}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
                 </div>
 
@@ -1960,7 +1961,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                 <div>
                   <span className="block text-xs text-slate-500 font-semibold mb-1">Hasta:</span>
                   <div className="flex items-center gap-1.5">
-                    <select
+                    <Select
                       value={pdfConfig.toMonth}
                       onChange={e =>
                         setPdfConfig(prev => ({ ...prev, toMonth: Number(e.target.value) }))
@@ -1972,8 +1973,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                           {m}
                         </option>
                       ))}
-                    </select>
-                    <select
+                    </Select>
+                    <Select
                       value={pdfConfig.toYear}
                       onChange={e =>
                         setPdfConfig(prev => ({ ...prev, toYear: Number(e.target.value) }))
@@ -1985,7 +1986,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                           {yr}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
                 </div>
               </div>

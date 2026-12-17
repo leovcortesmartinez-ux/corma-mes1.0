@@ -10,6 +10,7 @@ import { useCommandIntent } from '../commandIntents';
 import { revealDelay } from '../components/Motion';
 import { ModalCloseButton } from '../components/ModalCloseButton';
 import { DateRangePicker } from '../components/DateRangePicker';
+import { Select } from '../components/Select';
 
 interface EmployeeHR {
   id: string;
@@ -650,7 +651,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
               const bdayInfo = getBirthdayInfo(emp.birthDate);
 
               return (
-                <div key={emp.id} style={revealDelay(index, 60)} className="ui-reveal rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-5">
+                <div key={emp.id} style={revealDelay(index)} className="ui-reveal rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-5">
                   <div className="mb-1 flex flex-col-reverse items-start justify-between gap-2 sm:flex-row">
                     <div>
                       <div className="flex items-center gap-2.5 flex-wrap">
@@ -859,7 +860,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                   return (
                     <div
                       key={abs.id}
-                      style={revealDelay(index, 40)}
+                      style={revealDelay(index)}
                       className={`ui-reveal bg-white border border-gray-200 border-l-4 p-3 rounded-lg shadow-2xs flex justify-between items-center gap-2 ${borderAndText}`}
                     >
                       <div className="min-w-0 flex-1">
@@ -980,7 +981,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
             </div>
 
             <div className="p-6 overflow-y-auto flex-1 bg-slate-50">
-              <div className="rounded-2xl border border-line bg-white p-4 shadow-sm space-y-3">
+              <div className="ui-stagger rounded-2xl border border-line bg-white p-4 shadow-sm space-y-3">
                 {plannedAbsences.filter(
                   a => a.employeeId === correctorEmp.id && a.type === 'Vacaciones' && a.status === 'TOMADA'
                 ).length === 0 ? (
@@ -1143,7 +1144,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
             <form onSubmit={handleScheduleSubmit} className="p-6 flex flex-col gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Operador:</label>
-                <select
+                <Select
                   value={formOperator}
                   onChange={e => setFormOperator(e.target.value)}
                   className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium"
@@ -1153,11 +1154,11 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                       {emp.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Tipo de Ausencia:</label>
-                <select
+                <Select
                   value={formType}
                   onChange={e => setFormType(e.target.value as any)}
                   className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium"
@@ -1165,7 +1166,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                   <option value="Vacaciones">Vacaciones</option>
                   <option value="Incapacidad Médica">Incapacidad Médica</option>
                   <option value="Permiso Personal">Permiso Personal</option>
-                </select>
+                </Select>
               </div>
               <div>
                 <span className="block text-xs font-bold text-slate-700 mb-1">Periodo de la ausencia:</span>
@@ -1232,7 +1233,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Turno Operativo:</label>
-                    <select
+                    <Select
                       value={activeExpediente.shift}
                       onChange={e => handleExpedienteChange('shift', e.target.value)}
                       className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
@@ -1240,11 +1241,11 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                       <option value="Matutino">Matutino</option>
                       <option value="Vespertino">Vespertino</option>
                       <option value="Nocturno">Nocturno</option>
-                    </select>
+                    </Select>
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Tipo de Contrato:</label>
-                    <select
+                    <Select
                       value={activeExpediente.contractType}
                       onChange={e => handleExpedienteChange('contractType', e.target.value)}
                       className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
@@ -1253,7 +1254,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                       <option value="Indeterminado">Indeterminado</option>
                       <option value="Temporal">Temporal</option>
                       <option value="Prueba">Periodo de Prueba</option>
-                    </select>
+                    </Select>
                   </div>
                 </div>
               </div>
@@ -1321,7 +1322,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Grado Académico:</label>
-                    <select
+                    <Select
                       value={activeExpediente.academicLevel}
                       onChange={e => handleExpedienteChange('academicLevel', e.target.value)}
                       className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
@@ -1330,7 +1331,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                       <option value="Secundaria">Secundaria</option>
                       <option value="Preparatoria / Técnico">Preparatoria / Técnico</option>
                       <option value="Ingeniería / Licenciatura">Ingeniería / Licenciatura</option>
-                    </select>
+                    </Select>
                   </div>
                 </div>
               </div>
@@ -1342,7 +1343,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                 <div className="mb-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Tipo de Sangre:</label>
-                    <select
+                    <Select
                       value={activeExpediente.bloodType}
                       onChange={e => handleExpedienteChange('bloodType', e.target.value)}
                       className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
@@ -1356,7 +1357,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                       <option value="B-">B-</option>
                       <option value="AB+">AB+</option>
                       <option value="AB-">AB-</option>
-                    </select>
+                    </Select>
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Alergias Conocidas:</label>
@@ -1442,7 +1443,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                 Cerrar
               </button>
             </div>
-            <div className="p-6 overflow-y-auto space-y-3">
+            <div className="ui-stagger p-6 overflow-y-auto space-y-3">
               {plannedAbsences.filter(a => a.employeeId === activeHistoryEmp.id).length === 0 ? (
                 <p className="text-xs text-slate-400 text-center italic py-8">
                   No hay registros de vacaciones, permisos o incapacidades para este trabajador.

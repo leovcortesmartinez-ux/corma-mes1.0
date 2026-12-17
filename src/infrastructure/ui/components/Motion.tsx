@@ -3,8 +3,12 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 export const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-/** Retraso escalonado para listas: 35 ms por elemento, tope de 420 ms */
-export const revealDelay = (index: number, step = 35, max = 420): CSSProperties =>
+/**
+ * Retraso escalonado para listas (cascada): 50 ms entre cada elemento.
+ * Tope de 500 ms para que en listas largas lo de abajo no tarde en salir.
+ */
+export const STAGGER_MS = 50;
+export const revealDelay = (index: number, step = STAGGER_MS, max = 500): CSSProperties =>
   ({ '--reveal-delay': `${Math.min(index * step, max)}ms` }) as CSSProperties;
 
 /**

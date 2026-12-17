@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import {
   CalendarClock,
   CalendarPlus,
@@ -31,6 +31,7 @@ import { FirestoreLoanRepository } from '../../../adapters/repositories/Firestor
 import type { CommandIntent } from '../commandIntents';
 import { ACTION_SHORTCUTS, VIEW_SHORTCUTS, actionShortcutLabel, viewShortcutLabel, type ShortcutView } from '../shortcuts';
 import { describeFirestoreError } from '../../services/firestoreErrors';
+import { prefersReducedMotion, revealDelay } from './Motion';
 
 const workOrderRepository = new FirestoreWorkOrderRepository();
 const inventoryRepository = new FirestoreInventoryRepository();
@@ -46,6 +47,8 @@ export interface PaletteView {
 interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
+  /** Centro del botón que la abrió: la ventana sale desde ahí. Sin él se usa el botón de buscar visible */
+  origin?: { x: number; y: number } | null;
   views: PaletteView[];
   canSeeInventory: boolean;
   canSeePeople: boolean;
@@ -82,6 +85,40 @@ const normalize = (text: string) =>
     .replace(/[̀-ͯ]/g, '');
 
 const MAX_PER_GROUP = 6;
+/** Tiempo en que la lista inicial sale en cascada; después, lo nuevo entra sin esperar */
+const INTRO_MS = 1000;
+
+/** Centro del botón de buscar que se ve en pantalla (para abrir con Ctrl + K) */
+const visibleSearchButton = (): { x: number; y: number } | null => {
+  const buttons = document.querySelectorAll<HTMLElement>('[data-palette-origin]');
+  for (const button of buttons) {
+    const r = button.getBoundingClientRect();
+    const onScreen = r.width > 0 && r.height > 0 && r.right > 0 && r.left < window.innerWidth && r.bottom > 0 && r.top < window.innerHeight;
+    if (onScreen) return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+  return null;
+};
+
+/**
+ * La ventana "sale" del botón: un círculo del tamaño del botón crece desde
+ * su centro hasta cubrirla, mientras la ventana pasa de escala 0.95 a 1
+ * (nunca desde 0) con el punto de crecimiento en el botón.
+ */
+const originKeyframes = (dialog: HTMLElement, origin: { x: number; y: number } | null, reverse = false) => {
+  const r = dialog.getBoundingClientRect();
+  const x = origin ? origin.x - r.left : r.width / 2;
+  const y = origin ? origin.y - r.top : 0;
+  const radius = Math.max(
+    Math.hypot(x, y),
+    Math.hypot(r.width - x, y),
+    Math.hypot(x, r.height - y),
+    Math.hypot(r.width - x, r.height - y)
+  ) + 8;
+  dialog.style.transformOrigin = `${x}px ${y}px`;
+  const from = { clipPath: `circle(22px at ${x}px ${y}px)`, transform: 'scale(0.95)', opacity: 0.4 };
+  const to = { clipPath: `circle(${radius}px at ${x}px ${y}px)`, transform: 'scale(1)', opacity: 1 };
+  return reverse ? [to, from] : [from, to];
+};
 
 /**
  * Paleta de comandos (Ctrl + K): busca órdenes, herramientas/materiales,
@@ -90,6 +127,7 @@ const MAX_PER_GROUP = 6;
 export const CommandPalette = ({
   open,
   onClose,
+  origin = null,
   views,
   canSeeInventory,
   canSeePeople,
@@ -112,6 +150,59 @@ export const CommandPalette = ({
   const [loadError, setLoadError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const originRef = useRef<{ x: number; y: number } | null>(null);
+  // Sigue montada mientras corre la animación de salida
+  const [rendered, setRendered] = useState(open);
+  const [closing, setClosing] = useState(false);
+  const [intro, setIntro] = useState(true);
+
+  if (open && !rendered) setRendered(true);
+  if (open && closing) setClosing(false);
+  if (!open && rendered && !closing) setClosing(true);
+
+  // Entrada: sale del botón de buscar
+  useLayoutEffect(() => {
+    if (!open) return;
+    originRef.current = origin ?? visibleSearchButton();
+    setIntro(true);
+    const timer = window.setTimeout(() => setIntro(false), INTRO_MS);
+    const dialog = dialogRef.current;
+    if (dialog && !prefersReducedMotion() && typeof dialog.animate === 'function') {
+      dialog.animate(originKeyframes(dialog, originRef.current), {
+        duration: 420,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+      });
+      backdropRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease-out' });
+    }
+    return () => window.clearTimeout(timer);
+    // Solo al abrir: el origen se lee en ese momento
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  // Salida: regresa hacia el botón y luego se desmonta
+  useEffect(() => {
+    if (!closing) return;
+    const dialog = dialogRef.current;
+    if (!dialog || prefersReducedMotion() || typeof dialog.animate !== 'function') {
+      setClosing(false);
+      setRendered(false);
+      return;
+    }
+    const easing = 'cubic-bezier(0.4, 0, 1, 1)';
+    const out = dialog.animate(originKeyframes(dialog, originRef.current, true), { duration: 220, easing, fill: 'forwards' });
+    backdropRef.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing, fill: 'forwards' });
+    let done = false;
+    out.onfinish = () => {
+      done = true;
+      setClosing(false);
+      setRendered(false);
+    };
+    return () => {
+      if (!done) out.cancel();
+    };
+  }, [closing]);
 
   // Datos frescos cada vez que se abre (solo lectura)
   useEffect(() => {
@@ -319,7 +410,7 @@ export const CommandPalette = ({
       ?.scrollIntoView({ block: 'nearest' });
   }, [activeIndex]);
 
-  if (!open) return null;
+  if (!rendered) return null;
 
   const choose = (entry: PaletteEntry | undefined) => {
     if (!entry) return;
@@ -352,14 +443,21 @@ export const CommandPalette = ({
 
   return (
     <div
-      className="no-print fixed inset-0 z-[250] flex items-start justify-center bg-[#1C1714]/25 px-3 pt-[72px] animate-fadeIn sm:bg-[#1C1714]/45 sm:p-4 sm:pt-[12vh] sm:backdrop-blur-xs"
+      className={`no-print fixed inset-0 z-[250] flex items-start justify-center px-3 pt-[72px] sm:p-4 sm:pt-[12vh] ${closing ? 'pointer-events-none' : ''}`}
+      data-esc-ignore={closing || undefined}
       onClick={onClose}
     >
       <div
+        ref={backdropRef}
+        aria-hidden="true"
+        className="absolute inset-0 bg-[#1C1714]/25 sm:bg-[#1C1714]/45 sm:backdrop-blur-xs"
+      />
+      <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Búsqueda rápida"
-        className="flex max-h-[62vh] w-full flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-lg animate-scaleUp sm:max-h-[70vh] sm:max-w-xl sm:border-0"
+        className="relative flex max-h-[62vh] w-full flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-lg sm:max-h-[70vh] sm:max-w-xl sm:border-0"
         onClick={e => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
@@ -398,7 +496,13 @@ export const CommandPalette = ({
             const Icon = entry.icon;
             const isActive = index === activeIndex;
             return (
-              <li key={entry.key} role="presentation">
+              <li
+                key={entry.key}
+                role="presentation"
+                className="ui-reveal"
+                // Al abrir, la lista sale en cascada (50 ms); al escribir, lo nuevo entra sin retraso
+                style={intro ? revealDelay(index) : undefined}
+              >
                 {showHeader && (
                   <div className="px-3 pb-1 pt-3 text-xs font-extrabold uppercase tracking-wider text-muted">
                     {entry.group}

@@ -14,6 +14,8 @@ import { revealDelay } from '../components/Motion';
 import { ModalCloseButton } from '../components/ModalCloseButton';
 import { StorageUsageCard } from '../components/StorageUsageCard';
 import { ClientsManager } from '../components/ClientsManager';
+import { Select } from '../components/Select';
+import { ContextMenu } from '../components/ContextMenu';
 
 const userRepository = new FirestoreUserRepository();
 
@@ -307,7 +309,7 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
                   return (
                     <tr 
                       key={user.id} 
-                      style={revealDelay(index, 30)}
+                      style={revealDelay(index)}
                       onClick={(e) => { 
                         e.stopPropagation();
                         setSelectedUserId(user.id); 
@@ -356,7 +358,7 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
 
       {/* MENÚ CONTEXTUAL */}
       {contextMenu && (
-        <div className="fixed bg-white border border-gray-200 shadow-xl rounded-md py-1 z-50 w-56 animate-fadeIn" style={{ top: contextMenu.y, left: contextMenu.x }} onClick={(e) => e.stopPropagation()}>
+        <ContextMenu key={`${contextMenu.x}-${contextMenu.y}`} x={contextMenu.x} y={contextMenu.y} className="z-50" onClick={(e) => e.stopPropagation()}>
           <button className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 transition cursor-pointer" onClick={() => { setContextMenu(null); handleOpenCreate(); }}>Crear Registro</button>
           
           {selectedUser && (
@@ -366,7 +368,7 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
               <button className="min-h-11 w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 font-bold transition cursor-pointer" onClick={() => { setContextMenu(null); setIsDeleteModalOpen(true); }}>Dar de Baja</button>
             </>
           )}
-        </div>
+        </ContextMenu>
       )}
 
       {/* BOTÓN FLOTANTE NUEVO USUARIO */}
@@ -395,11 +397,11 @@ export const ControlView = ({ userName = '' }: ControlViewProps) => {
               
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Rol / Permisos</label>
-                <select value={formRole} onChange={e => setFormRole(ROLES.find(r => r === e.target.value) ?? 'Operador')} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium">
+                <Select value={formRole} onChange={e => setFormRole(ROLES.find(r => r === e.target.value) ?? 'Operador')} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 font-medium">
                   <option value="Operador">Operador</option>
                   <option value="RH">Recursos Humanos</option>
                   <option value="Administrador">Administrador</option>
-                </select>
+                </Select>
               </div>
 
               <div>

@@ -1,6 +1,7 @@
 import { useId, useMemo, useState, type KeyboardEvent } from 'react';
 import { Check, Plus, RefreshCw, UserRound } from 'lucide-react';
 import { clientIdFromName, findClientByName, type Client } from '../../../domain/entities/Client';
+import { revealDelay } from './Motion';
 
 const normalize = (text: string) =>
   text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -112,7 +113,7 @@ export const ClientPicker = ({
           <ul
             id={listId}
             role="listbox"
-            className="absolute left-0 right-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-xl border border-gray-200 bg-white py-1 shadow-xl"
+            className="ui-pop ui-select-menu absolute! left-0 right-0 top-full z-20! mt-1 max-h-64"
             onMouseDown={e => e.preventDefault()}
           >
             {matches.map((c, i) => (
@@ -122,7 +123,8 @@ export const ClientPicker = ({
                 aria-selected={i === highlight}
                 onClick={() => choose(c)}
                 onMouseEnter={() => setHighlight(i)}
-                className={`flex min-h-11 cursor-pointer items-center gap-2.5 px-3 py-2 text-sm ${i === highlight ? 'bg-orange-50' : ''}`}
+                style={revealDelay(i, 50, 300)}
+                className={`ui-pop-item flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[10px] px-3 py-2 text-sm transition-colors ${i === highlight ? 'bg-orange-50' : ''}`}
               >
                 <UserRound className="size-4 shrink-0 text-muted" strokeWidth={2} aria-hidden="true" />
                 <span className="min-w-0 flex-1">
