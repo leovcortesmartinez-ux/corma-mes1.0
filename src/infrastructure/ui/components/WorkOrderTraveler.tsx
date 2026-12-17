@@ -11,6 +11,8 @@ interface WorkOrderTravelerProps {
 }
 
 const STAGES: WorkOrderStatus[] = ['Pendiente', 'Asignado', 'Trabajando', 'Inspección', 'Terminada'];
+/** Renglones en blanco de la hoja de ruta (cabe en una hoja carta). */
+const ROUTE_ROWS = 5;
 
 const formatDate = (dateStr: string) => {
   if (!dateStr) return '—';
@@ -23,7 +25,7 @@ export const buildOrderLink = (orderId: string) =>
   `${window.location.origin}${window.location.pathname}?ot=${encodeURIComponent(orderId)}`;
 
 /**
- * Hoja de Viajero (Job Traveler) lista para imprimir o guardar en PDF.
+ * Hoja de ruta (Job Traveler) lista para imprimir o guardar en PDF.
  * Solo muestra datos que existen hoy en la orden; al pie quedan los
  * espacios para firmar la liberación a mano.
  */
@@ -35,7 +37,7 @@ export const WorkOrderTraveler = ({ order, onClose }: WorkOrderTravelerProps) =>
     window.addEventListener('keydown', onKey);
     const previousTitle = document.title;
     // El nombre sugerido del PDF sale del título de la página
-    document.title = `Hoja de viajero ${order.id}`;
+    document.title = `Hoja de ruta ${order.id}`;
     return () => {
       window.removeEventListener('keydown', onKey);
       document.title = previousTitle;
@@ -56,7 +58,7 @@ export const WorkOrderTraveler = ({ order, onClose }: WorkOrderTravelerProps) =>
   /** Espacio amplio para firmar o escribir a mano, con la línea al pie. */
   const signBox = (label: string) => (
     <div className="traveler-field flex flex-col">
-      <div className="h-20 border-b-2 border-ink" aria-label={`${label}: espacio para firmar a mano`} />
+      <div className="traveler-sign-space h-20 border-b-2 border-ink" aria-label={`${label}: espacio para firmar a mano`} />
       <div className="mt-1.5 text-center text-[11px] font-extrabold uppercase tracking-wider">{label}</div>
     </div>
   );
@@ -67,7 +69,7 @@ export const WorkOrderTraveler = ({ order, onClose }: WorkOrderTravelerProps) =>
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={`Hoja de viajero de la orden ${order.id}`}
+      aria-label={`Hoja de ruta de la orden ${order.id}`}
     >
       {/* Barra de herramientas (no se imprime) */}
       <div
@@ -75,13 +77,13 @@ export const WorkOrderTraveler = ({ order, onClose }: WorkOrderTravelerProps) =>
         onClick={e => e.stopPropagation()}
       >
         <p className="hidden min-w-0 flex-1 px-2 text-sm font-extrabold sm:block">
-          Hoja de viajero · <span className="font-mono">{order.id}</span>
+          Hoja de ruta · <span className="font-mono">{order.id}</span>
         </p>
         <button type="button" onClick={() => window.print()} className="ui-btn-brand flex-1 sm:flex-none">
           <Printer className="size-[18px]" strokeWidth={2} aria-hidden="true" />
           Imprimir o guardar PDF
         </button>
-        <button type="button" onClick={onClose} className="ui-btn-ghost" aria-label="Cerrar hoja de viajero">
+        <button type="button" onClick={onClose} className="ui-btn-ghost" aria-label="Cerrar hoja de ruta">
           <X className="size-[18px]" strokeWidth={2} aria-hidden="true" />
           Cerrar
         </button>
@@ -99,7 +101,7 @@ export const WorkOrderTraveler = ({ order, onClose }: WorkOrderTravelerProps) =>
             <div className="text-[11px] font-bold leading-tight text-muted">
               Mecanizados Metálicos Industriales Corma S.A. de C.V.
             </div>
-            <h1 className="mt-1 text-xl font-extrabold uppercase tracking-tight sm:text-2xl">Hoja de viajero</h1>
+            <h1 className="mt-1 text-xl font-extrabold uppercase tracking-tight sm:text-2xl">Hoja de ruta</h1>
             <div className="mt-1 text-[11px] font-semibold text-muted">Orden de trabajo · Impresa el {printedAt}</div>
           </div>
           <div className="flex shrink-0 flex-col items-center gap-1">
@@ -167,6 +169,37 @@ export const WorkOrderTraveler = ({ order, onClose }: WorkOrderTravelerProps) =>
               {order.attachments.map(a => a.name).join(' · ')}
             </p>
           )}
+        </section>
+
+        {/* Hoja de ruta: se llena a mano conforme la pieza pasa por cada operación */}
+        <section className="mt-5">
+          <h2 className="traveler-h2">Ruta de operaciones</h2>
+          <div className="overflow-x-auto">
+            <table className="traveler-table w-full min-w-[620px] table-fixed border-collapse text-center text-[11px]">
+              <thead>
+                <tr>
+                  <th className="w-10">No.</th>
+                  <th>Operación</th>
+                  <th className="w-[15%]">Máquina o herramienta</th>
+                  <th className="w-[15%]">Equipo de medición</th>
+                  <th className="w-[12%]">Tiempo de operación</th>
+                  <th className="w-[18%]">Operario</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: ROUTE_ROWS }, (_, i) => (
+                  <tr key={i}>
+                    <td className="font-mono font-bold">{i + 1}</td>
+                    <td />
+                    <td />
+                    <td />
+                    <td />
+                    <td />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
 
         {/* Liberación */}

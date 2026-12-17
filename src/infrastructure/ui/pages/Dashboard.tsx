@@ -85,7 +85,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
   const [activeOrdersCount, setActiveOrdersCount] = useState(0);
   const [inventoryAlertsCount, setInventoryAlertsCount] = useState(0);
 
-  // Paleta de comandos, hoja de viajero y recarga de vistas
+  // Paleta de comandos, hoja de ruta y recarga de vistas
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState<{ text: string; n: number }>({ text: '', n: 0 });
   const [travelerOrder, setTravelerOrder] = useState<WorkOrder | null>(null);
@@ -128,7 +128,7 @@ export const Dashboard = ({ user, onLogout }: DashboardProps) => {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Enlace del código QR de la hoja de viajero: ?ot=<id> abre la orden
+  // Enlace del código QR de la hoja de ruta: ?ot=<id> abre la orden
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const orderId = params.get('ot');

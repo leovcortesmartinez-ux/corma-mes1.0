@@ -859,7 +859,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                 className="min-h-11 w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 flex items-center gap-2 transition cursor-pointer" 
                 onClick={() => { setContextMenu(null); setTravelerOrder(selectedOrder ?? null); }}
               >
-                Hoja de viajero
+                Hoja de ruta
               </button>
 
               <button 
@@ -971,10 +971,10 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
               ? 'bg-white border-line text-ink hover:bg-soft cursor-pointer' 
               : 'bg-soft border-line text-muted/60 cursor-not-allowed'
           }`}
-          title="Ver e imprimir la hoja de viajero"
+          title="Ver e imprimir la hoja de ruta"
         >
           <Printer className="size-[18px]" strokeWidth={2} aria-hidden="true" />
-          Hoja de viajero
+          Hoja de ruta
         </button>
 
         <button 

@@ -245,7 +245,7 @@
   }
 }
 
-/* ── Hoja de viajero (pantalla e impresión) ─────────────────────────── */
+/* ── Hoja de ruta (pantalla e impresión) ─────────────────────────── */
 @layer components {
   .traveler-h2 {
     margin-bottom: 0.5rem;
@@ -255,6 +255,22 @@
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.06em;
+  }
+  .traveler-table th,
+  .traveler-table td {
+    border: 1px solid var(--color-slate-400);
+    padding: 0.35rem 0.45rem;
+    vertical-align: middle;
+  }
+  .traveler-table th {
+    background: var(--color-soft);
+    font-weight: 800;
+    font-size: 10px;
+    line-height: 1.2;
+    text-transform: uppercase;
+  }
+  .traveler-table td {
+    height: 3.25rem;
   }
 }
 
@@ -313,10 +329,20 @@
     margin-top: 0.85rem !important;
   }
   .traveler-sheet > .traveler-signs {
-    margin-top: 1.75rem !important;
+    margin-top: 1.25rem !important;
     break-inside: avoid;
   }
-  .traveler-field {
+  .traveler-sign-space {
+    height: 4.25rem !important;
+  }
+  .traveler-table {
+    min-width: 0 !important;
+  }
+  .traveler-table td {
+    height: 2.5rem;
+  }
+  .traveler-field,
+  .traveler-table tr {
     break-inside: avoid;
   }
   * {
