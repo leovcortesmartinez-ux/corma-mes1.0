@@ -74,6 +74,8 @@ export const ClientPicker = ({
     if (e.key === 'ArrowDown') { setHighlight(h => (h + 1) % matches.length); e.preventDefault(); }
     else if (e.key === 'ArrowUp') { setHighlight(h => (h - 1 + matches.length) % matches.length); e.preventDefault(); }
     else if (e.key === 'Enter') { e.preventDefault(); choose(matches[Math.min(highlight, matches.length - 1)]); }
+    // Tab acepta la sugerencia (si ya se escribió algo) y deja pasar al siguiente campo
+    else if (e.key === 'Tab' && !e.shiftKey && value.trim() !== '') choose(matches[Math.min(highlight, matches.length - 1)]);
     // Esc solo cierra la lista, no la ventana
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setOpen(false); }
   };
