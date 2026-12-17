@@ -16,9 +16,15 @@ export interface SystemLogEntry {
   workOrderId?: string;
   quantity?: number;
   operators?: string[];
+  /**
+   * Puntos de eficiencia que da un AVANZAR a cada operador de `operators`
+   * (1 la primera vez que la orden entra a esa etapa, 0 si ya se había contado).
+   * Los registros anteriores no lo traen: cuentan para quien movió la orden.
+   */
+  points?: number;
 }
 
-export type SystemLogExtra = Pick<SystemLogEntry, 'workOrderId' | 'quantity' | 'operators'>;
+export type SystemLogExtra = Pick<SystemLogEntry, 'workOrderId' | 'quantity' | 'operators' | 'points'>;
 
 export const logSystemEvent = async (
   module: SystemModule,

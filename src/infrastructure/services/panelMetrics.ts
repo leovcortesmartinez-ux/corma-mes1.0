@@ -21,7 +21,12 @@ export interface OperatorMetric {
   herramientasOk: number;
   matReg: number;
   rotas: number;
+  /** Eficiencia confirmada (sin borradores por aprobar) */
   efficiency: number;
+  /** Puntos de tareas borrador que aún no aprueba un administrador */
+  pendingPoints: number;
+  /** Lo que subiría la eficiencia si se aprueban (ya topado a 100 %) */
+  pendingEfficiency: number;
 }
 
 const adj = (m: MonthlyMetrics | null | undefined, key: keyof Omit<MonthlyAdjustments, 'eficiencia'>): number => {
@@ -54,6 +59,8 @@ export const efficiencyAdjustmentsOf = (list: (MonthlyMetrics | null | undefined
 };
 
 export const isFinishLog = (l: SystemLogEntry) => l.module === 'KANBAN' && l.action === 'TERMINAR TRABAJO';
+/** Tarea interna terminada (limpieza, afilado…): da puntos, pero no son piezas entregadas */
+export const isTaskFinishLog = (l: SystemLogEntry) => l.module === 'KANBAN' && l.action === 'TERMINAR TAREA';
 
 /**
  * Orden a la que se refiere un registro "TERMINAR TRABAJO".
@@ -223,24 +230,33 @@ export const computeOperatorMetrics = (
   efficiencyAdjustments: Record<string, number> = {}
 ): OperatorMetric[] => {
   const operatorsList = users.filter(u => u.role === 'Operador');
+  // Tareas borrador sin aprobar: sus puntos se muestran aparte (provisionales)
+  const draftIds = new Set(workOrders.filter(wo => wo.isDraft).map(wo => wo.id));
+  const isDraftLog = (l: SystemLogEntry) => !!l.workOrderId && draftIds.has(l.workOrderId);
 
   return operatorsList
     .map(op => {
       const nameLower = op.name.trim().toLowerCase();
 
-      const avanzados = logsSource.filter(
-        l =>
-          l.module === 'KANBAN' &&
-          l.action === 'AVANZAR' &&
-          l.operator.trim().toLowerCase() === nameLower
-      ).length;
+      const isMe = (name: string) => name.trim().toLowerCase() === nameLower;
 
-      // Cuenta para quien la cerró y para los operadores asignados a ESA orden
+      // Avances: los registros nuevos dicen a qué operadores asignados les toca
+      // el punto y cuántos puntos dan (0 si la etapa ya se había contado).
+      // Los anteriores no lo dicen: cuentan para quien movió la orden.
+      const myAdvances = logsSource.filter(l => {
+        if (l.module !== 'KANBAN' || l.action !== 'AVANZAR') return false;
+        if (Array.isArray(l.operators)) return (l.points ?? 0) > 0 && l.operators.some(isMe);
+        return isMe(l.operator);
+      });
+      const avanzados = myAdvances.filter(l => !isDraftLog(l)).length;
+      const pendingPoints = myAdvances.filter(isDraftLog).length;
+
+      // Cuenta para los operadores asignados a ESA orden (la cierre quien la cierre)
       const terminados = logsSource.filter(l => {
-        if (!isFinishLog(l)) return false;
-        if (l.operator.trim().toLowerCase() === nameLower) return true;
+        if (!isFinishLog(l) && !isTaskFinishLog(l)) return false;
+        if (isMe(l.operator)) return true;
         const assigned = l.operators ?? findFinishedOrder(l, workOrders)?.assignedOperators ?? [];
-        return assigned.some(a => a.trim().toLowerCase() === nameLower);
+        return assigned.some(isMe);
       }).length;
 
       const herramientasOk = logsSource.filter(
@@ -274,7 +290,13 @@ export const computeOperatorMetrics = (
         matReg * 1 -
         rotas * 5;
 
-      const efficiency = Math.min(100, Math.max(0, Math.min(100, Math.max(0, rawEfficiency)) + (efficiencyAdjustments[op.id] ?? 0)));
+      // Puntos → %: tope de 100, más el ajuste de Control. Puede quedar NEGATIVO
+      // (herramientas rotas, ajustes) y se muestra así para que no quede oculto.
+      const toPercent = (points: number) =>
+        Math.max(-100, Math.min(100, Math.min(100, points) + (efficiencyAdjustments[op.id] ?? 0)));
+      const efficiency = toPercent(rawEfficiency);
+      // Lo que subiría al aprobar (si ya está en 100 %, no pasa de ahí)
+      const pendingEfficiency = Math.max(0, toPercent(rawEfficiency + pendingPoints) - efficiency);
 
       return {
         id: op.id,
@@ -284,7 +306,9 @@ export const computeOperatorMetrics = (
         herramientasOk,
         matReg,
         rotas,
-        efficiency
+        efficiency,
+        pendingPoints,
+        pendingEfficiency
       };
     })
     .sort(

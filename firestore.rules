@@ -56,10 +56,37 @@ service cloud.firestore {
       allow delete: if isMember() && request.auth.uid == uid;
     }
 
-    // Producción y préstamos: los operan Administrador y Operador
+    function myName() {
+      return get(profilePath()).data.name;
+    }
+
+    // Producción.
+    // - El Administrador hace todo (crear, editar, terminar, aprobar, borrar).
+    // - El Operador solo crea TAREAS en borrador asignadas a él mismo, mueve
+    //   de etapa las órdenes que tiene asignadas y edita la hoja de ruta.
+    //   No puede terminar trabajos, aprobar borradores, cambiar asignados ni
+    //   quitar etapas ya contadas (así no se repiten puntos de eficiencia).
     match /workOrders/{id} {
       allow read: if isMember();
-      allow write: if hasRole(['Administrador', 'Operador']);
+      allow delete: if hasRole(['Administrador']);
+      allow create: if hasRole(['Administrador'])
+                    || (hasRole(['Operador'])
+                        && request.resource.data.kind == 'tarea'
+                        && request.resource.data.isDraft == true
+                        && request.resource.data.status == 'Pendiente'
+                        && request.resource.data.createdBy == myName()
+                        && request.resource.data.assignedOperators == [myName()]
+                        && request.resource.data.get('creditedStages', []).size() == 0);
+      allow update: if hasRole(['Administrador'])
+                    || (hasRole(['Operador'])
+                        && request.resource.data.status != 'Terminada'
+                        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+                             'kind', 'isDraft', 'approvedBy', 'approvedAt', 'createdBy',
+                             'assignedOperators', 'finishedAt', 'quantity', 'partName', 'client'])
+                        && request.resource.data.get('creditedStages', [])
+                             .hasAll(resource.data.get('creditedStages', []))
+                        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'creditedStages'])
+                            || resource.data.get('assignedOperators', []).hasAny([myName()])));
     }
     // Catálogo de clientes (lo usa el formulario de órdenes). El id sale del
     // nombre, así que no hay dos clientes iguales. Solo el Administrador borra.
@@ -71,6 +98,7 @@ service cloud.firestore {
                             && request.resource.data.name.size() <= 120;
       allow delete: if hasRole(['Administrador']);
     }
+    // Préstamos: los operan Administrador y Operador
     match /activeLoans/{id} {
       allow read: if isMember();
       allow write: if hasRole(['Administrador', 'Operador']);
