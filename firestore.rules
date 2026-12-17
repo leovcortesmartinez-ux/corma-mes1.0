@@ -40,6 +40,22 @@ service cloud.firestore {
       allow create, delete: if false;
     }
 
+    // Fotos de perfil (Ajustes → Cuenta): todos las ven; cada quien solo
+    // pone o quita la SUYA. La foto es una imagen JPEG pequeña en texto
+    // (data URL de 256 px, menos de 180 mil caracteres).
+    match /profilePhotos/{uid} {
+      allow read: if isMember();
+      allow create, update: if isMember()
+                            && request.auth.uid == uid
+                            && request.resource.data.keys().hasOnly(['photo', 'name', 'updatedAt'])
+                            && request.resource.data.photo is string
+                            && request.resource.data.photo.size() < 180000
+                            && request.resource.data.photo.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
+                            && request.resource.data.name is string
+                            && request.resource.data.updatedAt is number;
+      allow delete: if isMember() && request.auth.uid == uid;
+    }
+
     // Producción y préstamos: los operan Administrador y Operador
     match /workOrders/{id} {
       allow read: if isMember();

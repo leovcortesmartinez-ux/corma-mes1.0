@@ -12,6 +12,8 @@ import { ModalCloseButton } from '../components/ModalCloseButton';
 import { DateRangePicker } from '../components/DateRangePicker';
 import { Select } from '../components/Select';
 import { DatePicker } from '../components/DatePicker';
+import { Avatar } from '../components/Avatar';
+import { useProfilePhotos } from '../../services/profilePhotos';
 
 type TimeField = 'extraHours' | 'debtHours' | 'absencesCount';
 type TimeDraft = Partial<Record<TimeField, number>>;
@@ -160,6 +162,7 @@ const calculateDaysBetween = (startStr: string, endStr: string) => {
 };
 
 export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
+  const { photoFor } = useProfilePhotos();
   const [employees, setEmployees] = useState<EmployeeHR[]>([]);
   const [plannedAbsences, setPlannedAbsences] = useState<PlannedAbsence[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -729,6 +732,7 @@ export const RHView: React.FC<RHViewProps> = ({ userName = '' }) => {
                   <div className="mb-1 flex flex-col-reverse items-start justify-between gap-2 sm:flex-row">
                     <div>
                       <div className="flex items-center gap-2.5 flex-wrap">
+                        <Avatar name={emp.name} photo={photoFor(emp.id)} className="size-10 text-sm" />
                         <h3 className="text-base font-extrabold text-slate-900">{emp.name}</h3>
                         {bdayInfo.isToday && (
                           <span className="px-2.5 py-0.5 rounded text-xs font-bold bg-orange-50 text-orange-800 border border-orange-200 uppercase">

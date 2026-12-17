@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 
 export const prefersReducedMotion = () =>
-  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  typeof window !== 'undefined' &&
+  (document.documentElement.dataset.motion === 'reduce' ||
+    !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
 /**
  * Retraso escalonado para listas (cascada): 50 ms entre cada elemento.
