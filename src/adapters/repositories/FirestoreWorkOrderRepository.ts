@@ -11,6 +11,8 @@ const withAttachments = (data: Record<string, unknown>, order: WorkOrder): WorkO
   if (typeof data.folio === 'string' && data.folio.trim()) order.folio = data.folio;
   order.attachments = parseAttachments(data.attachments);
   order.route = parseRoute(data.route);
+  order.isDraft = data.isDraft === true;
+  order.createdBy = typeof data.createdBy === 'string' ? data.createdBy : '';
   return order;
 };
 
@@ -27,7 +29,10 @@ const toDocData = (workOrder: WorkOrder) => ({
       description: workOrder.description,
       dueDate: workOrder.dueDate,
       priority: workOrder.priority,
-      assignedOperators: workOrder.assignedOperators
+      assignedOperators: workOrder.assignedOperators,
+      kind: workOrder.kind,
+      isDraft: workOrder.isDraft,
+      createdBy: workOrder.createdBy || null
 });
 
 export class FirestoreWorkOrderRepository implements IWorkOrderRepository {
@@ -50,7 +55,8 @@ export class FirestoreWorkOrderRepository implements IWorkOrderRepository {
         const existing = snapshot.data().folio;
         throw new FolioTakenError(workOrder.folio, typeof existing === 'string' ? existing : snapshot.id);
       }
-      tx.set(docRef, toDocData(workOrder));
+      // Etapas que ya dieron puntos de eficiencia (ver services/workOrderProgress.ts)
+      tx.set(docRef, { ...toDocData(workOrder), creditedStages: [] });
     });
   }
 
@@ -72,7 +78,8 @@ export class FirestoreWorkOrderRepository implements IWorkOrderRepository {
       data.description, 
       data.dueDate, 
       data.priority as Priority, 
-      data.assignedOperators || []
+      data.assignedOperators || [],
+      data.kind === 'tarea' ? 'tarea' : 'orden'
     ));
   }
 
@@ -92,7 +99,8 @@ export class FirestoreWorkOrderRepository implements IWorkOrderRepository {
         data.description, 
         data.dueDate, 
         data.priority as Priority, 
-        data.assignedOperators || []
+        data.assignedOperators || [],
+        data.kind === 'tarea' ? 'tarea' : 'orden'
       ));
     });
   }

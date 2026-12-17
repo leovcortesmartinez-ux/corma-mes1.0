@@ -3,6 +3,11 @@ import type { RouteStep } from './WorkOrderRoute';
 
 export type WorkOrderStatus = 'Pendiente' | 'Asignado' | 'Trabajando' | 'Inspección' | 'Terminada';
 export type Priority = 'Baja' | 'Media' | 'Alta' | 'Critica';
+/**
+ * 'orden': trabajo de un cliente (lleva contacto y piezas).
+ * 'tarea': tarea interna (limpieza, afilado…): sin cliente ni piezas entregadas.
+ */
+export type WorkOrderKind = 'orden' | 'tarea';
 
 export class WorkOrder {
   public id: string;
@@ -24,6 +29,12 @@ export class WorkOrder {
   public attachments: WorkOrderAttachment[] = [];
   /** Hoja de ruta (operaciones); se guarda aparte con updateRoute(), no la escribe save() */
   public route: RouteStep[] = [];
+  /** Orden de cliente o tarea interna */
+  public kind: WorkOrderKind;
+  /** Borrador creado por un operador: cuenta puntos, pero falta que un administrador lo apruebe */
+  public isDraft = false;
+  /** Quién la dio de alta (se usa en borradores) */
+  public createdBy = '';
 
   constructor(
     id: string,
@@ -37,9 +48,11 @@ export class WorkOrder {
     description: string,
     dueDate: string,
     priority: Priority,
-    assignedOperators: string[]
+    assignedOperators: string[],
+    kind: WorkOrderKind = 'orden'
   ) {
-    if (!customerPhone && !customerEmail) {
+    // Las tareas internas no tienen cliente, así que no llevan contacto
+    if (kind === 'orden' && !customerPhone && !customerEmail) {
       throw new Error("BR-01: Toda orden de trabajo debe incluir un número de contacto válido.");
     }
     if (quantity <= 0) {
@@ -59,6 +72,7 @@ export class WorkOrder {
     this.dueDate = dueDate;
     this.priority = priority;
     this.assignedOperators = assignedOperators;
+    this.kind = kind;
   }
 
   // Transiciones de Estado (BR-02)

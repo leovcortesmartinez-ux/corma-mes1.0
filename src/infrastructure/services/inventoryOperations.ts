@@ -475,6 +475,8 @@ export interface FinishedOrderInfo {
   client: string;
   quantity: number;
   assignedOperators: string[];
+  /** Tarea interna: no suma piezas entregadas */
+  isTask: boolean;
   wear: ToolWearResult[];
 }
 
@@ -500,6 +502,10 @@ export const finishWorkOrder = (params: {
     if (order.status !== 'Inspección') {
       throw new Error('BR-02: Solo un trabajo en "Inspección" puede marcarse como terminado.');
     }
+    if (order.isDraft === true) {
+      throw new Error('Esta tarea sigue como borrador: apruébala antes de terminarla.');
+    }
+    const isTask = order.kind === 'tarea';
 
     const entries = params.wear.filter(w => w.wearPercent > 0);
     const toolIds = [...new Set(entries.map(w => w.toolId))];
@@ -552,7 +558,8 @@ export const finishWorkOrder = (params: {
 
     const quantity = Math.max(1, Number(order.quantity) || 1);
     tx.update(orderRef, { status: 'Terminada', finishedAt: now.getTime() });
-    addToMonth(tx, now, { piezasEntregadas: inc(quantity), ordenesTerminadas: inc() });
+    // Las tareas internas (limpieza, afilado…) no son piezas entregadas
+    if (!isTask) addToMonth(tx, now, { piezasEntregadas: inc(quantity), ordenesTerminadas: inc() });
 
     return {
       id: params.orderId,
@@ -560,6 +567,7 @@ export const finishWorkOrder = (params: {
       client: order.client,
       quantity,
       assignedOperators: Array.isArray(order.assignedOperators) ? order.assignedOperators : [],
+      isTask,
       wear
     };
   });

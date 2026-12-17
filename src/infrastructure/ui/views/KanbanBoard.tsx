@@ -27,9 +27,10 @@ import { ClientPicker } from '../components/ClientPicker';
 import { ClientsManager } from '../components/ClientsManager';
 import { logSystemEvent } from '../../services/systemLogger';
 import { finishWorkOrder } from '../../services/inventoryOperations';
+import { approveDraft, moveWorkOrderStage, rejectDraft } from '../../services/workOrderProgress';
 import { countUrgentOrders } from '../badgeCounts';
 import { FirestoreLoanRepository } from '../../../adapters/repositories/FirestoreLoanRepository';
-import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Inbox, Paperclip, Pencil, Plus, Printer, RefreshCw, SearchX, Trash2, TriangleAlert, UserRound, X } from 'lucide-react';
+import { Ban, BadgeCheck, Sparkles, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Inbox, Paperclip, Pencil, Plus, Printer, RefreshCw, SearchX, Trash2, TriangleAlert, UserRound, X } from 'lucide-react';
 import { ToastBanner } from '../components/ToastBanner';
 import { SkeletonCards, LoadingLabel } from '../components/Skeleton';
 import { EmptyState } from '../components/EmptyState';
@@ -159,6 +160,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
   const [isClosingDelete, setIsClosingDelete] = useState(false);
 
   const [isFinishModalOpen, setIsFinishModalOpen] = useState(false);
@@ -311,69 +313,34 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
 
   const isAssignedToMe = selectedOrder?.assignedOperators.includes(userName);
   const canActOnOrder = userRole === 'Administrador' || (userRole === 'Operador' && isAssignedToMe);
+  // Terminar un trabajo es solo del administrador (los puntos van a los asignados)
+  const canFinishOrder = userRole === 'Administrador';
 
-  // Un paso adelante: misma transición de dominio, mismo guardado y misma bitácora
-  // que el botón Siguiente (las métricas de operador cuentan un AVANZAR por paso).
-  const applyForward = (order: WorkOrder) => {
-    if (order.status === 'Pendiente') order.assign();
-    else if (order.status === 'Asignado') order.startMachining();
-    else if (order.status === 'Trabajando') order.sendToInspection();
-    else throw new Error('Para cerrar una orden en Inspección usa "Terminar trabajo".');
-  };
+  const isAdmin = userRole === 'Administrador';
 
-  const stepForward = async (order: WorkOrder) => {
-    applyForward(order);
-    await workOrderRepository.save(order);
-    await logSystemEvent(
-      'KANBAN',
-      'AVANZAR',
-      userName,
-      `avanzó de fase (${order.status.toLowerCase()}) el trabajo: ${order.partName}`
-    );
-  };
-
-  // Un paso atrás: misma lógica que el botón Anterior
-  const stepBack = async (order: WorkOrder) => {
-    order.revert();
-    await workOrderRepository.save(order);
-    await logSystemEvent(
-      'KANBAN',
-      'RETROCEDER',
-      userName,
-      `se regresó a la fase anterior (${order.status.toLowerCase()}) el trabajo: ${order.partName}`
-    );
-  };
-
-  const handleAdvancePhase = () => runLocked(async () => {
-    if (!selectedOrder) return;
-    try {
-      await stepForward(selectedOrder);
-      showToast(`"${selectedOrder.partName}" pasó a ${selectedOrder.status}.`, 'success');
-      await loadOrders();
-    } catch (error: any) {
-      showToast(`Error: ${error.message}`, 'error');
-    }
-  });
-
-  const handleRevertPhase = () => runLocked(async () => {
-    if (!selectedOrder) return;
-    try {
-      await stepBack(selectedOrder);
-      showToast(`"${selectedOrder.partName}" regresó a ${selectedOrder.status}.`, 'success');
-      await loadOrders();
-    } catch (error: any) {
-      showToast(`Error: ${error.message}`, 'error');
-    }
-  });
+  // Errores de Firebase (permiso, red) con texto claro; los nuestros tal cual
+  const errorText = (error: unknown) =>
+    typeof error === 'object' && error !== null && 'code' in error
+      ? describeFirestoreError(error)
+      : error instanceof Error ? error.message : String(error);
 
   const canActOn = (order: WorkOrder) =>
-    userRole === 'Administrador' || (userRole === 'Operador' && order.assignedOperators.includes(userName));
+    isAdmin || (userRole === 'Operador' && order.assignedOperators.includes(userName));
 
-  // Arrastrar y soltar: la tarjeta aparece de inmediato en la columna destino
-  // (actualización optimista). El paso por las etapas intermedias se aplica solo
-  // en los datos con las mismas reglas de dominio (BR-02), se guarda la orden en
-  // UNA sola escritura y se registra un AVANZAR/RETROCEDER por etapa en la
-  // bitácora, igual que con los botones, para no alterar las métricas.
+  /** Aviso de puntos después de mover una orden */
+  const pointsNote = (r: { awardedSteps: number; repeatedSteps: number; operators: string[] }) => {
+    if (r.awardedSteps > 0) {
+      const pts = r.awardedSteps === 1 ? '+1 punto' : `+${r.awardedSteps} puntos`;
+      return ` ${pts} para ${r.operators.join(', ')}.`;
+    }
+    if (r.repeatedSteps > 0) return ' Sin puntos nuevos: esa etapa ya se había contado.';
+    return '';
+  };
+
+  // Mover una orden (botones o arrastre). Se guarda en una transacción junto
+  // con el historial: cada etapa da 1 punto a los operadores asignados solo la
+  // PRIMERA vez que la orden entra a ella (ver services/workOrderProgress.ts).
+  // La tarjeta aparece de inmediato en la columna destino (actualización optimista).
   const moveOrderToStage = (order: WorkOrder, target: Stage) => runLocked(async () => {
     const targetIndex = STAGES.indexOf(target);
     const fromIndex = STAGES.indexOf(order.status as Stage);
@@ -383,32 +350,19 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       return;
     }
 
-    // Copia de trabajo: el estado en pantalla no se toca hasta confirmar
-    const draft = Object.assign(Object.create(Object.getPrototypeOf(order)), order, {
-      assignedOperators: [...order.assignedOperators]
-    }) as WorkOrder;
-    const steps: { action: 'AVANZAR' | 'RETROCEDER'; detail: string }[] = [];
-
     setSelectedId(order.id);
     setOptimisticStatus(prev => ({ ...prev, [order.id]: target }));
     try {
-      while (STAGES.indexOf(draft.status as Stage) < targetIndex) {
-        applyForward(draft);
-        steps.push({ action: 'AVANZAR', detail: `avanzó de fase (${draft.status.toLowerCase()}) el trabajo: ${draft.partName}` });
-      }
-      while (STAGES.indexOf(draft.status as Stage) > targetIndex) {
-        draft.revert();
-        steps.push({ action: 'RETROCEDER', detail: `se regresó a la fase anterior (${draft.status.toLowerCase()}) el trabajo: ${draft.partName}` });
-      }
-
-      await workOrderRepository.save(draft);
-      for (const step of steps) {
-        await logSystemEvent('KANBAN', step.action, userName, step.detail);
-      }
-      setWorkOrders(prev => prev.map(wo => (wo.id === draft.id ? draft : wo)));
-      showToast(`"${draft.partName}" se movió a ${draft.status}.`, 'success');
+      const result = await moveWorkOrderStage({
+        orderId: order.id,
+        expectedStatus: order.status,
+        target,
+        actor: userName,
+        actorRole: userRole
+      });
+      showToast(`"${result.partName}" pasó a ${result.status}.${pointsNote(result)}`, 'success');
     } catch (error: any) {
-      showToast(`Error: ${error.message}`, 'error');
+      showToast(`Error: ${errorText(error)}`, 'error');
     } finally {
       await loadOrders();
       setOptimisticStatus(prev => {
@@ -418,6 +372,23 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       });
     }
   });
+
+  const handleAdvancePhase = () => {
+    if (!selectedOrder) return;
+    const next = STAGES[STAGES.indexOf(selectedOrder.status as Stage) + 1];
+    if (!next) {
+      showToast('Para cerrar una orden en Inspección usa "Terminar trabajo".', 'error');
+      return;
+    }
+    return moveOrderToStage(selectedOrder, next);
+  };
+
+  const handleRevertPhase = () => {
+    if (!selectedOrder) return;
+    const prev = STAGES[STAGES.indexOf(selectedOrder.status as Stage) - 1];
+    if (!prev) return;
+    return moveOrderToStage(selectedOrder, prev);
+  };
 
   const handleDragStart = (event: DragStartEvent) => {
     setDraggingId(String(event.active.id));
@@ -442,7 +413,15 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   };
 
   const handleFinishClick = () => {
-    if (!selectedId) return;
+    if (!selectedOrder) return;
+    if (!isAdmin) {
+      showToast('Solo un administrador puede terminar el trabajo. Tus puntos se suman igual cuando lo cierre.', 'error');
+      return;
+    }
+    if (selectedOrder.isDraft) {
+      showToast('Esta tarea sigue como borrador: apruébala antes de terminarla.', 'error');
+      return;
+    }
     setToolWearEntries([]);
     setIsFinishModalOpen(true);
   };
@@ -506,16 +485,20 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         wearSummaryParts.push(`${w.code}: ${w.discarded ? '0% (baja)' : `${w.remainingLife}%`}`);
       }
 
+      // Los puntos de "terminado" van a los operadores asignados (operators),
+      // aunque quien da el clic sea el administrador
       await logSystemEvent(
         'KANBAN',
-        'TERMINAR TRABAJO',
+        finished.isTask ? 'TERMINAR TAREA' : 'TERMINAR TRABAJO',
         userName,
-        `marcó como terminado el trabajo: ${finished.partName} (Cliente: ${finished.client})${
+        `${finished.isTask ? 'marcó como terminada la tarea' : 'marcó como terminado el trabajo'}: ${finished.partName}${
+          finished.isTask ? '' : ` (Cliente: ${finished.client})`
+        }${
           wearSummaryParts.length > 0 ? ` | Desgaste: ${wearSummaryParts.join(', ')}` : ''
-        }`,
+        }${finished.assignedOperators.length > 0 ? ` · +5 puntos a ${finished.assignedOperators.join(', ')}` : ''}`,
         {
           workOrderId: finished.id,
-          quantity: finished.quantity,
+          quantity: finished.isTask ? undefined : finished.quantity,
           operators: finished.assignedOperators
         }
       );
@@ -533,6 +516,43 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       setIsSuccessModalOpen(true); 
     } catch (error: any) {
       showToast(`Error: ${error.message}`, 'error');
+    }
+  });
+
+  // Borradores de operador: el administrador los aprueba (cuentan como trabajo
+  // real) o los rechaza (se borran junto con los puntos que dieron)
+
+  const handleApproveDraft = () => runLocked(async () => {
+    if (!selectedOrder || !isAdmin || !selectedOrder.isDraft) return;
+    try {
+      const { partName: name } = await approveDraft({ orderId: selectedOrder.id, actor: userName });
+      showToast(`Tarea "${name}" aprobada: ya cuenta como trabajo real.`, 'success');
+      await loadOrders();
+    } catch (error) {
+      showToast(`Error: ${errorText(error)}`, 'error');
+    }
+  });
+
+  const confirmRejectDraft = () => runLocked(async () => {
+    if (!selectedOrder || !isAdmin || !selectedOrder.isDraft) return;
+    try {
+      const order = selectedOrder;
+      const { partName: name, removedPoints } = await rejectDraft({ orderId: order.id, actor: userName });
+      const orphanPaths = order.attachments.map(a => a.pathname);
+      if (orphanPaths.length) {
+        deleteAttachmentFiles(orphanPaths).catch(err => console.warn('[adjuntos] no se borraron los archivos', err));
+      }
+      setSelectedId(null);
+      setIsRejectModalOpen(false);
+      showToast(
+        removedPoints > 0
+          ? `Tarea "${name}" rechazada. Se quitaron ${removedPoints} punto(s).`
+          : `Tarea "${name}" rechazada.`,
+        'success'
+      );
+      await loadOrders();
+    } catch (error) {
+      showToast(`Error: ${errorText(error)}`, 'error');
     }
   });
 
@@ -615,6 +635,38 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           );
           showToast('Trabajo actualizado exitosamente.', 'success');
         }
+      } else if (isTaskForm) {
+        // Tarea interna (limpieza, afilado…). La de un operador queda como
+        // BORRADOR asignado a él mismo hasta que un administrador la apruebe.
+        const draft = !isAdmin;
+        const created = await createWorkOrderUseCase.execute({
+          kind: 'tarea',
+          isDraft: draft,
+          createdBy: userName,
+          partName,
+          client: 'Tarea interna',
+          description,
+          dueDate,
+          priority,
+          assignedOperators: isAdmin ? assignedOperators : [userName],
+          materialType: '',
+          quantity: 1
+        });
+        savedOrderId = created.id;
+        savedPartName = created.partName;
+        await logSystemEvent(
+          'KANBAN',
+          'NUEVA TAREA',
+          userName,
+          `creó la tarea${draft ? ' (borrador por aprobar)' : ''} ${created.folio}: ${partName}`,
+          { workOrderId: created.id, operators: created.assignedOperators }
+        );
+        showToast(
+          draft
+            ? 'Tarea creada como borrador. Avánzala para sumar puntos; un administrador la aprobará.'
+            : 'Nueva tarea creada exitosamente.',
+          'success'
+        );
       } else {
         const created = await createWorkOrderUseCase.execute({
           partName, 
@@ -640,7 +692,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         showToast('Nuevo trabajo creado exitosamente.', 'success');
       }
 
-      if (savedOrderId) {
+      if (savedOrderId && isAdmin) {
         const attachmentProblem = await syncAttachments(savedOrderId, savedPartName);
         if (attachmentProblem) showToast(attachmentProblem, 'error');
       }
@@ -716,6 +768,10 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       showToast(error instanceof Error ? error.message : 'No se pudo abrir el archivo.', 'error');
     }
   };
+
+  // La ventana de alta es de tarea interna si la abre un operador o si se edita una tarea
+  const editingOrder = editingId ? workOrders.find(wo => wo.id === editingId) : undefined;
+  const isTaskForm = editingOrder ? editingOrder.kind === 'tarea' : !isAdmin;
 
   const filesOrder = filesOrderId ? workOrders.find(wo => wo.id === filesOrderId) ?? null : null;
   const editingAttachments = editingId ? workOrders.find(wo => wo.id === editingId)?.attachments ?? [] : [];
@@ -805,9 +861,10 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
   };
 
   // Ctrl + K → "Crear orden de trabajo"
+  // (el operador abre "Nueva tarea", que queda como borrador)
   useCommandIntent('PRODUCCION', () => {
-    if (userRole !== 'Administrador') {
-      showToast('Solo el administrador puede crear órdenes de trabajo.', 'error');
+    if (userRole !== 'Administrador' && userRole !== 'Operador') {
+      showToast('Solo el administrador o un operador pueden crear trabajos.', 'error');
       return;
     }
     openNewOrder();
@@ -827,6 +884,10 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
     let cardStyle = "bg-white border border-line shadow-[0_1px_2px_rgb(60_30_10/0.04),0_8px_24px_rgb(60_30_10/0.04)] hover:-translate-y-0.5 hover:shadow-md";
     if (isDelayed) {
       cardStyle = "bg-white border border-red-200 shadow-[0_1px_2px_rgb(60_30_10/0.04),0_8px_24px_rgb(60_30_10/0.04)] hover:-translate-y-0.5 hover:shadow-md";
+    }
+    if (wo.isDraft && !isDelayed) {
+      // Borrador de operador: borde punteado hasta que lo apruebe un administrador
+      cardStyle = "bg-white border border-dashed border-amber-400 shadow-[0_1px_2px_rgb(60_30_10/0.04),0_8px_24px_rgb(60_30_10/0.04)] hover:-translate-y-0.5 hover:shadow-md";
     }
     if (isSelected) {
       cardStyle = "bg-orange-50 border-2 border-orange-500 shadow-[0_0_0_4px_rgb(238_106_31/0.12)] z-20";
@@ -863,6 +924,25 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-red-600/10 px-2.5 py-1 text-xs font-extrabold text-red-700">
             <TriangleAlert className="size-3.5" strokeWidth={2.4} aria-hidden="true" />
             Trabajo retrasado
+          </div>
+        )}
+
+        {(wo.isDraft || wo.kind === 'tarea') && (
+          <div className="mb-2.5 flex flex-wrap gap-1.5">
+            {wo.kind === 'tarea' && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-sky-600/10 px-2.5 py-1 text-xs font-extrabold text-sky-800">
+                <Sparkles className="size-3.5" strokeWidth={2.4} aria-hidden="true" />
+                Tarea interna
+              </span>
+            )}
+            {wo.isDraft && (
+              <span
+                className="inline-flex items-center rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-extrabold text-amber-800"
+                title="Suma puntos, pero un administrador debe aprobarla para que cuente"
+              >
+                Borrador · por aprobar
+              </span>
+            )}
           </div>
         )}
 
@@ -934,18 +1014,12 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           className="z-[150]"
           onClick={(e) => e.stopPropagation()}
         >
-          {userRole === 'Administrador' && (
+          {(isAdmin || userRole === 'Operador') && (
             <button 
               className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 flex items-center gap-2 transition cursor-pointer" 
-              onClick={() => { 
-                setContextMenu(null); 
-                setEditingId(null); 
-                setPartName(''); setClient(''); setDescription(''); setDueDate(''); setPriority('Baja'); setAssignedOperators([]);
-                setMaterialType(''); setQuantity(1); setCustomerPhone(''); setCustomerEmail(''); setFolio(''); setPendingFiles([]); setRemovedAttachmentIds([]);
-                setIsModalOpen(true); 
-              }}
+              onClick={() => { setContextMenu(null); openNewOrder(); }}
             >
-              Nuevo Trabajo
+              {isAdmin ? 'Nuevo Trabajo' : 'Nueva tarea (borrador)'}
             </button>
           )}
           
@@ -974,13 +1048,30 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                 Planos y notas
               </button>
 
-              {selectedOrder.status === 'Inspección' && canActOnOrder && (
+              {selectedOrder.status === 'Inspección' && canFinishOrder && !selectedOrder.isDraft && (
                 <button 
                   className="w-full text-left px-4 py-2 text-sm text-emerald-700 font-semibold hover:bg-emerald-50 flex items-center gap-2 transition cursor-pointer" 
                   onClick={() => { setContextMenu(null); handleFinishClick(); }}
                 >
                   Terminar Trabajo
                 </button>
+              )}
+
+              {isAdmin && selectedOrder.isDraft && (
+                <>
+                  <button 
+                    className="min-h-11 w-full text-left px-4 py-2 text-sm text-emerald-700 font-semibold hover:bg-emerald-50 flex items-center gap-2 transition cursor-pointer" 
+                    onClick={() => { setContextMenu(null); handleApproveDraft(); }}
+                  >
+                    Aprobar tarea
+                  </button>
+                  <button 
+                    className="min-h-11 w-full text-left px-4 py-2 text-sm text-red-600 font-semibold hover:bg-red-50 flex items-center gap-2 transition cursor-pointer" 
+                    onClick={() => { setContextMenu(null); setIsRejectModalOpen(true); }}
+                  >
+                    Rechazar tarea y quitar puntos
+                  </button>
+                </>
               )}
 
               {userRole === 'Administrador' && (
@@ -1055,18 +1146,32 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           <ChevronRight className="size-[18px]" strokeWidth={2} aria-hidden="true" />
         </HoldToConfirmButton>
 
+        {isAdmin && selectedOrder?.isDraft ? (
+          // Borrador de operador: primero se aprueba (luego ya se puede terminar)
+          <button 
+            onClick={handleApproveDraft}
+            disabled={isSubmitting}
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-emerald-600 bg-emerald-600 px-3 text-[15px] font-bold text-white transition-all hover:bg-emerald-700 cursor-pointer disabled:opacity-60 sm:px-4"
+            title="La tarea cuenta como trabajo real y los puntos quedan firmes"
+          >
+            <BadgeCheck className="size-[18px]" strokeWidth={2} aria-hidden="true" />
+            Aprobar tarea
+          </button>
+        ) : (
         <button 
           onClick={handleFinishClick}
-          disabled={!selectedOrder || selectedOrder.status !== 'Inspección' || !canActOnOrder || isSubmitting}
+          disabled={!selectedOrder || selectedOrder.status !== 'Inspección' || !canFinishOrder || isSubmitting}
           className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border px-3 text-[15px] font-bold transition-all sm:px-4 ${
-            selectedOrder && selectedOrder.status === 'Inspección' && canActOnOrder
+            selectedOrder && selectedOrder.status === 'Inspección' && canFinishOrder
               ? 'bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700 cursor-pointer' 
               : 'bg-soft border-line text-muted/60 cursor-not-allowed'
           }`}
+          title={canFinishOrder ? undefined : 'Solo un administrador puede terminar el trabajo. Tus puntos se suman igual.'}
         >
           <Check className="size-[18px]" strokeWidth={2} aria-hidden="true" />
           Terminar trabajo
         </button>
+        )}
 
         <button 
           onClick={() => setTravelerOrder(selectedOrder ?? null)}
@@ -1099,6 +1204,18 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
         {userRole === 'Administrador' && (
           <>
             <div className="mx-1 hidden h-7 w-px bg-line sm:block" aria-hidden="true"></div>
+
+            {selectedOrder?.isDraft && (
+              <button 
+                onClick={() => setIsRejectModalOpen(true)}
+                disabled={isSubmitting}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-3 text-[15px] font-bold text-red-700 transition-all hover:bg-red-50 cursor-pointer disabled:opacity-60 sm:px-4"
+                title="Borra la tarea y quita los puntos que dio"
+              >
+                <Ban className="size-[18px]" strokeWidth={2} aria-hidden="true" />
+                Rechazar tarea
+              </button>
+            )}
 
             <button 
               onClick={handleOpenEdit}
@@ -1135,6 +1252,16 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           <span className="break-all font-extrabold text-ink">
             {selectedOrder ? selectedOrder.partName : 'Ninguno'}
           </span>
+          {selectedOrder?.isDraft && (
+            <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-800">
+              Borrador · por aprobar
+            </span>
+          )}
+          {selectedOrder && canActOnOrder && !isAdmin && selectedOrder.status === 'Inspección' && (
+            <span className="ml-auto shrink-0 text-xs font-semibold text-muted">
+              Un administrador lo da por terminado; tus puntos se suman igual
+            </span>
+          )}
           {selectedOrder && canActOnOrder && (
             <span className="ml-auto hidden shrink-0 text-xs font-semibold text-muted [@media(pointer:coarse)]:inline">
               Mantén presionado para mover de etapa, o arrastra la tarjeta
@@ -1179,9 +1306,15 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
             description={
               userRole === 'Administrador'
                 ? 'Crea la primera orden de trabajo para empezar a darle seguimiento en el tablero.'
-                : 'Cuando el administrador registre o te asigne un trabajo, aparecerá aquí.'
+                : 'Cuando el administrador te asigne un trabajo aparecerá aquí. Mientras, puedes crear una tarea (limpieza, afilado…) para sumar puntos.'
             }
-            actions={userRole === 'Administrador' ? [{ label: 'Crear orden de trabajo', icon: Plus, onClick: openNewOrder }] : []}
+            actions={
+              userRole === 'Administrador'
+                ? [{ label: 'Crear orden de trabajo', icon: Plus, onClick: openNewOrder }]
+                : userRole === 'Operador'
+                ? [{ label: 'Crear tarea', icon: Plus, onClick: openNewOrder }]
+                : []
+            }
           />
         </div>
       )}
@@ -1279,12 +1412,12 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
       </DndContext>
 
       {/* BOTÓN FLOTANTE NUEVO TRABAJO */}
-      {userRole === 'Administrador' && (
+      {(isAdmin || userRole === 'Operador') && (
         <button 
           onClick={openNewOrder}
-          aria-label="Crear nuevo trabajo"
+          aria-label={isAdmin ? 'Crear nuevo trabajo' : 'Crear tarea (borrador)'}
           className="fixed bottom-5 right-5 sm:bottom-8 sm:right-8 bg-orange-600 hover:bg-orange-700 text-white w-16 h-16 rounded-full shadow-[0_12px_28px_rgb(238_106_31/0.35)] transition-all duration-200 hover:scale-105 active:scale-95 z-50 cursor-pointer flex items-center justify-center group"
-          title="Crear Nuevo Trabajo"
+          title={isAdmin ? 'Crear Nuevo Trabajo' : 'Crear tarea (queda como borrador)'}
         >
           <svg className="w-6 h-6 text-white transition-transform duration-200 group-hover:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15"></path>
@@ -1314,10 +1447,18 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
           >
             <ModalCloseButton />
             <h2 className="ui-modal-head [--modal-head-top:-1.25rem] sm:[--modal-head-top:-1.75rem] -mx-5 -mt-5 px-5 pt-5 sm:-mx-7 sm:-mt-7 sm:px-7 sm:pt-7 text-lg font-extrabold text-slate-900 mb-5 uppercase tracking-wide border-b border-gray-100 pb-3">
-              {editingId ? 'Editar Trabajo Kanban' : 'Nuevo Trabajo Kanban'}
+              {editingId ? (isTaskForm ? 'Editar tarea' : 'Editar Trabajo Kanban') : isTaskForm ? 'Nueva tarea' : 'Nuevo Trabajo Kanban'}
             </h2>
             
             <form onSubmit={handleSubmitForm} className="space-y-4">
+              {isTaskForm && !editingId && !isAdmin && (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm leading-snug text-amber-900">
+                  <span className="font-extrabold">Queda como borrador.</span> Úsala para trabajo útil cuando no tengas órdenes asignadas
+                  (limpiar tu área, afilar herramienta, ordenar el almacén…). Suma puntos mientras la avanzas, pero un administrador
+                  debe aprobarla; si la rechaza, se borra y se quitan esos puntos.
+                </p>
+              )}
+              {!isTaskForm && (<>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="wo-folio" className="block text-xs font-bold text-slate-600 mb-1">
@@ -1368,12 +1509,14 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                   <input type="email" placeholder="cliente@correo.com" value={customerEmail} onChange={e => setCustomerEmail(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" />
                 </div>
               </div>
+              </>)}
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">Título / Pieza:</label>
-                <input type="text" value={partName} onChange={e => setPartName(e.target.value)} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" required />
+                <label className="block text-xs font-bold text-slate-600 mb-1">{isTaskForm ? '¿Qué tarea vas a hacer?' : 'Título / Pieza:'}</label>
+                <input type="text" value={partName} onChange={e => setPartName(e.target.value)} placeholder={isTaskForm ? 'Ej. Limpiar área del torno 2, afilar brocas' : undefined} maxLength={isTaskForm ? 120 : undefined} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" required />
               </div>
 
+              {!isTaskForm && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">Tipo de Material:</label>
@@ -1384,10 +1527,11 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                   <NumberInput min={1} value={quantity} onValueChange={setQuantity} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" required />
                 </div>
               </div>
+              )}
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">Notas e indicaciones de maquinado:</label>
-                <textarea value={description} onChange={e => setDescription(e.target.value)} rows={4} placeholder="Ej. Tolerancias, acabado, tratamiento térmico, revisión del plano, instrucciones para el operador…" className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" />
+                <label className="block text-xs font-bold text-slate-600 mb-1">{isTaskForm ? 'Detalles de la tarea:' : 'Notas e indicaciones de maquinado:'}</label>
+                <textarea value={description} onChange={e => setDescription(e.target.value)} rows={isTaskForm ? 3 : 4} placeholder={isTaskForm ? 'Ej. Qué área, qué herramientas, cuánto tiempo calculas…' : 'Ej. Tolerancias, acabado, tratamiento térmico, revisión del plano, instrucciones para el operador…'} className="w-full border border-gray-300 rounded-lg min-h-11 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 focus:outline-none transition" />
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -1406,6 +1550,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                 </div>
               </div>
 
+              {isAdmin && (
               <div>
                 <div className="mb-1 flex items-baseline justify-between gap-2">
                   <span id="wo-operators-label" className="block text-xs font-bold text-slate-600">Operadores asignados (toca para marcar uno o varios):</span>
@@ -1443,7 +1588,9 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                   );
                 })()}
               </div>
+              )}
 
+              {isAdmin && (
               <div>
                 <div className="mb-1 flex items-baseline justify-between gap-2">
                   <span className="block text-xs font-bold text-slate-600">Planos y archivos (PDF, Excel o foto):</span>
@@ -1487,6 +1634,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                   remaining={ATTACHMENT_MAX_PER_ORDER - keptAttachmentCount - pendingFiles.length}
                 />
               </div>
+              )}
 
               <div className="flex flex-wrap items-center justify-end gap-3 pt-4 mt-2 border-t border-gray-100">
                 {uploadStatus && (
@@ -1496,7 +1644,7 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                   Cancelar
                 </button>
                 <button type="submit" disabled={isSubmitting || attaching} className="min-h-11 px-6 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm rounded-lg shadow transition cursor-pointer disabled:opacity-60 disabled:cursor-wait">
-                  {isSubmitting ? 'Guardando…' : editingId ? 'Actualizar Trabajo' : 'Guardar Trabajo'}
+                  {isSubmitting ? 'Guardando…' : editingId ? (isTaskForm ? 'Actualizar tarea' : 'Actualizar Trabajo') : isTaskForm ? (isAdmin ? 'Guardar tarea' : 'Guardar borrador') : 'Guardar Trabajo'}
                 </button>
               </div>
             </form>
@@ -1537,6 +1685,44 @@ export const KanbanBoard = ({ onOrdersLoaded, userRole = 'Admin', userName = '' 
                 className="flex-1 min-h-11 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg shadow transition cursor-pointer text-sm disabled:opacity-60 disabled:cursor-wait"
               >
                 {isSubmitting ? 'Eliminando…' : 'Sí, Eliminar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL DE RECHAZAR BORRADOR */}
+      {isRejectModalOpen && selectedOrder?.isDraft && (
+        <div 
+          className="fixed inset-0 bg-[#1C1714]/45 flex items-center justify-center z-50 p-4 animate-fadeIn" 
+          onClick={() => setIsRejectModalOpen(false)}
+        >
+          <div 
+            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92dvh] overflow-y-auto p-7 text-center animate-scaleUp"
+            onClick={e => e.stopPropagation()}
+          >
+            <ModalCloseButton />
+            <h3 className="text-lg font-extrabold text-slate-900 mb-2">¿Rechazar la tarea?</h3>
+            <p className="text-sm text-slate-600 mb-6 font-medium leading-relaxed px-2">
+              Se borrará la tarea <span className="font-bold text-slate-900 break-all">"{selectedOrder.partName}"</span>
+              {selectedOrder.createdBy ? <> de <span className="font-bold text-slate-900">{selectedOrder.createdBy}</span></> : null} y se
+              quitarán los puntos que sumó mientras la avanzaba. Esta acción no se puede deshacer.
+            </p>
+            <div className="flex justify-center gap-3">
+              <button 
+                type="button" 
+                onClick={() => setIsRejectModalOpen(false)} 
+                className="flex-1 min-h-11 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg transition cursor-pointer text-sm"
+              >
+                Cancelar
+              </button>
+              <button 
+                type="button" 
+                onClick={confirmRejectDraft} 
+                disabled={isSubmitting}
+                className="flex-1 min-h-11 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg shadow transition cursor-pointer text-sm disabled:opacity-60 disabled:cursor-wait"
+              >
+                {isSubmitting ? 'Rechazando…' : 'Sí, rechazar'}
               </button>
             </div>
           </div>

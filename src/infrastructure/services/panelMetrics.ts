@@ -54,6 +54,8 @@ export const efficiencyAdjustmentsOf = (list: (MonthlyMetrics | null | undefined
 };
 
 export const isFinishLog = (l: SystemLogEntry) => l.module === 'KANBAN' && l.action === 'TERMINAR TRABAJO';
+/** Tarea interna terminada (limpieza, afilado…): da puntos, pero no son piezas entregadas */
+export const isTaskFinishLog = (l: SystemLogEntry) => l.module === 'KANBAN' && l.action === 'TERMINAR TAREA';
 
 /**
  * Orden a la que se refiere un registro "TERMINAR TRABAJO".
@@ -228,19 +230,23 @@ export const computeOperatorMetrics = (
     .map(op => {
       const nameLower = op.name.trim().toLowerCase();
 
-      const avanzados = logsSource.filter(
-        l =>
-          l.module === 'KANBAN' &&
-          l.action === 'AVANZAR' &&
-          l.operator.trim().toLowerCase() === nameLower
-      ).length;
+      const isMe = (name: string) => name.trim().toLowerCase() === nameLower;
 
-      // Cuenta para quien la cerró y para los operadores asignados a ESA orden
+      // Avances: los registros nuevos dicen a qué operadores asignados les toca
+      // el punto y cuántos puntos dan (0 si la etapa ya se había contado).
+      // Los anteriores no lo dicen: cuentan para quien movió la orden.
+      const avanzados = logsSource.filter(l => {
+        if (l.module !== 'KANBAN' || l.action !== 'AVANZAR') return false;
+        if (Array.isArray(l.operators)) return (l.points ?? 0) > 0 && l.operators.some(isMe);
+        return isMe(l.operator);
+      }).length;
+
+      // Cuenta para los operadores asignados a ESA orden (la cierre quien la cierre)
       const terminados = logsSource.filter(l => {
-        if (!isFinishLog(l)) return false;
-        if (l.operator.trim().toLowerCase() === nameLower) return true;
+        if (!isFinishLog(l) && !isTaskFinishLog(l)) return false;
+        if (isMe(l.operator)) return true;
         const assigned = l.operators ?? findFinishedOrder(l, workOrders)?.assignedOperators ?? [];
-        return assigned.some(a => a.trim().toLowerCase() === nameLower);
+        return assigned.some(isMe);
       }).length;
 
       const herramientasOk = logsSource.filter(

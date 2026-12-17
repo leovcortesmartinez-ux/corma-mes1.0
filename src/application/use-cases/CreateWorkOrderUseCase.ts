@@ -1,4 +1,4 @@
-import { WorkOrder, type Priority } from '../../domain/entities/WorkOrder';
+import { WorkOrder, type Priority, type WorkOrderKind } from '../../domain/entities/WorkOrder';
 import type { IWorkOrderRepository } from '../interfaces/IWorkOrderRepository';
 import { autoFolio, folioToOrderId, FolioTakenError, normalizeFolio } from '../../domain/workOrderFolio';
 
@@ -15,6 +15,11 @@ export interface CreateWorkOrderDTO {
   customerEmail?: string;
   /** Folio opcional escrito por el usuario (ej. "Cotización 190"); vacío = automático WO-xxxx */
   folio?: string;
+  /** 'tarea' = tarea interna sin cliente (no exige contacto); por defecto 'orden' */
+  kind?: WorkOrderKind;
+  /** Borrador de operador: falta que un administrador lo apruebe */
+  isDraft?: boolean;
+  createdBy?: string;
 }
 
 /** Intentos para encontrar un folio automático libre antes de rendirse */
@@ -29,7 +34,7 @@ export class CreateWorkOrderUseCase {
   }
 
   public async execute(dto: CreateWorkOrderDTO): Promise<WorkOrder> {
-    if (!dto.customerPhone || dto.customerPhone.trim() === '') {
+    if ((dto.kind ?? 'orden') === 'orden' && (!dto.customerPhone || dto.customerPhone.trim() === '')) {
       throw new Error("BR-01: Toda orden de trabajo debe incluir un número de contacto válido.");
     }
 
@@ -57,7 +62,7 @@ export class CreateWorkOrderUseCase {
   }
 
   private build(id: string, dto: CreateWorkOrderDTO): WorkOrder {
-    return new WorkOrder(
+    const order = new WorkOrder(
       id,
       dto.partName,
       dto.materialType,
@@ -69,7 +74,11 @@ export class CreateWorkOrderUseCase {
       dto.description,
       dto.dueDate,
       dto.priority,
-      dto.assignedOperators
+      dto.assignedOperators,
+      dto.kind ?? 'orden'
     );
+    order.isDraft = dto.isDraft === true;
+    order.createdBy = dto.createdBy ?? '';
+    return order;
   }
 }
