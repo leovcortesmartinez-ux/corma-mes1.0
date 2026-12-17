@@ -14,7 +14,7 @@ interface Usage {
   files: number;
   ordersWithFiles: number;
   /** Órdenes que más espacio ocupan */
-  top: { id: string; partName: string; bytes: number; files: number }[];
+  top: { id: string; folio: string; partName: string; bytes: number; files: number }[];
 }
 
 /**
@@ -27,6 +27,7 @@ const loadUsage = async (): Promise<Usage> => {
   const withFiles = orders
     .map(o => ({
       id: o.id,
+      folio: o.folio,
       partName: o.partName,
       files: o.attachments.length,
       bytes: o.attachments.reduce((sum, a) => sum + (Number.isFinite(a.size) ? a.size : 0), 0)
@@ -126,7 +127,7 @@ export const StorageUsageCard = () => {
               <ul className="space-y-1 text-sm">
                 {usage.top.map(o => (
                   <li key={o.id} className="flex items-center justify-between gap-3">
-                    <span className="min-w-0 truncate"><span className="font-bold text-ink">{o.partName}</span> <span className="font-mono text-xs text-muted">{o.id}</span></span>
+                    <span className="min-w-0 truncate"><span className="font-bold text-ink">{o.partName}</span> <span className="font-mono text-xs text-muted">{o.folio}</span></span>
                     <span className="shrink-0 font-bold text-ink">{formatFileSize(o.bytes)} <span className="font-medium text-muted">· {o.files}</span></span>
                   </li>
                 ))}

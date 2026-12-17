@@ -6,6 +6,8 @@ export type Priority = 'Baja' | 'Media' | 'Alta' | 'Critica';
 
 export class WorkOrder {
   public id: string;
+  /** Nombre visible de la orden ("Cotización 190" o "WO-1234"); el id se deriva de él */
+  public folio: string;
   public partName: string;
   public materialType: string;
   public quantity: number;
@@ -45,6 +47,7 @@ export class WorkOrder {
     }
 
     this.id = id;
+    this.folio = id;
     this.partName = partName;
     this.materialType = materialType;
     this.quantity = quantity;
